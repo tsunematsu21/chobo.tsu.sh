@@ -1,0 +1,6 @@
+allowBuilds:
+  esbuild: true
+  "@parcel/watcher": true
+  workerd: true
+  vue-demi: true
+minimumReleaseAgeStrict: true

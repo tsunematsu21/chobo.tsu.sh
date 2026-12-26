@@ -1,0 +1,13 @@
+pre-commit:
+  jobs:
+    - name: biome
+      run: pnpm check
+    - name: betterleaks
+      run: betterleaks git --pre-commit --staged --redact --ignore-gitleaks-allow
+
+pre-push:
+  jobs:
+    - name: betterleaks
+      run: betterleaks git --redact --ignore-gitleaks-allow
+    - name: verify
+      run: pnpm verify

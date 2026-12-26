@@ -1,0 +1,65 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+@theme {
+  --font-sans:
+    system-ui, -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+}
+
+/* Chobo — quiet indigo, warm paper, tea-green income and muted vermilion spending. */
+:root,
+.light {
+  --chobo-paper: #f5f1e9;
+  --chobo-income: #528478;
+  --chobo-expense: #b66f59;
+  --ui-primary: #36566d;
+  --ui-success: #366b5d;
+  --ui-error: #a34d3e;
+  --ui-warning: #895d27;
+  --ui-info: #36566d;
+  --ui-text: #344148;
+  --ui-text-highlighted: #253239;
+  --ui-text-toned: #4b5759;
+  --ui-text-muted: #606a69;
+  --ui-text-dimmed: #727c79;
+  --ui-text-inverted: #fbf9f4;
+  --ui-bg: #fbf9f4;
+  --ui-bg-muted: #efebe1;
+  --ui-bg-elevated: #ebe6dc;
+  --ui-bg-accented: #e3ddd0;
+  --ui-bg-inverted: #253239;
+  --ui-border: #d8d2c7;
+  --ui-border-muted: #e2ddd1;
+  --ui-border-accented: #b9b5ab;
+  --ui-border-inverted: #253239;
+  --ui-chart-1: var(--chobo-income);
+  --ui-chart-2: var(--chobo-expense);
+}
+
+.dark {
+  --chobo-paper: #202a30;
+  --chobo-income: #7fae9f;
+  --chobo-expense: #d69b83;
+  --ui-primary: #abc6d5;
+  --ui-success: #96c9b4;
+  --ui-error: #e8aa93;
+  --ui-warning: #e3c186;
+  --ui-info: #abc6d5;
+  --ui-text: #e2e6e0;
+  --ui-text-highlighted: #f7f4ed;
+  --ui-text-toned: #c2cdc8;
+  --ui-text-muted: #a8b4b2;
+  --ui-text-dimmed: #9aa5a2;
+  --ui-text-inverted: #202a30;
+  --ui-bg: #28343a;
+  --ui-bg-muted: #263137;
+  --ui-bg-elevated: #303e44;
+  --ui-bg-accented: #3b4a50;
+  --ui-bg-inverted: #f7f4ed;
+  --ui-border: #405158;
+  --ui-border-muted: #38484f;
+  --ui-border-accented: #586a70;
+  --ui-border-inverted: #f7f4ed;
+  --ui-chart-1: var(--chobo-income);
+  --ui-chart-2: var(--chobo-expense);
+}
