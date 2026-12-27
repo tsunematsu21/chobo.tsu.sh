@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { filterPeriod, parseLedger } from "../app/utils/ledger";
 import {
+  accountGroups,
   balances,
   cashFlow,
   defaultCash,
@@ -300,4 +301,22 @@ it("keeps transfer-only months at zero and splits cash counterparts by direction
   expect(report.inflows.map((a) => a.amount)).toEqual([20]);
   expect(report.outflows.map((a) => a.amount)).toEqual([20, 10]);
   expect(cashFlow(data, ["assets:bank"]).history[0]?.inflow).toBe(50);
+});
+
+it("groups accounts for composition without losing subaccount amounts or duplicating transaction ids", () => {
+  const groups = accountGroups([
+    { name: "expenses:food:groceries", amount: 100, ids: [1, 2] },
+    { name: "expenses:food:dining", amount: 50, ids: [1, 3] },
+    { name: "expenses:food", amount: -20, ids: [4] },
+    { name: "expenses:transport", amount: 20, ids: [5] },
+  ]);
+  expect(groups.map(({ key, amount, ids }) => ({ key, amount, ids }))).toEqual([
+    { key: "food", amount: 130, ids: [1, 2, 3, 4] },
+    { key: "transport", amount: 20, ids: [5] },
+  ]);
+  expect(groups[0]?.accounts.map((a) => a.amount)).toEqual([100, 50, -20]);
+  expect(shares(groups)).toEqual(["86.7", "13.3"]);
+  expect(accountGroups(incomeAccounts(rows))).toMatchObject([
+    { key: "salary", amount: 200000 },
+  ]);
 });

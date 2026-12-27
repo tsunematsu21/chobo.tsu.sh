@@ -1,6 +1,12 @@
-import { isExpense, isIncome, type Posting, type Transaction } from "./ledger";
+import {
+  category,
+  isExpense,
+  isIncome,
+  type Posting,
+  type Transaction,
+} from "./ledger";
 
-export type Detail = { name: string; ids: number[] };
+export type Detail = { name: string; ids: number[]; month?: string };
 export type Account = Detail & { amount: number };
 type Accounts = Map<string, Account>;
 
@@ -34,6 +40,29 @@ export function expenseAccounts(rows: Transaction[]) {
     }
   }
   return sorted(accounts);
+}
+
+export type AccountGroup = {
+  key: string;
+  amount: number;
+  ids: number[];
+  accounts: Account[];
+};
+
+/** Use the same top-level categories as the expense report without losing leaf accounts. */
+export function accountGroups(entries: Account[]): AccountGroup[] {
+  const groups = new Map<string, AccountGroup>();
+  for (const entry of entries) {
+    const key = category(entry.name);
+    const group = groups.get(key) ?? { key, amount: 0, ids: [], accounts: [] };
+    group.amount += entry.amount;
+    for (const id of entry.ids) group.ids.push(id);
+    group.accounts.push(entry);
+    groups.set(key, group);
+  }
+  return [...groups.values()]
+    .map((group) => ({ ...group, ids: [...new Set(group.ids)] }))
+    .sort((a, b) => b.amount - a.amount);
 }
 
 export function shares(entries: { amount: number }[]) {

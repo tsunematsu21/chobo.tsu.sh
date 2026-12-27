@@ -5,17 +5,24 @@ import {
   categoryExpense,
   categoryName,
   compactYen,
-  filterPeriod,
   formatYen,
   isExpense,
   merchants,
-  monthly,
   normalizeMerchant,
   parseLedgerText,
   type Transaction,
   totals,
   transactionKind,
 } from "./utils/ledger";
+import {
+  defaults,
+  monthKeys,
+  monthlyReport,
+  type Range,
+  rangeLabel,
+  singleMonth,
+  within,
+} from "./utils/period";
 
 import {
   balances,
@@ -24,7 +31,6 @@ import {
   defaultCash,
   expenseAccounts,
   incomeAccounts,
-  shares,
 } from "./utils/statements";
 
 type View = "balance" | "cash" | "overview" | "merchants" | "transactions";
@@ -46,8 +52,13 @@ const loading = ref(false);
 const error = ref("");
 const fileInput = ref<HTMLInputElement>();
 const view = ref<View>("overview");
-const year = ref("");
-const month = ref("");
+const limits = computed(() => defaults(rows.value));
+const range = ref<Range>(limits.value.range);
+const priorRange = ref<Range>();
+const cutoff = ref("");
+const end = computed(() => cutoff.value || limits.value.latest);
+const drillRange = ref<Range>();
+const activeRange = computed(() => drillRange.value ?? range.value);
 const source = ref("");
 const categoryFilter = ref("");
 const search = ref("");
@@ -59,9 +70,6 @@ const unclassified = ref(false);
 const page = ref(1);
 let loadVersion = 0;
 const pageSize = 30;
-const years = computed(() =>
-  [...new Set(rows.value.map((t) => t.date.slice(0, 4)))].sort().reverse(),
-);
 const sources = computed(() =>
   [...new Set(rows.value.flatMap((t) => t.sources))].sort(),
 );
@@ -75,27 +83,25 @@ const analysis = computed(
   () => view.value === "balance" || view.value === "cash",
 );
 const periodRows = computed(() =>
-  filterPeriod(rows.value, {
-    year: year.value,
-    month: month.value,
-    source: analysis.value ? "" : source.value,
-  }),
-);
-const trendRows = computed(() =>
-  filterPeriod(rows.value, {
-    year: year.value,
-    month: "",
-    source: source.value,
-  }),
+  within(
+    rows.value,
+    activeRange.value,
+    analysis.value || detail.value ? "" : source.value,
+  ),
 );
 const summary = computed(() => totals(periodRows.value));
 const breakdown = computed(() => categories(periodRows.value));
 const trendCategories = breakdown;
 const monthlyRows = computed(() =>
-  monthly(trendRows.value, year.value, "", month.value),
+  monthlyReport(periodRows.value, range.value),
 );
 const categoryRows = computed(() =>
-  monthly(trendRows.value, year.value, categoryTrend.value, month.value),
+  monthlyRows.value.map((m) => ({
+    ...m,
+    categoryAmount: categoryTrend.value
+      ? (m.entries.find((c) => c.key === categoryTrend.value)?.amount ?? 0)
+      : m.expense,
+  })),
 );
 const merchantList = computed(() =>
   merchants(periodRows.value).filter((m) =>
@@ -106,49 +112,25 @@ const merchantDetails = computed(() =>
   merchants(periodRows.value).find((m) => m.key === selectedMerchant.value),
 );
 const merchantTrend = computed(() =>
-  monthly(
-    trendRows.value.filter((t) => t.merchant === selectedMerchant.value),
-    year.value,
-    "",
-    month.value,
+  monthlyReport(
+    periodRows.value.filter((t) => t.merchant === selectedMerchant.value),
+    range.value,
   ),
 );
 const earnings = computed(() => incomeAccounts(periodRows.value));
 const spending = computed(() => expenseAccounts(periodRows.value));
-const composition = computed(() => shares(breakdown.value));
-const previous = computed(() => {
-  if (!year.value || !month.value) return null;
-  const priorYear =
-    month.value === "01"
-      ? String(Number(year.value) - 1).padStart(4, "0")
-      : year.value;
-  const priorMonth =
-    month.value === "01"
-      ? "12"
-      : String(Number(month.value) - 1).padStart(2, "0");
-  const prior = filterPeriod(rows.value, {
-    year: priorYear,
-    month: priorMonth,
-    source: source.value,
-  });
-  return prior.length ? totals(prior) : null;
-});
-const end = computed(() => {
-  const y = year.value || years.value[0];
-  if (!y) return "";
-  const lastMonth = year.value ? "12" : rows.value.at(-1)?.date.slice(5, 7);
-  return `${y}-${month.value || lastMonth}`;
-});
 const balance = computed(() =>
   balances(
     rows.value,
     end.value,
-    monthly(rows.value, year.value || years.value[0] || "").map((m) => m.month),
+    monthKeys({
+      start: `${end.value.slice(0, 4)}-01`,
+      end: end.value,
+    }),
   ),
 );
 const priorCash = computed(() => {
-  if (!year.value) return false;
-  const start = `${year.value}-${month.value || "01"}`;
+  const start = range.value.start;
   const scope = new Set(selectedCash.value);
   return rows.value.some(
     (t) =>
@@ -157,9 +139,6 @@ const priorCash = computed(() => {
   );
 });
 const flow = computed(() => cashFlow(periodRows.value, selectedCash.value));
-const maxCategory = computed(() =>
-  breakdown.value.reduce((max, c) => Math.max(max, Math.abs(c.amount)), 1),
-);
 const transactionCategories = computed(() =>
   categories(
     detailIds.value
@@ -169,7 +148,7 @@ const transactionCategories = computed(() =>
 );
 const filteredTransactions = computed(() => {
   const q = normalizeMerchant(search.value);
-  const base = detail.value ? rows.value : periodRows.value;
+  const base = periodRows.value;
   return base
     .filter(
       (t) =>
@@ -204,7 +183,7 @@ const visibleTransactions = computed(() =>
 );
 const expanded = ref<number[]>([]);
 watch(
-  [year, month, source, categoryFilter, search, selectedMerchant, unclassified],
+  [activeRange, source, categoryFilter, search, selectedMerchant, unclassified],
   () => {
     page.value = 1;
     expanded.value = [];
@@ -214,8 +193,7 @@ function windowTop() {
   window.scrollTo(0, 0);
 }
 watch(view, windowTop, { flush: "post" });
-watch([year, month, source], () => {
-  detail.value = undefined;
+watch([range, source], () => {
   categoryTrend.value = "";
 });
 // Only warn when real data would be lost; sample data can be loaded again.
@@ -238,11 +216,13 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   rows.value = data;
   selectedCash.value = cashAccounts.value.filter(defaultCash);
   detail.value = undefined;
+  drillRange.value = undefined;
   loaded.value = true;
   demo.value = isDemo;
   fileName.value = name;
-  year.value = years.value[0] ?? "";
-  month.value = "";
+  priorRange.value = undefined;
+  range.value = limits.value.range;
+  cutoff.value = "";
   source.value = "";
   categoryFilter.value = "";
   categoryTrend.value = "";
@@ -258,6 +238,7 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
 function clear() {
   loadVersion += 1;
   loading.value = false;
+  priorRange.value = undefined;
   rows.value = [];
   selectedCash.value = [];
   detail.value = undefined;
@@ -313,13 +294,21 @@ function drill(item: Detail) {
       : view.value === "overview"
         ? source.value
         : "";
+  const period =
+    view.value === "balance"
+      ? { start: limits.value.all.start, end: end.value }
+      : item.month
+        ? singleMonth(item.month)
+        : range.value;
   openTransactions();
+  drillRange.value = period;
   detail.value = { ...item, scope };
 }
 function resetFilters(
   opts: { merchant?: string; category?: string; unclassified?: boolean } = {},
 ) {
   detail.value = undefined;
+  drillRange.value = undefined;
   selectedMerchant.value = opts.merchant ?? "";
   categoryFilter.value = opts.category ?? "";
   unclassified.value = opts.unclassified ?? false;
@@ -520,60 +509,37 @@ function toggle(id: number) {
               <UIcon :name="tab.icon" class="size-4" /> {{ tab.label }}
             </button>
           </nav>
-          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <label class="grid min-w-0 gap-1 text-xs font-medium text-muted"
-              >年
-              <select
-                v-model="year"
-                class="w-full rounded-lg border border-default bg-default px-3 py-2 text-sm text-default"
-              >
-                <option value="">
-                  {{ view === "balance" ? "最新年" : "すべての年" }}
-                </option>
-                <option v-for="y in years" :key="y" :value="y">
-                  {{ y }}年
-                </option>
-              </select>
-            </label>
-            <label class="grid min-w-0 gap-1 text-xs font-medium text-muted"
-              >月
-              <select
-                v-model="month"
-                class="w-full rounded-lg border border-default bg-default px-3 py-2 text-sm text-default"
-              >
-                <option value="">
-                  {{
-                    view === "balance"
-                      ? year
-                        ? "年末"
-                        : "最終記録月"
-                      : "すべての月"
-                  }}
-                </option>
-                <option
-                  v-for="i in 12"
-                  :key="i"
-                  :value="String(i).padStart(2, '0')"
-                >
-                  {{ i }}月
-                </option>
-              </select>
-            </label>
-            <label
-              v-if="!analysis && !detail"
-              class="col-span-2 grid min-w-0 gap-1 text-xs font-medium text-muted sm:col-span-1"
-              >支払・入金元
-              <select
-                v-model="source"
-                class="w-full rounded-lg border border-default bg-default px-3 py-2 text-sm text-default"
-              >
-                <option value="">すべての口座・支払元</option>
-                <option v-for="s in sources" :key="s" :value="s">
-                  {{ s }}
-                </option>
-              </select>
-            </label>
-          </div>
+          <PeriodFilter
+            v-if="limits.latest"
+            v-model:range="range"
+            v-model:cutoff="cutoff"
+            v-model:source="source"
+            :limits="limits"
+            :sources="sources"
+            :balance="view === 'balance'"
+            :cash="view === 'cash'"
+            v-model:selected-cash="selectedCash"
+            :cash-accounts="cashAccounts"
+            :detail="detail"
+            :active="activeRange"
+            @apply="
+              priorRange = undefined;
+              resetFilters();
+            "
+          />
+          <UButton
+            v-if="priorRange && !detail && view !== 'balance'"
+            variant="soft"
+            icon="i-lucide-arrow-left"
+            @click="
+              range = priorRange;
+              priorRange = undefined;
+              resetFilters();
+              windowTop();
+            "
+          >
+            {{ rangeLabel(priorRange) }} に戻る
+          </UButton>
           <div
             v-if="view === 'overview' || view === 'merchants'"
             class="flex gap-2"
@@ -622,14 +588,6 @@ function toggle(id: number) {
                 :tone="summary.net >= 0 ? 'positive' : 'negative'"
               />
             </div>
-            <p v-if="year && month" class="text-sm text-muted">
-              前月比（差額）
-              {{
-                previous && summary.count
-                  ? `収入 ${formatYen(summary.income - previous.income)} · 支出 ${formatYen(summary.expense - previous.expense)}`
-                  : "比較できる記録なし"
-              }}
-            </p>
             <UAlert
               v-if="summary.uncategorized"
               color="warning"
@@ -655,7 +613,7 @@ function toggle(id: number) {
                 <div>
                   <h3 class="font-semibold">月別収支</h3>
                   <p class="text-xs text-muted">
-                    選択した年・月・支払元に一致する期間。記録のない月は0件です。記録のある月も集計期間が不完全な場合があります。
+                    選択した期間・支払元の取引。記録のない月は0件です。記録のある月も集計期間が不完全な場合があります。
                   </p>
                 </div>
                 <UBadge variant="subtle" color="neutral">円</UBadge>
@@ -699,8 +657,8 @@ function toggle(id: number) {
                           type="button"
                           class="text-primary underline underline-offset-4"
                           @click="
-                            year = m.month.slice(0, 4);
-                            month = m.month.slice(5);
+                            if (range.start !== range.end) priorRange = range;
+                            range = singleMonth(m.month);
                             windowTop();
                           "
                         >
@@ -717,105 +675,59 @@ function toggle(id: number) {
                 </table>
               </div>
             </UCard>
-            <div class="grid gap-4 lg:grid-cols-2">
-              <AccountList
-                title="収入の勘定科目"
+            <div class="grid items-start gap-4 lg:grid-cols-2">
+              <IncomeExpenseCard
+                title="収入"
                 :entries="earnings"
-                composition
                 @drill="drill"
               />
-              <AccountList
-                title="支出の勘定科目 · 返金込み"
+              <IncomeExpenseCard
+                title="支出"
                 :entries="spending"
-                composition
+                expense
                 @drill="drill"
+                @category="openTransactions({ category: $event })"
               />
             </div>
-            <div class="grid gap-4 lg:grid-cols-2">
-              <UCard>
-                <h3 class="font-semibold">支出カテゴリ</h3>
-                <p class="mb-4 text-xs text-muted">
-                  選択した期間の純支出・返金込み
-                </p>
-                <div v-if="breakdown.length" class="space-y-3">
-                  <button
-                    v-for="(c, index) in breakdown"
-                    :key="c.key"
-                    type="button"
-                    class="block w-full rounded-lg text-left hover:bg-muted/40"
-                    @click="openTransactions({ category: c.key })"
-                  >
-                    <div
-                      class="mb-1 flex items-center justify-between gap-2 text-sm"
-                    >
-                      <span class="font-medium"
-                        >{{ c.name }}
-                        <small v-if="composition" class="text-muted"
-                          >{{ composition[index] }}%</small
-                        ></span
-                      ><span class="tabular-nums">{{
-                        formatYen(c.amount)
-                      }}</span>
-                    </div>
-                    <div class="h-2 overflow-hidden rounded-full bg-muted">
-                      <div
-                        class="h-full rounded-full"
-                        :class="
-                          c.amount < 0
-                            ? 'bg-warning'
-                            : 'bg-[var(--chobo-expense)]'
-                        "
-                        :style="{
-                          width: `${(Math.abs(c.amount) / maxCategory) * 100}%`,
-                        }"
-                      ></div>
-                    </div>
-                  </button>
-                </div>
-                <p v-else class="py-8 text-center text-sm text-muted">
-                  この期間に支出はありません。
-                </p>
-              </UCard>
-              <UCard>
-                <h3 class="font-semibold">カテゴリの月別推移</h3>
-                <p class="mt-1 text-xs text-muted">選択した期間の支出</p>
-                <label class="mt-3 grid gap-1 text-xs text-muted"
-                  >カテゴリ<select
-                    v-model="categoryTrend"
-                    class="rounded-lg border border-default bg-default px-3 py-2 text-sm text-default"
-                  >
-                    <option value="">支出合計</option>
-                    <option
-                      v-for="c in trendCategories"
-                      :key="c.key"
-                      :value="c.key"
-                    >
-                      {{ c.name }}
-                    </option>
-                  </select></label
+            <UCard>
+              <h3 class="font-semibold">カテゴリの月別推移</h3>
+              <p class="mt-1 text-xs text-muted">選択した期間の支出</p>
+              <label class="mt-3 grid gap-1 text-xs text-muted"
+                >カテゴリ<select
+                  v-model="categoryTrend"
+                  class="rounded-lg border border-default bg-default px-3 py-2 text-sm text-default"
                 >
-                <UChart
-                  v-if="categoryRows.length"
-                  type="line"
-                  :data="categoryRows"
-                  index="label"
-                  :categories="[
-                    {
-                      key: 'categoryAmount',
-                      label: categoryTrend
-                        ? categoryName(categoryTrend)
-                        : '支出合計',
-                    },
-                  ]"
-                  :colors="['var(--chobo-expense)']"
-                  :height="218"
-                  :format="compactYen"
-                  :points="true"
-                  :transition="false"
-                  aria-label="カテゴリ別の月別支出推移"
-                />
-              </UCard>
-            </div>
+                  <option value="">支出合計</option>
+                  <option
+                    v-for="c in trendCategories"
+                    :key="c.key"
+                    :value="c.key"
+                  >
+                    {{ c.name }}
+                  </option>
+                </select></label
+              >
+              <UChart
+                v-if="categoryRows.length"
+                type="line"
+                :data="categoryRows"
+                index="label"
+                :categories="[
+                  {
+                    key: 'categoryAmount',
+                    label: categoryTrend
+                      ? categoryName(categoryTrend)
+                      : '支出合計',
+                  },
+                ]"
+                :colors="['var(--chobo-expense)']"
+                :height="218"
+                :format="compactYen"
+                :points="true"
+                :transition="false"
+                aria-label="カテゴリ別の月別支出推移"
+              />
+            </UCard>
           </section>
           <section
             v-else-if="view === 'merchants'"
@@ -880,7 +792,11 @@ function toggle(id: number) {
                 対象の取引先がありません。
               </p>
             </UCard>
-            <div v-if="merchantDetails" ref="merchantPanel" class="scroll-mt-4">
+            <div
+              v-if="merchantDetails"
+              ref="merchantPanel"
+              class="scroll-mt-20"
+            >
               <UCard>
                 <div class="flex flex-wrap items-start justify-between gap-2">
                   <div>
