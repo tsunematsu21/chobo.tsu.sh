@@ -230,3 +230,74 @@ it("aggregates income by account, with reversals and other accounts excluded", (
   ]);
   expect(shares(incomeAccounts(data))).toEqual(["79.2", "20.8"]);
 });
+
+it("limits month-end snapshots to the cutoff and preserves mixed signs on each side", () => {
+  const data = parseLedger([
+    transaction(
+      [
+        ["assets:bank", 100],
+        ["equity:opening-balances", -100],
+      ],
+      "2025-12-01",
+    ),
+    transaction([
+      ["assets:cash", -20],
+      ["liabilities:card", -90],
+      ["expenses:food", 110],
+    ]),
+    transaction(
+      [
+        ["liabilities:loan", 5],
+        ["assets:bank", -5],
+      ],
+      "2026-02-01",
+    ),
+    transaction(
+      [
+        ["assets:cash", 50],
+        ["income:salary", -50],
+      ],
+      "2026-03-01",
+    ),
+  ]);
+  const report = balances(data, "2026-02", ["2026-01", "2026-02", "2026-03"]);
+  expect(report.history.map((m) => m.net)).toEqual([-10, -10]);
+  for (const group of report.groups.slice(0, 2)) {
+    expect(shares(group.entries)).toBeNull();
+  }
+  expect(report.groups[0]?.entries.map((a) => a.amount)).toEqual([95, -20]);
+  expect(report.groups[1]?.entries.map((a) => a.amount)).toEqual([90, -5]);
+});
+
+it("keeps transfer-only months at zero and splits cash counterparts by direction", () => {
+  const data = parseLedger([
+    transaction([
+      ["assets:bank", 50],
+      ["assets:cash", -50],
+    ]),
+    transaction(
+      [
+        ["assets:cash", 20],
+        ["expenses:food", -20],
+      ],
+      "2026-02-01",
+    ),
+    transaction(
+      [
+        ["assets:bank", -30],
+        ["expenses:food", 10],
+        ["expenses:rent", 20],
+      ],
+      "2026-02-02",
+    ),
+  ]);
+  expect(cashFlow(data, []).history).toEqual([]);
+  const report = cashFlow(data, cash);
+  expect(report.history.map((m) => [m.inflow, m.outflow])).toEqual([
+    [0, 0],
+    [20, 30],
+  ]);
+  expect(report.inflows.map((a) => a.amount)).toEqual([20]);
+  expect(report.outflows.map((a) => a.amount)).toEqual([20, 10]);
+  expect(cashFlow(data, ["assets:bank"]).history[0]?.inflow).toBe(50);
+});

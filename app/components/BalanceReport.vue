@@ -66,26 +66,12 @@ const difference = computed(
           }}
         </p>
       </UCard>
-      <div class="grid gap-4 lg:grid-cols-2">
-        <AccountList
-          v-for="(group, index) in report.groups"
-          :key="group.name"
-          :title="group.name"
-          :entries="group.entries"
-          :composition="index < 2"
-          @drill="
-            $emit('drill', {
-              ...$event,
-              name: `${$event.name} · ${end} 月末まで`,
-            })
-          "
-        />
-      </div>
       <UCard>
-        <h3 class="font-semibold">月末残高の推移</h3>
+        <h3 class="font-semibold">月末の帳簿上の純資産</h3>
         <p class="text-xs text-muted">
           取引のない月は前月の記帳額を繰り越します。
         </p>
+        <StatementChart :history="report.history" />
         <div class="overflow-x-auto">
           <table class="mt-3 w-full text-right text-xs tabular-nums">
             <thead>
@@ -111,6 +97,22 @@ const difference = computed(
           </table>
         </div>
       </UCard>
+      <div class="grid gap-4 lg:grid-cols-2">
+        <AccountList
+          v-for="(group, index) in report.groups"
+          :key="group.name"
+          :title="group.name"
+          :entries="group.entries"
+          :bars="index < 2"
+          :composition="index < 2"
+          @drill="
+            $emit('drill', {
+              ...$event,
+              name: `${$event.name} · ${end} 月末まで`,
+            })
+          "
+        />
+      </div>
     </template>
   </section>
 </template>

@@ -4,6 +4,7 @@ import {
   categories,
   categoryExpense,
   categoryName,
+  compactYen,
   filterPeriod,
   formatYen,
   isExpense,
@@ -341,9 +342,6 @@ function toggle(id: number) {
   expanded.value = expanded.value.includes(id)
     ? expanded.value.filter((n) => n !== id)
     : [...expanded.value, id];
-}
-function compactYen(n: number) {
-  return Math.abs(n) >= 10000 ? `${Math.round(n / 1000) / 10}万` : formatYen(n);
 }
 </script>
 

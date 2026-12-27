@@ -109,25 +109,12 @@ defineEmits<{ drill: [item: Detail] }>();
           {{ formatYen(report.mixedChange) }}</UButton
         >
       </div>
-      <div class="grid gap-4 lg:grid-cols-2">
-        <AccountList
-          title="入金の相手科目"
-          :entries="report.inflows"
-          composition
-          @drill="$emit('drill', $event)"
-        />
-        <AccountList
-          title="出金の相手科目"
-          :entries="report.outflows"
-          composition
-          @drill="$emit('drill', $event)"
-        />
-      </div>
       <UCard>
         <h3 class="font-semibold">月別の入出金</h3>
         <p class="text-xs text-muted">
           対象口座の記録がある月のみ。月を選ぶと振替・開始残高を含む全取引を表示します。
         </p>
+        <StatementChart :history="report.history" cash />
         <div class="overflow-x-auto">
           <table class="mt-3 w-full text-right text-xs tabular-nums">
             <thead>
@@ -166,6 +153,23 @@ defineEmits<{ drill: [item: Detail] }>();
           </table>
         </div>
       </UCard>
+      <div class="grid gap-4 lg:grid-cols-2">
+        <AccountList
+          title="入金の相手科目"
+          :entries="report.inflows"
+          bars
+          composition
+          @drill="$emit('drill', $event)"
+        />
+        <AccountList
+          title="出金の相手科目"
+          expense
+          :entries="report.outflows"
+          bars
+          composition
+          @drill="$emit('drill', $event)"
+        />
+      </div>
     </template>
   </section>
 </template>
