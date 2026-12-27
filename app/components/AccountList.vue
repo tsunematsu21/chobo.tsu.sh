@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { UCard } from "#components";
 import { formatYen, type Transaction } from "../utils/ledger";
 import {
   type Account,
@@ -17,6 +18,7 @@ const props = defineProps<{
   composition?: boolean;
   bars?: boolean;
   expense?: boolean;
+  embedded?: boolean;
 }>();
 const emit = defineEmits<{ drill: [item: Detail] }>();
 const rowIndex = computed(
@@ -52,8 +54,12 @@ const scale = computed(() => {
 });
 </script>
 <template>
-  <UCard v-if="entries.length || bars" class="min-w-0">
-    <h3 class="font-semibold">{{ title }}</h3>
+  <component
+    :is="embedded ? 'div' : UCard"
+    v-if="entries.length || bars"
+    class="min-w-0"
+  >
+    <h3 v-if="!embedded" class="font-semibold">{{ title }}</h3>
     <p v-if="!entries.length" class="mt-3 text-sm text-muted">
       該当する科目はありません。
     </p>
@@ -142,5 +148,5 @@ const scale = computed(() => {
         </div>
       </details>
     </div>
-  </UCard>
+  </component>
 </template>
