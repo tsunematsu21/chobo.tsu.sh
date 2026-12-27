@@ -6,12 +6,15 @@ export type TrendSeries = {
   label: string;
   amounts: number[];
   total: number;
+  count: number;
+  refunds: number;
 };
 
-/** Aggregate only matching expense postings, with one slot for each selected month. */
+/** Aggregate only matching expense postings; count each transaction once per series. */
 export function expenseTrend(
   rows: Transaction[],
   range: Range,
+  byMerchant = false,
   selectedCategory = "",
 ) {
   const months = monthKeys(range);
@@ -20,19 +23,27 @@ export function expenseTrend(
   for (const t of rows) {
     const index = indices.get(t.date.slice(0, 7));
     if (index === undefined) continue;
+    const counted = new Set<string>();
     for (const p of t.postings) {
       if (!isExpense(p.account)) continue;
       const group = category(p.account);
       if (selectedCategory && group !== selectedCategory) continue;
-      const key = selectedCategory ? t.merchant : group;
+      const key = byMerchant ? t.merchant : group;
       const entry = entries.get(key) ?? {
         key,
-        label: selectedCategory ? t.description : categoryName(group),
+        label: byMerchant ? t.description : categoryName(group),
         amounts: Array<number>(months.length).fill(0),
         total: 0,
+        count: 0,
+        refunds: 0,
       };
       entry.amounts[index] = (entry.amounts[index] ?? 0) + p.amount;
       entry.total += p.amount;
+      if (p.amount < 0) entry.refunds -= p.amount;
+      if (!counted.has(key)) {
+        entry.count++;
+        counted.add(key);
+      }
       entries.set(key, entry);
     }
   }
@@ -42,36 +53,8 @@ export function expenseTrend(
         ? `${Number(month.slice(5))}月`
         : month.replace("-", "/"),
     ),
-    series: [...entries.values()].sort(
-      (a, b) => b.total - a.total || a.key.localeCompare(b.key),
-    ),
+    series: [...entries.values()]
+      .sort((a, b) => b.total - a.total || a.key.localeCompare(b.key))
+      .map((entry, index) => ({ ...entry, id: `series${index}`, index })),
   };
-}
-
-export function trendSeries(series: TrendSeries[], limit?: number) {
-  // The position-based ID avoids collisions between ledger-derived names and chart fields.
-  const indexed = series.map((entry, index) => ({
-    ...entry,
-    id: `series${index}`,
-    index,
-  }));
-  if (limit === undefined || indexed.length <= limit) return indexed;
-  const remaining = indexed.slice(limit);
-  return [
-    ...indexed.slice(0, limit),
-    {
-      id: "remaining",
-      key: "",
-      label: `その他の取引先（${remaining.length}件）`,
-      index: -1,
-      amounts:
-        remaining[0]?.amounts.map((_, month) =>
-          remaining.reduce(
-            (sum, entry) => sum + (entry.amounts[month] ?? 0),
-            0,
-          ),
-        ) ?? [],
-      total: remaining.reduce((sum, entry) => sum + entry.total, 0),
-    },
-  ];
 }

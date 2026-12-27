@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { demoLedger } from "../app/utils/demo";
-import { expenseTrend, trendSeries } from "../app/utils/expense-trend";
-import { categories, parseLedger } from "../app/utils/ledger";
+import { expenseTrend } from "../app/utils/expense-trend";
+import { categories, merchants, parseLedger } from "../app/utils/ledger";
 import { monthlyReport, within } from "../app/utils/period";
 import { categoryMerchants } from "../app/utils/statements";
 import fixture from "./fixtures/hledger-synthetic.json";
@@ -28,7 +28,7 @@ it("reconciles all category stacks to each month's net expense, including empty 
 
 it("uses only the selected category postings for merchant stacks, including split purchases and refunds", () => {
   const records = within(parseLedger(fixture), range);
-  const trend = expenseTrend(records, range, "food");
+  const trend = expenseTrend(records, range, true, "food");
   const expected = categoryMerchants(records, true).get("food") ?? [];
   expect(
     trend.series.map(({ key, total }) => ({ key, amount: total })),
@@ -47,41 +47,69 @@ it("uses only the selected category postings for merchant stacks, including spli
       (m) => m.entries.find((e) => e.key === "food")?.amount ?? 0,
     ),
   );
-  const food = expenseTrend(demoLedger(), range, "food");
+  const food = expenseTrend(demoLedger(), range, true, "food");
   expect(food.series.find((s) => s.label === "返金（架空）")?.amounts).toEqual([
     0, 0, -500, 0,
   ]);
 });
 
-it("keeps synthetic chart IDs and colors stable while grouping the tail without losing signed amounts", () => {
-  const entries = Array.from({ length: 9 }, (_, i) => ({
-    key: `merchant-${i}`,
-    label: `架空の店${i}`,
-    total: 10 - i,
-    amounts: [12 - i, -2],
+it("keeps every merchant separate, including those beyond the seventh, and matches merchant totals", () => {
+  const base = demoLedger().find((t) => t.categories.includes("food"));
+  if (!base) throw new Error("fixture");
+  const records = Array.from({ length: 12 }, (_, i) => ({
+    ...base,
+    id: i,
+    merchant: `merchant-${i}`,
+    description: `架空の店${i}`,
   }));
-  const individual = trendSeries(entries);
-  const grouped = trendSeries(entries, 7);
-  expect(grouped).toHaveLength(8);
-  expect(grouped[7]).toMatchObject({
-    id: "remaining",
-    index: -1,
-    amounts: [9, -4],
-    total: 5,
-  });
-  expect(grouped.slice(0, 7)).toEqual(individual.slice(0, 7));
-  for (const month of [0, 1])
-    expect(
-      grouped.reduce((sum, entry) => sum + (entry.amounts[month] ?? 0), 0),
-    ).toBe(
-      individual.reduce((sum, entry) => sum + (entry.amounts[month] ?? 0), 0),
-    );
+  const trend = expenseTrend(records, range, true);
+  expect(trend.series).toHaveLength(12);
+  expect(new Set(trend.series.map((s) => s.id)).size).toBe(12);
+  expect(
+    trend.series.every((s) => s.count === 1 && s.total === base.expense),
+  ).toBe(true);
+  expect(trend.series.reduce((sum, s) => sum + s.total, 0)).toBe(
+    base.expense * 12,
+  );
+});
+
+it("counts split transactions once per merchant, tracks only matching refunds and supports all categories", () => {
+  const records = within(parseLedger(fixture), range);
+  const report = expenseTrend(records, range, true);
+  const expected = merchants(records);
+  expect(
+    report.series.map(({ key, total, count, refunds }) => ({
+      key,
+      amount: total,
+      count,
+      refunds,
+    })),
+  ).toEqual(
+    expect.arrayContaining(
+      expected.map(({ key, amount, count, refunds }) => ({
+        key,
+        amount,
+        count,
+        refunds,
+      })),
+    ),
+  );
+  expect(report.series).toHaveLength(expected.length);
+  const food = expenseTrend(records, range, true, "food");
+  const expectedFood = categoryMerchants(records, true).get("food") ?? [];
+  expect(
+    food.series.map(({ key, total, count }) => ({ key, amount: total, count })),
+  ).toEqual(
+    expect.arrayContaining(
+      expectedFood.map(({ key, amount, count }) => ({ key, amount, count })),
+    ),
+  );
 });
 
 it("honors source-filtered rows and cross-year labels", () => {
   const crossYear = { start: "2025-12", end: "2026-01" };
   const records = within(demoLedger(), crossYear, "assets:cash");
-  const trend = expenseTrend(records, crossYear, "food");
+  const trend = expenseTrend(records, crossYear, true, "food");
   expect(trend.labels).toEqual(["2025/12", "2026/01"]);
   expect(trend.series.map((s) => s.label)).toEqual(["青空カフェ"]);
   expect(trend.series[0]?.amounts).toEqual([0, 1400]);
