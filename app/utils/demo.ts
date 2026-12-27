@@ -3,12 +3,22 @@ import { parseLedger } from "./ledger";
 type Entry = [string, string, string, string, number];
 const entries: Entry[] = [
   [
-    "2026-01-01",
+    "2025-12-01",
     "開始残高（架空）",
     "assets:bank:demo",
     "equity:opening-balances",
     450000,
   ],
+  ["2025-12-20", "給与（架空）", "assets:bank:demo", "income:salary", 270000],
+  [
+    "2026-01-03",
+    "借入（架空）",
+    "assets:bank:demo",
+    "liabilities:loan",
+    100000,
+  ],
+  ["2026-02-25", "返済（架空）", "liabilities:loan", "assets:bank:demo", 10000],
+  ["2026-03-11", "返金（架空）", "assets:cash", "expenses:food", 500],
   ["2026-01-05", "給与（架空）", "assets:bank:demo", "income:salary", 285000],
   [
     "2026-01-07",

@@ -1,0 +1,232 @@
+import { describe, expect, it } from "vitest";
+import { filterPeriod, parseLedger } from "../app/utils/ledger";
+import {
+  balances,
+  cashFlow,
+  defaultCash,
+  expenseAccounts,
+  incomeAccounts,
+  shares,
+} from "../app/utils/statements";
+import fixture from "./fixtures/hledger-synthetic.json";
+
+const rows = parseLedger(fixture);
+const cash = ["assets:cash", "assets:bank"];
+const transaction = (postings: [string, number][], date = "2026-01-01") => ({
+  tdate: date,
+  tdescription: "架空",
+  tpostings: postings.map(([paccount, decimalMantissa]) => ({
+    paccount,
+    preal: "RealPosting",
+    pamount: [
+      { acommodity: "JPY", aquantity: { decimalMantissa, decimalPlaces: 0 } },
+    ],
+  })),
+});
+
+describe("cumulative balances", () => {
+  it("includes prior years, carries balances and excludes future activity", () => {
+    const data = parseLedger([
+      transaction(
+        [
+          ["assets:bank:a", 100],
+          ["equity:opening-balances", -100],
+        ],
+        "2025-12-01",
+      ),
+      transaction([
+        ["assets:bank:b", 30],
+        ["assets:bank:a", -30],
+      ]),
+      transaction([
+        ["expenses:food:snacks", 15],
+        ["liabilities:card", -15],
+      ]),
+      transaction([
+        ["assets:bank:a", 20],
+        ["income:salary", -20],
+      ]),
+      transaction(
+        [
+          ["liabilities:card", 15],
+          ["assets:bank:a", -15],
+        ],
+        "2026-03-01",
+      ),
+    ]);
+    const result = balances(data, "2026-02", ["2026-01", "2026-02"]);
+    expect(result).toMatchObject({
+      count: 4,
+      assets: 120,
+      liabilities: 15,
+      net: 105,
+      result: 5,
+      equity: 100,
+      opening: true,
+    });
+    expect(result.history.map((m) => m.net)).toEqual([105, 105]);
+    expect(result.groups[0]?.entries).toEqual([
+      { name: "assets:bank:a", amount: 90, ids: [0, 1, 3] },
+      { name: "assets:bank:b", amount: 30, ids: [1] },
+    ]);
+    expect(balances(data, "2026-03", [])).toMatchObject({
+      assets: 105,
+      liabilities: 0,
+      net: 105,
+    });
+    expect(balances(data, "2025-01", []).history).toEqual([]);
+  });
+  it("exposes missing openings, reversed signs, unknown accounts and unbalanced postings", () => {
+    const data = parseLedger([
+      transaction([
+        ["asset:cash", -10],
+        ["liability:credit", 4],
+        ["unknown", 5],
+      ]),
+    ]);
+    const result = balances(data, "2026-01", []);
+    expect(result).toMatchObject({
+      opening: false,
+      assets: -10,
+      liabilities: -4,
+      net: -6,
+      unbalanced: true,
+    });
+    expect(result.groups[4]?.entries[0]?.amount).toBe(5);
+  });
+  it("reconciles refunds, card payments and equity adjustments", () => {
+    expect(balances(rows, "2026-02", [])).toMatchObject({
+      assets: 296100,
+      liabilities: 0,
+      net: 296100,
+      equity: 98000,
+      result: 198100,
+    });
+  });
+});
+
+describe("cash scope", () => {
+  it("excludes opening and internal transfers, includes settlement once", () => {
+    const flow = cashFlow(rows, cash);
+    expect(flow).toMatchObject({
+      inflow: 200000,
+      outflow: 23900,
+      net: 176100,
+      change: 276100,
+      opening: { amount: 100000 },
+      transfers: { ids: [4] },
+    });
+    expect(
+      flow.outflows.find((a) => a.name === "liabilities:card"),
+    ).toMatchObject({ amount: 800, ids: [6] });
+    expect(flow.outflows.find((a) => a.name === "expenses:food")).toMatchObject(
+      { amount: 500, ids: [5, 11] },
+    );
+    expect(
+      flow.outflows.find((a) => a.name === "assets:investments")?.amount,
+    ).toBe(10000);
+    expect(cashFlow(rows, [...cash, "assets:savings"]).outflow).toBe(13900);
+    expect(cashFlow(rows, []).history).toEqual([]);
+    expect(
+      cashFlow(
+        filterPeriod(rows, { year: "2026", month: "02", source: "" }),
+        cash,
+      ).net,
+    ).toBe(-300);
+  });
+  it("keeps loans and refunds separate and avoids inventing a split", () => {
+    const data = parseLedger([
+      transaction([
+        ["assets:bank", 100],
+        ["liabilities:loan", -100],
+      ]),
+      transaction([
+        ["assets:cash", 20],
+        ["expenses:food", -20],
+      ]),
+      transaction([
+        ["assets:cash", -10],
+        ["assets:bank", -20],
+        ["expenses:food", 30],
+      ]),
+      transaction([
+        ["assets:cash", -10],
+        ["liabilities:card", -30],
+        ["expenses:food", 40],
+      ]),
+      transaction([
+        ["assets:cash", 100],
+        ["equity:opening-balances", -90],
+        ["income:salary", -10],
+      ]),
+      transaction([
+        ["assets:bank", -10],
+        ["assets:cash", 10],
+        ["expenses:food", 5],
+        ["liabilities:card", -5],
+      ]),
+    ]);
+    const flow = cashFlow(data, cash);
+    expect(flow).toMatchObject({
+      inflow: 120,
+      outflow: 40,
+      net: 80,
+      change: 180,
+      mixedChange: 100,
+      mixed: { ids: [4] },
+      zero: { ids: [5] },
+    });
+    expect(flow.outflows).toEqual([
+      { name: "expenses:food", amount: 30, ids: [2] },
+      { name: "", amount: 10, ids: [3] },
+    ]);
+    expect(flow.inflows.map((a) => a.name)).toEqual([
+      "liabilities:loan",
+      "expenses:food",
+    ]);
+  });
+  it("only defaults to conventional cash roots", () => {
+    expect(
+      [
+        "asset:bank:a",
+        "assets:cash",
+        "assets:cashback",
+        "assets:investments",
+        "liabilities:card",
+      ].filter(defaultCash),
+    ).toEqual(["asset:bank:a", "assets:cash"]);
+  });
+});
+
+it("shows account shares only for a meaningful denominator", () => {
+  expect(shares(expenseAccounts(rows))).toEqual(["68.4", "26.3", "5.3"]);
+  expect(shares([])).toBeNull();
+  expect(shares([{ amount: 0 }])).toBeNull();
+  expect(shares([{ amount: 10 }, { amount: -1 }])).toBeNull();
+});
+
+it("aggregates income by account, with reversals and other accounts excluded", () => {
+  const data = parseLedger([
+    transaction([
+      ["assets:bank", 100],
+      ["income:salary", -100],
+    ]),
+    transaction([
+      ["assets:bank", 25],
+      ["income:interest", -25],
+    ]),
+    transaction([
+      ["assets:bank", -5],
+      ["income:salary", 5],
+    ]),
+    transaction([
+      ["assets:bank", -40],
+      ["expenses:food", 40],
+    ]),
+  ]);
+  expect(incomeAccounts(data)).toEqual([
+    { name: "income:salary", amount: 95, ids: [0, 2] },
+    { name: "income:interest", amount: 25, ids: [1] },
+  ]);
+  expect(shares(incomeAccounts(data))).toEqual(["79.2", "20.8"]);
+});
