@@ -65,6 +65,51 @@ export function accountGroups(entries: Account[]): AccountGroup[] {
     .sort((a, b) => b.amount - a.amount);
 }
 
+export type CategoryMerchant = Detail & {
+  key: string;
+  amount: number;
+  count: number;
+};
+
+/** Group only matching postings, rather than the whole transaction, once per merchant and category. */
+export function categoryMerchants(rows: Transaction[], expense: boolean) {
+  const groups = new Map<string, Map<string, CategoryMerchant>>();
+  for (const t of rows) {
+    const amounts = new Map<string, number>();
+    for (const p of t.postings) {
+      if (!(expense ? isExpense(p.account) : isIncome(p.account))) continue;
+      const key = category(p.account);
+      amounts.set(
+        key,
+        (amounts.get(key) ?? 0) + (expense ? p.amount : -p.amount),
+      );
+    }
+    for (const [key, amount] of amounts) {
+      const merchants = groups.get(key) ?? new Map<string, CategoryMerchant>();
+      const item = merchants.get(t.merchant) ?? {
+        key: t.merchant,
+        name: t.description,
+        amount: 0,
+        count: 0,
+        ids: [],
+      };
+      item.amount += amount;
+      item.count++;
+      item.ids.push(t.id);
+      merchants.set(t.merchant, item);
+      groups.set(key, merchants);
+    }
+  }
+  return new Map(
+    [...groups].map(([key, entries]) => [
+      key,
+      [...entries.values()].sort(
+        (a, b) => b.amount - a.amount || a.name.localeCompare(b.name),
+      ),
+    ]),
+  );
+}
+
 export function shares(entries: { amount: number }[]) {
   const total = entries.reduce((n, a) => n + a.amount, 0);
   if (total <= 0 || entries.some((a) => a.amount < 0)) return null;

@@ -679,14 +679,16 @@ function toggle(id: number) {
               <IncomeExpenseCard
                 title="収入"
                 :entries="earnings"
+                :rows="periodRows"
                 @drill="drill"
               />
               <IncomeExpenseCard
                 title="支出"
                 :entries="spending"
+                :rows="periodRows"
                 expense
                 @drill="drill"
-                @category="openTransactions({ category: $event })"
+                @category="openTransactions($event)"
               />
             </div>
             <UCard>

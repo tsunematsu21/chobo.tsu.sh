@@ -4,6 +4,7 @@ import {
   accountGroups,
   balances,
   cashFlow,
+  categoryMerchants,
   defaultCash,
   expenseAccounts,
   incomeAccounts,
@@ -319,4 +320,49 @@ it("groups accounts for composition without losing subaccount amounts or duplica
   expect(accountGroups(incomeAccounts(rows))).toMatchObject([
     { key: "salary", amount: 200000 },
   ]);
+});
+
+it("aggregates merchant amounts for the selected category only, with signed refunds and one count per transaction", () => {
+  const data = parseLedger([
+    transaction([
+      ["assets:bank", -100],
+      ["expenses:food:groceries", 50],
+      ["expenses:food:dining", 20],
+      ["expenses:transport", 30],
+    ]),
+    transaction([
+      ["assets:bank", 20],
+      ["expenses:food", -20],
+    ]),
+    transaction([
+      ["assets:bank", 150],
+      ["income:salary:base", -100],
+      ["income:salary:bonus", -25],
+      ["income:interest", -25],
+    ]),
+    transaction([
+      ["assets:bank", -5],
+      ["income:salary", 5],
+    ]),
+    transaction([
+      ["assets:bank", 10],
+      ["assets:cash", -10],
+    ]),
+  ]);
+  const expenses = categoryMerchants(data, true);
+  expect(expenses.get("food")).toMatchObject([
+    { amount: 50, count: 2, ids: [0, 1] },
+  ]);
+  expect(expenses.get("transport")).toMatchObject([
+    { amount: 30, count: 1, ids: [0] },
+  ]);
+  expect(expenses.size).toBe(2);
+  const income = categoryMerchants(data, false);
+  expect(income.get("salary")).toMatchObject([
+    { amount: 120, count: 2, ids: [2, 3] },
+  ]);
+  expect(income.get("interest")).toMatchObject([
+    { amount: 25, count: 1, ids: [2] },
+  ]);
+  expect(income.size).toBe(2);
 });
