@@ -18,7 +18,6 @@ import {
   defaults,
   monthKeys,
   monthlyReport,
-  pieSlices,
   type Range,
   rangeLabel,
   singleMonth,
@@ -32,7 +31,6 @@ import {
   defaultCash,
   expenseAccounts,
   incomeAccounts,
-  shares,
 } from "./utils/statements";
 
 type View = "balance" | "cash" | "overview" | "merchants" | "transactions";
@@ -121,35 +119,6 @@ const merchantTrend = computed(() =>
 );
 const earnings = computed(() => incomeAccounts(periodRows.value));
 const spending = computed(() => expenseAccounts(periodRows.value));
-const composition = computed(() => shares(breakdown.value));
-const categoryColors = [
-  "#528478",
-  "#b66f59",
-  "#537da1",
-  "#bf933e",
-  "#90759f",
-  "#648eab",
-  "#a15d7a",
-  "#839352",
-  "#a56a3a",
-  "#53657c",
-  "#7989a7",
-  "#bd907d",
-  "#66866b",
-  "#c4a35a",
-  "#9b638f",
-  "#626f9a",
-];
-function categoryColor(index: number) {
-  return categoryColors[index] ?? `hsl(${(index * 137.508) % 360} 40% 50%)`;
-}
-const expensePie = computed(() => {
-  const slices = pieSlices(breakdown.value);
-  if (!slices) return null;
-  return `conic-gradient(${slices
-    .map((slice, i) => `${categoryColor(i)} ${slice.start}% ${slice.end}%`)
-    .join(", ")})`;
-});
 const balance = computed(() =>
   balances(
     rows.value,
@@ -170,9 +139,6 @@ const priorCash = computed(() => {
   );
 });
 const flow = computed(() => cashFlow(periodRows.value, selectedCash.value));
-const maxCategory = computed(() =>
-  breakdown.value.reduce((max, c) => Math.max(max, Math.abs(c.amount)), 1),
-);
 const transactionCategories = computed(() =>
   categories(
     detailIds.value
@@ -709,138 +675,59 @@ function toggle(id: number) {
                 </table>
               </div>
             </UCard>
-            <div class="grid gap-4 lg:grid-cols-2">
-              <AccountList
-                title="収入の勘定科目"
+            <div class="grid items-start gap-4 lg:grid-cols-2">
+              <IncomeExpenseCard
+                title="収入"
                 :entries="earnings"
-                bars
-                composition
                 @drill="drill"
               />
-              <AccountList
-                title="支出の勘定科目 · 返金込み"
+              <IncomeExpenseCard
+                title="支出"
                 :entries="spending"
-                bars
-                composition
                 expense
                 @drill="drill"
+                @category="openTransactions({ category: $event })"
               />
             </div>
-            <div class="grid gap-4 lg:grid-cols-2">
-              <UCard>
-                <h3 class="font-semibold">支出カテゴリ</h3>
-                <p class="mb-4 text-xs text-muted">
-                  選択した期間の純支出・返金込み
-                </p>
-                <div
-                  v-if="expensePie"
-                  aria-hidden="true"
-                  class="relative mx-auto mb-5 grid aspect-square w-52 max-w-full place-items-center rounded-full"
-                  :style="{ background: expensePie }"
+            <UCard>
+              <h3 class="font-semibold">カテゴリの月別推移</h3>
+              <p class="mt-1 text-xs text-muted">選択した期間の支出</p>
+              <label class="mt-3 grid gap-1 text-xs text-muted"
+                >カテゴリ<select
+                  v-model="categoryTrend"
+                  class="rounded-lg border border-default bg-default px-3 py-2 text-sm text-default"
                 >
-                  <div
-                    class="grid size-[62%] place-content-center rounded-full bg-default px-2 text-center"
-                  >
-                    <span class="text-xs text-muted">純支出</span>
-                    <span
-                      class="break-all text-lg font-semibold tabular-nums"
-                      >{{
-                        formatYen(summary.expense)
-                      }}</span
-                    >
-                  </div>
-                </div>
-                <p v-else-if="breakdown.length" class="mb-4 text-xs text-muted">
-                  純支出が0円以下、または負のカテゴリがあるため構成比は表示できません。
-                </p>
-                <div v-if="breakdown.length" class="space-y-3">
-                  <button
-                    v-for="(c, index) in breakdown"
+                  <option value="">支出合計</option>
+                  <option
+                    v-for="c in trendCategories"
                     :key="c.key"
-                    type="button"
-                    class="block w-full rounded-lg text-left hover:bg-muted/40"
-                    @click="openTransactions({ category: c.key })"
+                    :value="c.key"
                   >
-                    <div
-                      class="mb-1 flex items-center justify-between gap-2 text-sm"
-                    >
-                      <span class="flex min-w-0 items-center gap-2 font-medium">
-                        <span
-                          v-if="expensePie"
-                          aria-hidden="true"
-                          class="size-3 shrink-0 rounded-sm"
-                          :style="{ background: categoryColor(index) }"
-                        />
-                        <span class="break-all">{{ c.name }}</span>
-                        <small v-if="composition" class="text-muted"
-                          >{{ composition[index] }}%</small
-                        ></span
-                      ><span class="tabular-nums">{{
-                        formatYen(c.amount)
-                      }}</span>
-                    </div>
-                    <div
-                      v-if="!expensePie"
-                      class="h-2 overflow-hidden rounded-full bg-muted"
-                    >
-                      <div
-                        class="h-full rounded-full"
-                        :class="
-                          c.amount < 0
-                            ? 'bg-warning'
-                            : 'bg-[var(--chobo-expense)]'
-                        "
-                        :style="{
-                          width: `${(Math.abs(c.amount) / maxCategory) * 100}%`,
-                        }"
-                      ></div>
-                    </div>
-                  </button>
-                </div>
-                <p v-else class="py-8 text-center text-sm text-muted">
-                  この期間に支出はありません。
-                </p>
-              </UCard>
-              <UCard>
-                <h3 class="font-semibold">カテゴリの月別推移</h3>
-                <p class="mt-1 text-xs text-muted">選択した期間の支出</p>
-                <label class="mt-3 grid gap-1 text-xs text-muted"
-                  >カテゴリ<select
-                    v-model="categoryTrend"
-                    class="rounded-lg border border-default bg-default px-3 py-2 text-sm text-default"
-                  >
-                    <option value="">支出合計</option>
-                    <option
-                      v-for="c in trendCategories"
-                      :key="c.key"
-                      :value="c.key"
-                    >
-                      {{ c.name }}
-                    </option>
-                  </select></label
-                >
-                <UChart
-                  v-if="categoryRows.length"
-                  type="line"
-                  :data="categoryRows"
-                  index="label"
-                  :categories="[
-                    {
-                      key: 'categoryAmount',
-                      label: categoryTrend
-                        ? categoryName(categoryTrend)
-                        : '支出合計',
-                    },
-                  ]"
-                  :colors="['var(--chobo-expense)']"
-                  :height="218"
-                  :format="compactYen"
-                  :points="true"
-                  :transition="false"
-                  aria-label="カテゴリ別の月別支出推移"
-                />
-              </UCard>
-            </div>
+                    {{ c.name }}
+                  </option>
+                </select></label
+              >
+              <UChart
+                v-if="categoryRows.length"
+                type="line"
+                :data="categoryRows"
+                index="label"
+                :categories="[
+                  {
+                    key: 'categoryAmount',
+                    label: categoryTrend
+                      ? categoryName(categoryTrend)
+                      : '支出合計',
+                  },
+                ]"
+                :colors="['var(--chobo-expense)']"
+                :height="218"
+                :format="compactYen"
+                :points="true"
+                :transition="false"
+                aria-label="カテゴリ別の月別支出推移"
+              />
+            </UCard>
           </section>
           <section
             v-else-if="view === 'merchants'"
