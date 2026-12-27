@@ -128,3 +128,15 @@ export function compare(rows: Transaction[], range: Range, source: string) {
     };
   });
 }
+
+/** Exact cumulative positions for a composition chart; signed categories cannot form a pie. */
+export function pieSlices(entries: { amount: number }[]) {
+  const total = entries.reduce((sum, entry) => sum + entry.amount, 0);
+  if (total <= 0 || entries.some((entry) => entry.amount < 0)) return null;
+  let cumulative = 0;
+  return entries.map(({ amount }) => {
+    const start = (cumulative / total) * 100;
+    cumulative += amount;
+    return { start, end: (cumulative / total) * 100 };
+  });
+}

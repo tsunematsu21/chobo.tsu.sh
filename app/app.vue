@@ -18,6 +18,7 @@ import {
   defaults,
   monthKeys,
   monthlyReport,
+  pieSlices,
   type Range,
   rangeLabel,
   singleMonth,
@@ -121,6 +122,34 @@ const merchantTrend = computed(() =>
 const earnings = computed(() => incomeAccounts(periodRows.value));
 const spending = computed(() => expenseAccounts(periodRows.value));
 const composition = computed(() => shares(breakdown.value));
+const categoryColors = [
+  "#528478",
+  "#b66f59",
+  "#537da1",
+  "#bf933e",
+  "#90759f",
+  "#648eab",
+  "#a15d7a",
+  "#839352",
+  "#a56a3a",
+  "#53657c",
+  "#7989a7",
+  "#bd907d",
+  "#66866b",
+  "#c4a35a",
+  "#9b638f",
+  "#626f9a",
+];
+function categoryColor(index: number) {
+  return categoryColors[index] ?? `hsl(${(index * 137.508) % 360} 40% 50%)`;
+}
+const expensePie = computed(() => {
+  const slices = pieSlices(breakdown.value);
+  if (!slices) return null;
+  return `conic-gradient(${slices
+    .map((slice, i) => `${categoryColor(i)} ${slice.start}% ${slice.end}%`)
+    .join(", ")})`;
+});
 const balance = computed(() =>
   balances(
     rows.value,
@@ -680,12 +709,7 @@ function toggle(id: number) {
                 </table>
               </div>
             </UCard>
-            <ExpenseAnalysis
-              :rows="rows"
-              :range="range"
-              :source="source"
-              :months="monthlyRows"
-            />
+            <ExpenseAnalysis :rows="rows" :range="range" :source="source" />
             <div class="grid gap-4 lg:grid-cols-2">
               <AccountList
                 title="収入の勘定科目"
@@ -706,6 +730,27 @@ function toggle(id: number) {
                 <p class="mb-4 text-xs text-muted">
                   選択した期間の純支出・返金込み
                 </p>
+                <div
+                  v-if="expensePie"
+                  aria-hidden="true"
+                  class="relative mx-auto mb-5 grid aspect-square w-52 max-w-full place-items-center rounded-full"
+                  :style="{ background: expensePie }"
+                >
+                  <div
+                    class="grid size-[62%] place-content-center rounded-full bg-default px-2 text-center"
+                  >
+                    <span class="text-xs text-muted">純支出</span>
+                    <span
+                      class="break-all text-lg font-semibold tabular-nums"
+                      >{{
+                        formatYen(summary.expense)
+                      }}</span
+                    >
+                  </div>
+                </div>
+                <p v-else-if="breakdown.length" class="mb-4 text-xs text-muted">
+                  純支出が0円以下、または負のカテゴリがあるため構成比は表示できません。
+                </p>
                 <div v-if="breakdown.length" class="space-y-3">
                   <button
                     v-for="(c, index) in breakdown"
@@ -717,8 +762,14 @@ function toggle(id: number) {
                     <div
                       class="mb-1 flex items-center justify-between gap-2 text-sm"
                     >
-                      <span class="font-medium"
-                        >{{ c.name }}
+                      <span class="flex min-w-0 items-center gap-2 font-medium">
+                        <span
+                          v-if="expensePie"
+                          aria-hidden="true"
+                          class="size-3 shrink-0 rounded-sm"
+                          :style="{ background: categoryColor(index) }"
+                        />
+                        <span class="break-all">{{ c.name }}</span>
                         <small v-if="composition" class="text-muted"
                           >{{ composition[index] }}%</small
                         ></span
@@ -726,7 +777,10 @@ function toggle(id: number) {
                         formatYen(c.amount)
                       }}</span>
                     </div>
-                    <div class="h-2 overflow-hidden rounded-full bg-muted">
+                    <div
+                      v-if="!expensePie"
+                      class="h-2 overflow-hidden rounded-full bg-muted"
+                    >
                       <div
                         class="h-full rounded-full"
                         :class="

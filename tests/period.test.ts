@@ -6,6 +6,7 @@ import {
   comparisons,
   defaults,
   monthlyReport,
+  pieSlices,
   singleMonth,
   validRange,
   within,
@@ -116,4 +117,15 @@ it("withholds shares for mixed negative categories, net zero and missing months"
   expect(
     compare(rows, { start: "2026-03", end: "2026-04" }, "")[0]?.differences,
   ).toBeUndefined();
+});
+
+it("builds full-period pie slices without rounding gaps and rejects negative or zero amounts", () => {
+  expect(pieSlices([{ amount: 1 }, { amount: 2 }, { amount: 0 }])).toEqual([
+    { start: 0, end: (1 / 3) * 100 },
+    { start: (1 / 3) * 100, end: 100 },
+    { start: 100, end: 100 },
+  ]);
+  expect(pieSlices([{ amount: 10 }, { amount: -1 }])).toBeNull();
+  expect(pieSlices([{ amount: 0 }])).toBeNull();
+  expect(pieSlices([])).toBeNull();
 });
