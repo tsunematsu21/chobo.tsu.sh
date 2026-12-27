@@ -1,0 +1,221 @@
+<script setup lang="ts">
+import {
+  type defaults,
+  type Range,
+  rangeLabel,
+  singleMonth,
+  validRange,
+  yearRange,
+} from "../utils/period";
+
+const props = defineProps<{
+  limits: ReturnType<typeof defaults>;
+  sources: string[];
+  cash: boolean;
+  cashAccounts: string[];
+  balance: boolean;
+  active: Range;
+  detail?: { scope: string };
+}>();
+const emit = defineEmits<{ apply: [] }>();
+const range = defineModel<Range>("range", { required: true });
+const source = defineModel<string>("source", { required: true });
+const cutoff = defineModel<string>("cutoff", { required: true });
+const selectedCash = defineModel<string[]>("selectedCash", { required: true });
+const dialog = ref<HTMLDialogElement>();
+const draft = ref<Range>({ start: "", end: "" });
+const account = ref("");
+const draftCash = ref<string[]>([]);
+const asOf = ref("");
+const min = computed(() => `${props.limits.all.start.slice(0, 4)}-01`);
+const max = computed(() => props.limits.range.end);
+const years = computed(() =>
+  Array.from(
+    {
+      length: Number(max.value.slice(0, 4)) - Number(min.value.slice(0, 4)) + 1,
+    },
+    (_, i) => String(Number(max.value.slice(0, 4)) - i).padStart(4, "0"),
+  ),
+);
+const months = computed(() =>
+  years.value.flatMap((year) =>
+    Array.from(
+      { length: 12 },
+      (_, i) => `${year}-${String(12 - i).padStart(2, "0")}`,
+    ),
+  ),
+);
+const valid = computed(
+  () =>
+    validRange(draft.value) &&
+    draft.value.start >= min.value &&
+    draft.value.end <= max.value,
+);
+function open() {
+  draft.value = { ...props.active };
+  account.value = source.value;
+  draftCash.value = [...selectedCash.value];
+  asOf.value = cutoff.value;
+  dialog.value?.showModal();
+}
+function apply() {
+  if (props.balance) cutoff.value = asOf.value;
+  else {
+    if (!valid.value) return;
+    range.value = { ...draft.value };
+    if (props.cash) selectedCash.value = [...draftCash.value];
+    else source.value = account.value;
+    emit("apply");
+  }
+  dialog.value?.close();
+}
+</script>
+<template>
+  <div
+    class="sticky top-0 z-20 rounded-xl border border-default bg-default shadow-sm"
+  >
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      class="flex w-full items-center gap-2 px-3 py-3 text-sm font-medium"
+      @click="open"
+    >
+      <UIcon name="i-lucide-calendar" class="size-4 shrink-0 text-primary" />
+      <span class="shrink-0 tabular-nums">{{
+        balance ? `${cutoff || limits.latest} 月末` : rangeLabel(active)
+      }}</span>
+      <span class="min-w-0 truncate text-xs text-muted">{{
+        balance
+          ? "全口座"
+          : detail
+            ? detail.scope || "全口座"
+            : cash
+              ? `対象口座 ${selectedCash.length}件`
+              : source || "全支払元"
+      }}</span>
+      <span class="ml-auto shrink-0 text-primary">絞り込み</span>
+    </button>
+    <dialog
+      ref="dialog"
+      aria-labelledby="filter-title"
+      class="m-auto max-h-[90dvh] w-[min(92vw,28rem)] rounded-2xl border border-default bg-default p-5 text-default shadow-xl backdrop:bg-black/40"
+    >
+      <form class="grid gap-4 text-sm" @submit.prevent="apply">
+        <h2 id="filter-title" class="text-lg font-semibold">
+          {{ balance ? "月末の残高" : "集計期間" }}
+        </h2>
+        <template v-if="balance">
+          <label
+            >基準月<select v-model="asOf">
+              <option value="">最終記録月（{{ limits.latest }}）</option>
+              <option v-for="month in months" :key="month">{{ month }}</option>
+            </select></label
+          >
+        </template>
+        <template v-else>
+          <div class="flex flex-wrap gap-2">
+            <UButton
+              type="button"
+              variant="soft"
+              @click="draft = { ...limits.all }"
+              >全期間</UButton
+            >
+            <UButton
+              type="button"
+              variant="soft"
+              @click="draft = singleMonth(limits.latest)"
+              >最新月</UButton
+            >
+            <select
+              aria-label="年を選択"
+              style="width: auto;"
+              :value="
+                draft.start.endsWith('-01') &&
+                draft.end === `${draft.start.slice(0, 4)}-12` &&
+                !draft.all
+                  ? draft.start.slice(0, 4)
+                  : ''
+              "
+              @change="
+                draft = yearRange(($event.target as HTMLSelectElement).value)
+              "
+            >
+              <option value="" disabled>年を選択</option>
+              <option v-for="year in years" :key="year" :value="year">
+                {{ year }}年
+              </option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <label
+              >開始月<select v-model="draft.start" @change="draft.all = false">
+                <option v-for="month in months" :key="month">
+                  {{ month }}
+                </option>
+              </select></label
+            >
+            <label
+              >終了月<select v-model="draft.end" @change="draft.all = false">
+                <option v-for="month in months" :key="month">
+                  {{ month }}
+                </option>
+              </select></label
+            >
+          </div>
+          <p v-if="!valid" role="alert" class="text-error">
+            終了月は開始月以降を選んでください。
+          </p>
+          <label v-if="!cash"
+            >支払・入金元<select v-model="account">
+              <option value="">すべての口座・支払元</option>
+              <option v-for="s in sources" :key="s">{{ s }}</option>
+            </select></label
+          >
+          <fieldset v-if="cash" class="min-w-0">
+            <legend class="font-medium">現金・預金の対象口座</legend>
+            <p class="mt-1 text-xs text-muted">
+              対象口座間の振替は入出金から除きます。
+            </p>
+            <label
+              v-for="cashAccount in cashAccounts"
+              :key="cashAccount"
+              class="flex items-center gap-2 py-2 break-all"
+            >
+              <input
+                v-model="draftCash"
+                type="checkbox"
+                :value="cashAccount"
+                class="size-4 shrink-0 accent-primary"
+              >{{ cashAccount }}
+            </label>
+            <p v-if="!cashAccounts.length" class="text-xs text-muted">
+              資産口座の記録がありません。
+            </p>
+          </fieldset>
+          <p v-if="detail" class="text-xs text-muted">
+            適用すると明細の絞り込みを解除します。
+          </p>
+        </template>
+        <div class="flex justify-end gap-2">
+          <UButton type="button" variant="ghost" @click="dialog?.close()"
+            >キャンセル</UButton
+          >
+          <UButton type="submit" :disabled="!balance && !valid">適用</UButton>
+        </div>
+      </form>
+    </dialog>
+  </div>
+</template>
+<style scoped>
+select {
+  display: block;
+  width: 100%;
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  border-radius: 0.5rem;
+  padding: 0.5rem;
+}
+label {
+  min-width: 0;
+}
+</style>

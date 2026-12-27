@@ -139,6 +139,7 @@ defineEmits<{ drill: [item: Detail] }>();
                       $emit('drill', {
                         name: `${m.month} · 対象口座の全取引`,
                         ids: m.ids,
+                        month: m.month,
                       })
                     "
                   >

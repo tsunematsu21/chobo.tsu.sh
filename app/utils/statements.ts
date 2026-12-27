@@ -1,6 +1,6 @@
 import { isExpense, isIncome, type Posting, type Transaction } from "./ledger";
 
-export type Detail = { name: string; ids: number[] };
+export type Detail = { name: string; ids: number[]; month?: string };
 export type Account = Detail & { amount: number };
 type Accounts = Map<string, Account>;
 
