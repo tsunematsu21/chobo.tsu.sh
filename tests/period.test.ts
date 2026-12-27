@@ -28,6 +28,15 @@ it("includes both endpoints across years and preserves source selection", () => 
     "2025-12",
     "2026-01",
   ]);
+  expect(monthlyReport(records, range).map((m) => m.label)).toEqual([
+    "2025/12",
+    "2026/01",
+  ]);
+  expect(
+    monthlyReport(records, { start: "2026-01", end: "2026-02" }).map(
+      (m) => m.label,
+    ),
+  ).toEqual(["1月", "2月"]);
   expect(validRange({ start: range.end, end: range.start })).toBe(false);
   expect(validRange(singleMonth("2026-13"))).toBe(false);
 });

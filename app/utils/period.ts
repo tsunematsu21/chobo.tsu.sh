@@ -83,7 +83,10 @@ export function monthlyReport(rows: Transaction[], range: Range) {
     const entries = categories(records);
     return {
       month,
-      label: month,
+      label:
+        range.start.slice(0, 4) === range.end.slice(0, 4)
+          ? `${Number(month.slice(5))}月`
+          : month.replace("-", "/"),
       ...summary,
       entries,
       ratios: shares(entries),

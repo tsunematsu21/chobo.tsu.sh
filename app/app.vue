@@ -593,12 +593,6 @@ function toggle(id: number) {
                 :tone="summary.net >= 0 ? 'positive' : 'negative'"
               />
             </div>
-            <ExpenseAnalysis
-              :rows="rows"
-              :range="range"
-              :source="source"
-              :months="monthlyRows"
-            />
             <UAlert
               v-if="summary.uncategorized"
               color="warning"
@@ -686,6 +680,12 @@ function toggle(id: number) {
                 </table>
               </div>
             </UCard>
+            <ExpenseAnalysis
+              :rows="rows"
+              :range="range"
+              :source="source"
+              :months="monthlyRows"
+            />
             <div class="grid gap-4 lg:grid-cols-2">
               <AccountList
                 title="収入の勘定科目"
