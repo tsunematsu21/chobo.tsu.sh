@@ -65,7 +65,6 @@ const search = ref("");
 const merchantSearch = ref("");
 const selectedMerchant = ref("");
 const merchantPanel = ref<HTMLElement>();
-const categoryTrend = ref("");
 const unclassified = ref(false);
 const page = ref(1);
 let loadVersion = 0;
@@ -90,18 +89,8 @@ const periodRows = computed(() =>
   ),
 );
 const summary = computed(() => totals(periodRows.value));
-const breakdown = computed(() => categories(periodRows.value));
-const trendCategories = breakdown;
 const monthlyRows = computed(() =>
   monthlyReport(periodRows.value, range.value),
-);
-const categoryRows = computed(() =>
-  monthlyRows.value.map((m) => ({
-    ...m,
-    categoryAmount: categoryTrend.value
-      ? (m.entries.find((c) => c.key === categoryTrend.value)?.amount ?? 0)
-      : m.expense,
-  })),
 );
 const merchantList = computed(() =>
   merchants(periodRows.value).filter((m) =>
@@ -193,9 +182,6 @@ function windowTop() {
   window.scrollTo(0, 0);
 }
 watch(view, windowTop, { flush: "post" });
-watch([range, source], () => {
-  categoryTrend.value = "";
-});
 // Only warn when real data would be lost; sample data can be loaded again.
 function warnBeforeUnload(event: BeforeUnloadEvent) {
   event.preventDefault();
@@ -225,7 +211,6 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   cutoff.value = "";
   source.value = "";
   categoryFilter.value = "";
-  categoryTrend.value = "";
   selectedMerchant.value = "";
   merchantSearch.value = "";
   search.value = "";
@@ -245,7 +230,6 @@ function clear() {
   resetFilters();
   source.value = "";
   merchantSearch.value = "";
-  categoryTrend.value = "";
   loaded.value = false;
   fileName.value = "";
   demo.value = false;
@@ -691,45 +675,7 @@ function toggle(id: number) {
                 @category="openTransactions($event)"
               />
             </div>
-            <UCard>
-              <h3 class="font-semibold">カテゴリの月別推移</h3>
-              <p class="mt-1 text-xs text-muted">選択した期間の支出</p>
-              <label class="mt-3 grid gap-1 text-xs text-muted"
-                >カテゴリ<select
-                  v-model="categoryTrend"
-                  class="rounded-lg border border-default bg-default px-3 py-2 text-sm text-default"
-                >
-                  <option value="">支出合計</option>
-                  <option
-                    v-for="c in trendCategories"
-                    :key="c.key"
-                    :value="c.key"
-                  >
-                    {{ c.name }}
-                  </option>
-                </select></label
-              >
-              <UChart
-                v-if="categoryRows.length"
-                type="line"
-                :data="categoryRows"
-                index="label"
-                :categories="[
-                  {
-                    key: 'categoryAmount',
-                    label: categoryTrend
-                      ? categoryName(categoryTrend)
-                      : '支出合計',
-                  },
-                ]"
-                :colors="['var(--chobo-expense)']"
-                :height="218"
-                :format="compactYen"
-                :points="true"
-                :transition="false"
-                aria-label="カテゴリ別の月別支出推移"
-              />
-            </UCard>
+            <ExpenseTrend :rows="periodRows" :range="range" />
           </section>
           <section
             v-else-if="view === 'merchants'"
