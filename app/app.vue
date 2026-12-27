@@ -7,7 +7,6 @@ import {
   compactYen,
   formatYen,
   isExpense,
-  merchants,
   normalizeMerchant,
   parseLedgerText,
   type Transaction,
@@ -62,10 +61,7 @@ const activeRange = computed(() => drillRange.value ?? range.value);
 const source = ref("");
 const categoryFilter = ref("");
 const search = ref("");
-const merchantSearch = ref("");
 const selectedMerchant = ref("");
-const merchantPanel = ref<HTMLElement>();
-const categoryTrend = ref("");
 const unclassified = ref(false);
 const page = ref(1);
 let loadVersion = 0;
@@ -90,32 +86,8 @@ const periodRows = computed(() =>
   ),
 );
 const summary = computed(() => totals(periodRows.value));
-const breakdown = computed(() => categories(periodRows.value));
-const trendCategories = breakdown;
 const monthlyRows = computed(() =>
   monthlyReport(periodRows.value, range.value),
-);
-const categoryRows = computed(() =>
-  monthlyRows.value.map((m) => ({
-    ...m,
-    categoryAmount: categoryTrend.value
-      ? (m.entries.find((c) => c.key === categoryTrend.value)?.amount ?? 0)
-      : m.expense,
-  })),
-);
-const merchantList = computed(() =>
-  merchants(periodRows.value).filter((m) =>
-    m.key.includes(normalizeMerchant(merchantSearch.value)),
-  ),
-);
-const merchantDetails = computed(() =>
-  merchants(periodRows.value).find((m) => m.key === selectedMerchant.value),
-);
-const merchantTrend = computed(() =>
-  monthlyReport(
-    periodRows.value.filter((t) => t.merchant === selectedMerchant.value),
-    range.value,
-  ),
 );
 const earnings = computed(() => incomeAccounts(periodRows.value));
 const spending = computed(() => expenseAccounts(periodRows.value));
@@ -193,9 +165,6 @@ function windowTop() {
   window.scrollTo(0, 0);
 }
 watch(view, windowTop, { flush: "post" });
-watch([range, source], () => {
-  categoryTrend.value = "";
-});
 // Only warn when real data would be lost; sample data can be loaded again.
 function warnBeforeUnload(event: BeforeUnloadEvent) {
   event.preventDefault();
@@ -225,9 +194,7 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   cutoff.value = "";
   source.value = "";
   categoryFilter.value = "";
-  categoryTrend.value = "";
   selectedMerchant.value = "";
-  merchantSearch.value = "";
   search.value = "";
   unclassified.value = false;
   page.value = 1;
@@ -244,8 +211,6 @@ function clear() {
   detail.value = undefined;
   resetFilters();
   source.value = "";
-  merchantSearch.value = "";
-  categoryTrend.value = "";
   loaded.value = false;
   fileName.value = "";
   demo.value = false;
@@ -321,11 +286,6 @@ function openTransactions(
 ) {
   resetFilters(opts);
   view.value = "transactions";
-}
-async function selectMerchant(key: string) {
-  selectedMerchant.value = key;
-  await nextTick();
-  merchantPanel.value?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 function toggle(id: number) {
   expanded.value = expanded.value.includes(id)
@@ -691,45 +651,7 @@ function toggle(id: number) {
                 @category="openTransactions($event)"
               />
             </div>
-            <UCard>
-              <h3 class="font-semibold">カテゴリの月別推移</h3>
-              <p class="mt-1 text-xs text-muted">選択した期間の支出</p>
-              <label class="mt-3 grid gap-1 text-xs text-muted"
-                >カテゴリ<select
-                  v-model="categoryTrend"
-                  class="rounded-lg border border-default bg-default px-3 py-2 text-sm text-default"
-                >
-                  <option value="">支出合計</option>
-                  <option
-                    v-for="c in trendCategories"
-                    :key="c.key"
-                    :value="c.key"
-                  >
-                    {{ c.name }}
-                  </option>
-                </select></label
-              >
-              <UChart
-                v-if="categoryRows.length"
-                type="line"
-                :data="categoryRows"
-                index="label"
-                :categories="[
-                  {
-                    key: 'categoryAmount',
-                    label: categoryTrend
-                      ? categoryName(categoryTrend)
-                      : '支出合計',
-                  },
-                ]"
-                :colors="['var(--chobo-expense)']"
-                :height="218"
-                :format="compactYen"
-                :points="true"
-                :transition="false"
-                aria-label="カテゴリ別の月別支出推移"
-              />
-            </UCard>
+            <ExpenseTrend :rows="periodRows" :range="range" />
           </section>
           <section
             v-else-if="view === 'merchants'"
@@ -744,94 +666,12 @@ function toggle(id: number) {
                 カード・現金・銀行口座などの支出をまとめて確認。返金は純支出から差し引きます。
               </p>
             </div>
-            <UCard>
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <h3 class="font-semibold">
-                  取引先ランキング
-                  <span class="text-xs font-normal text-muted"
-                    >{{ merchantList.length }}件</span
-                  >
-                </h3>
-                <UInput
-                  v-model="merchantSearch"
-                  icon="i-lucide-search"
-                  placeholder="取引先を検索"
-                  aria-label="取引先を検索"
-                />
-              </div>
-              <div
-                v-if="merchantList.length"
-                class="mt-4 divide-y divide-default"
-              >
-                <button
-                  v-for="(m, index) in merchantList"
-                  :key="m.key"
-                  type="button"
-                  class="flex w-full items-center gap-3 rounded-lg px-2 py-3 text-left hover:bg-elevated"
-                  :class="selectedMerchant === m.key ? 'bg-primary/10' : ''"
-                  @click="selectMerchant(m.key)"
-                >
-                  <span class="w-6 shrink-0 text-xs tabular-nums text-muted">{{
-                    index + 1
-                  }}</span>
-                  <div class="min-w-0 flex-1">
-                    <p class="truncate text-sm font-medium">{{ m.name }}</p>
-                    <p class="text-xs text-muted">
-                      {{ m.count }}件<span v-if="m.refunds">
-                        · 返金 {{ formatYen(m.refunds) }}</span
-                      >
-                    </p>
-                  </div>
-                  <span class="shrink-0 text-sm font-semibold tabular-nums">{{
-                    formatYen(m.amount)
-                  }}</span><UIcon
-                    name="i-lucide-chevron-right"
-                    class="size-4 shrink-0 text-muted"
-                  />
-                </button>
-              </div>
-              <p v-else class="py-8 text-center text-sm text-muted">
-                対象の取引先がありません。
-              </p>
-            </UCard>
-            <div
-              v-if="merchantDetails"
-              ref="merchantPanel"
-              class="scroll-mt-20"
-            >
-              <UCard>
-                <div class="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p class="text-xs text-muted">選択中の取引先</p>
-                    <h3 class="break-all font-semibold">
-                      {{ merchantDetails.name }}
-                    </h3>
-                    <p class="mt-1 text-xl font-semibold tabular-nums">
-                      {{ formatYen(merchantDetails.amount) }}
-                    </p>
-                  </div>
-                  <UButton
-                    icon="i-lucide-list"
-                    variant="outline"
-                    @click="openTransactions({ merchant: selectedMerchant })"
-                    >明細を見る</UButton
-                  >
-                </div>
-                <p class="mt-2 text-xs text-muted">選択した期間の月別支出</p>
-                <UChart
-                  v-if="merchantTrend.length"
-                  type="bar"
-                  :data="merchantTrend"
-                  index="label"
-                  :categories="[{ key: 'expense', label: '純支出' }]"
-                  :colors="['var(--chobo-expense)']"
-                  :height="240"
-                  :format="compactYen"
-                  :transition="false"
-                  aria-label="取引先の月別支出"
-                />
-              </UCard>
-            </div>
+            <ExpenseTrend
+              :rows="periodRows"
+              :range="range"
+              by-merchant
+              @drill="openTransactions($event)"
+            />
           </section>
           <BalanceReport
             v-else-if="view === 'balance'"
