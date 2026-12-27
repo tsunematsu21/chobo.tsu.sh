@@ -2,8 +2,6 @@ import { expect, it } from "vitest";
 import { demoLedger } from "../app/utils/demo";
 import { parseLedger } from "../app/utils/ledger";
 import {
-  compare,
-  comparisons,
   defaults,
   monthlyReport,
   pieSlices,
@@ -53,17 +51,7 @@ it("defaults to latest year and independent latest recorded month, carrying open
     report.groups[0]?.entries.find((a) => a.name === "assets:bank:demo")?.ids,
   ).toContain(0);
 });
-it("shifts inclusive periods by length and one year", () => {
-  expect(comparisons(range)).toEqual([
-    { start: "2025-10", end: "2025-11" },
-    { start: "2024-12", end: "2025-01" },
-  ]);
-  expect(comparisons(singleMonth("2026-01"))).toEqual([
-    singleMonth("2025-12"),
-    singleMonth("2025-01"),
-  ]);
-});
-it("nets refunds and includes prior-only categories in signed differences", () => {
+it("nets refunds in monthly category totals and shares", () => {
   const data = parseLedger(fixture);
   const month = singleMonth("2026-02");
   const report = monthlyReport(data, month)[0];
@@ -72,20 +60,6 @@ it("nets refunds and includes prior-only categories in signed differences", () =
     { key: "household", amount: 100 },
   ]);
   expect(report?.ratios).toEqual(["66.7", "33.3"]);
-  const [prior, year] = compare(data, month, "");
-  expect(prior).toMatchObject({
-    income: -200000,
-    expense: -1300,
-    net: -198700,
-  });
-  expect(prior?.differences?.reduce((sum, c) => sum + c.amount, 0)).toBe(-1300);
-  expect(prior?.differences).toContainEqual({
-    key: "uncategorized",
-    name: "未分類",
-    amount: -500,
-  });
-  expect(year?.differences).toBeUndefined();
-  expect(compare(data, month, "assets:bank")[0]?.differences).toBeUndefined();
 });
 it("withholds shares for mixed negative categories, net zero and missing months", () => {
   const data = parseLedger(fixture);
@@ -106,17 +80,7 @@ it("withholds shares for mixed negative categories, net zero and missing months"
   const zero = monthlyReport([refund, purchase], period)[0];
   expect(zero?.expense).toBe(0);
   expect(zero?.ratios).toBeNull();
-  const refundOnly = compare(
-    [purchase, { ...refund, date: "2026-02-01" }],
-    singleMonth("2026-02"),
-    "",
-  )[0];
-  expect(refundOnly?.expense).toBe(2 * refund.expense);
-  expect(refundOnly?.net).toBe(-2 * refund.expense);
   expect(monthlyReport([], period)[0]?.ratios).toBeNull();
-  expect(
-    compare(rows, { start: "2026-03", end: "2026-04" }, "")[0]?.differences,
-  ).toBeUndefined();
 });
 
 it("builds full-period pie slices without rounding gaps and rejects negative or zero amounts", () => {

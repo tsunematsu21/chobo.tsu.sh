@@ -45,13 +45,6 @@ function shift(month: string, offset: number) {
     String((n % 12) + 1).padStart(2, "0")
   );
 }
-export function comparisons(range: Range) {
-  const length = index(range.end) - index(range.start) + 1;
-  return [-length, -12].map((offset) => ({
-    start: shift(range.start, offset),
-    end: shift(range.end, offset),
-  }));
-}
 export function within(rows: Transaction[], range: Range, source = "") {
   return rows.filter((t) => {
     const month = t.date.slice(0, 7);
@@ -93,42 +86,6 @@ export function monthlyReport(rows: Transaction[], range: Range) {
     };
   });
 }
-export function compare(rows: Transaction[], range: Range, source: string) {
-  const current = within(rows, range, source);
-  const base = totals(current);
-  const breakdown = categories(current);
-  const hasRecordsEachMonth = (records: Transaction[], period: Range) =>
-    new Set(records.map((t) => t.date.slice(0, 7))).size ===
-    index(period.end) - index(period.start) + 1;
-  return comparisons(range).map((period) => {
-    const prior = within(rows, period, source);
-    if (
-      !hasRecordsEachMonth(current, range) ||
-      !hasRecordsEachMonth(prior, period)
-    )
-      return { period };
-    const other = totals(prior);
-    const previous = categories(prior);
-    const amounts = new Map(previous.map((c) => [c.key, c.amount]));
-    const keys = new Set(breakdown.map((c) => c.key));
-    return {
-      period,
-      income: base.income - other.income,
-      expense: base.expense - other.expense,
-      net: base.net - other.net,
-      differences: [
-        ...breakdown.map((c) => ({
-          ...c,
-          amount: c.amount - (amounts.get(c.key) ?? 0),
-        })),
-        ...previous
-          .filter((c) => !keys.has(c.key))
-          .map((c) => ({ ...c, amount: -c.amount })),
-      ],
-    };
-  });
-}
-
 /** Exact cumulative positions for a composition chart; signed categories cannot form a pie. */
 export function pieSlices(entries: { amount: number }[]) {
   const total = entries.reduce((sum, entry) => sum + entry.amount, 0);

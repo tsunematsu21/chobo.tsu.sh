@@ -709,18 +709,20 @@ function toggle(id: number) {
                 </table>
               </div>
             </UCard>
-            <ExpenseAnalysis :rows="rows" :range="range" :source="source" />
             <div class="grid gap-4 lg:grid-cols-2">
               <AccountList
                 title="収入の勘定科目"
                 :entries="earnings"
+                bars
                 composition
                 @drill="drill"
               />
               <AccountList
                 title="支出の勘定科目 · 返金込み"
                 :entries="spending"
+                bars
                 composition
+                expense
                 @drill="drill"
               />
             </div>
