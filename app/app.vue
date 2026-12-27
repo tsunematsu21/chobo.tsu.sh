@@ -16,10 +16,21 @@ import {
   transactionKind,
 } from "./utils/ledger";
 
-type View = "overview" | "merchants" | "transactions";
+import {
+  balances,
+  cashFlow,
+  type Detail,
+  defaultCash,
+  expenseAccounts,
+  incomeAccounts,
+  shares,
+} from "./utils/statements";
+
+type View = "balance" | "cash" | "overview" | "merchants" | "transactions";
 const views: { id: View; label: string; icon: string }[] = [
   { id: "overview", label: "収支", icon: "i-lucide-chart-no-axes-combined" },
-  { id: "merchants", label: "取引先別支出", icon: "i-lucide-store" },
+  { id: "balance", label: "資産・負債", icon: "i-lucide-scale" },
+  { id: "cash", label: "資金の流れ", icon: "i-lucide-arrow-right-left" },
   { id: "transactions", label: "取引一覧", icon: "i-lucide-list" },
 ];
 const colorMode = useColorMode();
@@ -53,11 +64,20 @@ const years = computed(() =>
 const sources = computed(() =>
   [...new Set(rows.value.flatMap((t) => t.sources))].sort(),
 );
+const cashAccounts = computed(() =>
+  sources.value.filter((s) => /^assets?(?::|$)/i.test(s)),
+);
+const selectedCash = ref<string[]>([]);
+const detail = shallowRef<Detail & { scope: string }>();
+const detailIds = computed(() => detail.value && new Set(detail.value.ids));
+const analysis = computed(
+  () => view.value === "balance" || view.value === "cash",
+);
 const periodRows = computed(() =>
   filterPeriod(rows.value, {
     year: year.value,
     month: month.value,
-    source: source.value,
+    source: analysis.value ? "" : source.value,
   }),
 );
 const trendRows = computed(() =>
@@ -69,7 +89,7 @@ const trendRows = computed(() =>
 );
 const summary = computed(() => totals(periodRows.value));
 const breakdown = computed(() => categories(periodRows.value));
-const trendCategories = computed(() => categories(periodRows.value));
+const trendCategories = breakdown;
 const monthlyRows = computed(() =>
   monthly(trendRows.value, year.value, "", month.value),
 );
@@ -92,15 +112,67 @@ const merchantTrend = computed(() =>
     month.value,
   ),
 );
-const maxCategory = computed(() =>
-  Math.max(1, ...breakdown.value.map((c) => Math.abs(c.amount))),
+const earnings = computed(() => incomeAccounts(periodRows.value));
+const spending = computed(() => expenseAccounts(periodRows.value));
+const composition = computed(() => shares(breakdown.value));
+const previous = computed(() => {
+  if (!year.value || !month.value) return null;
+  const priorYear =
+    month.value === "01"
+      ? String(Number(year.value) - 1).padStart(4, "0")
+      : year.value;
+  const priorMonth =
+    month.value === "01"
+      ? "12"
+      : String(Number(month.value) - 1).padStart(2, "0");
+  const prior = filterPeriod(rows.value, {
+    year: priorYear,
+    month: priorMonth,
+    source: source.value,
+  });
+  return prior.length ? totals(prior) : null;
+});
+const end = computed(() => {
+  const y = year.value || years.value[0];
+  if (!y) return "";
+  const lastMonth = year.value ? "12" : rows.value.at(-1)?.date.slice(5, 7);
+  return `${y}-${month.value || lastMonth}`;
+});
+const balance = computed(() =>
+  balances(
+    rows.value,
+    end.value,
+    monthly(rows.value, year.value || years.value[0] || "").map((m) => m.month),
+  ),
 );
-const transactionCategories = computed(() => categories(periodRows.value));
+const priorCash = computed(() => {
+  if (!year.value) return false;
+  const start = `${year.value}-${month.value || "01"}`;
+  const scope = new Set(selectedCash.value);
+  return rows.value.some(
+    (t) =>
+      t.date.slice(0, 7) < start &&
+      t.postings.some((p) => scope.has(p.account)),
+  );
+});
+const flow = computed(() => cashFlow(periodRows.value, selectedCash.value));
+const maxCategory = computed(() =>
+  breakdown.value.reduce((max, c) => Math.max(max, Math.abs(c.amount)), 1),
+);
+const transactionCategories = computed(() =>
+  categories(
+    detailIds.value
+      ? rows.value.filter((t) => detailIds.value?.has(t.id))
+      : periodRows.value,
+  ),
+);
 const filteredTransactions = computed(() => {
   const q = normalizeMerchant(search.value);
-  return periodRows.value
+  const base = detail.value ? rows.value : periodRows.value;
+  return base
     .filter(
       (t) =>
+        (!detailIds.value || detailIds.value.has(t.id)) &&
         (!selectedMerchant.value || t.merchant === selectedMerchant.value) &&
         (!categoryFilter.value ||
           t.categories.includes(categoryFilter.value)) &&
@@ -137,7 +209,12 @@ watch(
     expanded.value = [];
   },
 );
+function windowTop() {
+  window.scrollTo(0, 0);
+}
+watch(view, windowTop, { flush: "post" });
 watch([year, month, source], () => {
+  detail.value = undefined;
   categoryTrend.value = "";
 });
 // Only warn when real data would be lost; sample data can be loaded again.
@@ -158,6 +235,8 @@ onBeforeUnmount(() =>
 );
 function setData(data: Transaction[], name: string, isDemo: boolean) {
   rows.value = data;
+  selectedCash.value = cashAccounts.value.filter(defaultCash);
+  detail.value = undefined;
   loaded.value = true;
   demo.value = isDemo;
   fileName.value = name;
@@ -179,6 +258,12 @@ function clear() {
   loadVersion += 1;
   loading.value = false;
   rows.value = [];
+  selectedCash.value = [];
+  detail.value = undefined;
+  resetFilters();
+  source.value = "";
+  merchantSearch.value = "";
+  categoryTrend.value = "";
   loaded.value = false;
   fileName.value = "";
   demo.value = false;
@@ -217,28 +302,34 @@ async function loadFile(event: Event) {
   }
 }
 function navigate(next: View) {
+  resetFilters();
   view.value = next;
-  if (next !== "transactions") {
-    categoryFilter.value = "";
-    unclassified.value = false;
-    search.value = "";
-  }
-  if (next !== "merchants" && next !== "transactions")
-    selectedMerchant.value = "";
-  if (next === "transactions") {
-    selectedMerchant.value = "";
-    categoryFilter.value = "";
-    unclassified.value = false;
-    search.value = "";
-  }
 }
-function openTransactions(
+function drill(item: Detail) {
+  const scope =
+    view.value === "cash"
+      ? selectedCash.value.join(" · ")
+      : view.value === "overview"
+        ? source.value
+        : "";
+  openTransactions();
+  detail.value = { ...item, scope };
+}
+function resetFilters(
   opts: { merchant?: string; category?: string; unclassified?: boolean } = {},
 ) {
+  detail.value = undefined;
   selectedMerchant.value = opts.merchant ?? "";
   categoryFilter.value = opts.category ?? "";
   unclassified.value = opts.unclassified ?? false;
   search.value = "";
+  page.value = 1;
+  expanded.value = [];
+}
+function openTransactions(
+  opts: { merchant?: string; category?: string; unclassified?: boolean } = {},
+) {
+  resetFilters(opts);
   view.value = "transactions";
 }
 async function selectMerchant(key: string) {
@@ -332,7 +423,7 @@ function compactYen(n: number) {
               お金の流れを、ひと目で。
             </h2>
             <p class="mt-3 text-sm leading-7 text-muted">
-              hledgerで管理する帳簿を、収支・取引先・明細の3つの視点で確認しましょう。
+              hledgerで管理する帳簿を、収支・資産と負債・資金の流れ・取引一覧の4つの視点で確認しましょう。
             </p>
           </div>
           <UCard>
@@ -409,19 +500,23 @@ function compactYen(n: number) {
           </p>
           <nav
             aria-label="ダッシュボード画面"
-            class="flex gap-1 rounded-xl border border-default bg-muted/40 p-1"
+            class="grid grid-cols-4 gap-1 rounded-xl border border-default bg-muted/40 p-1"
           >
             <button
               v-for="tab in views"
               :key="tab.id"
               type="button"
-              class="flex flex-1 items-center justify-center gap-1.5 rounded-lg px-1 py-2.5 text-xs font-semibold transition sm:text-sm"
+              class="flex flex-col items-center justify-center gap-1 rounded-lg py-2.5 text-[11px] font-semibold transition sm:flex-row sm:text-sm"
               :class="
-                view === tab.id
+                (view === 'merchants' ? 'overview' : view) === tab.id
                   ? 'bg-primary text-inverted shadow-sm'
                   : 'text-muted hover:text-highlighted'
               "
-              :aria-current="view === tab.id ? 'page' : undefined"
+              :aria-current="
+                (view === 'merchants' ? 'overview' : view) === tab.id
+                  ? 'page'
+                  : undefined
+              "
               @click="navigate(tab.id)"
             >
               <UIcon :name="tab.icon" class="size-4" /> {{ tab.label }}
@@ -434,7 +529,9 @@ function compactYen(n: number) {
                 v-model="year"
                 class="w-full rounded-lg border border-default bg-default px-3 py-2 text-sm text-default"
               >
-                <option value="">すべての年</option>
+                <option value="">
+                  {{ view === "balance" ? "最新年" : "すべての年" }}
+                </option>
                 <option v-for="y in years" :key="y" :value="y">
                   {{ y }}年
                 </option>
@@ -446,7 +543,15 @@ function compactYen(n: number) {
                 v-model="month"
                 class="w-full rounded-lg border border-default bg-default px-3 py-2 text-sm text-default"
               >
-                <option value="">すべての月</option>
+                <option value="">
+                  {{
+                    view === "balance"
+                      ? year
+                        ? "年末"
+                        : "最終記録月"
+                      : "すべての月"
+                  }}
+                </option>
                 <option
                   v-for="i in 12"
                   :key="i"
@@ -457,6 +562,7 @@ function compactYen(n: number) {
               </select>
             </label>
             <label
+              v-if="!analysis && !detail"
               class="col-span-2 grid min-w-0 gap-1 text-xs font-medium text-muted sm:col-span-1"
               >支払・入金元
               <select
@@ -469,6 +575,22 @@ function compactYen(n: number) {
                 </option>
               </select>
             </label>
+          </div>
+          <div
+            v-if="view === 'overview' || view === 'merchants'"
+            class="flex gap-2"
+          >
+            <UButton
+              :variant="view === 'overview' ? 'soft' : 'ghost'"
+              @click="navigate('overview')"
+              >収支概要</UButton
+            >
+            <UButton
+              :variant="view === 'merchants' ? 'soft' : 'ghost'"
+              icon="i-lucide-store"
+              @click="navigate('merchants')"
+              >取引先別支出</UButton
+            >
           </div>
           <section
             v-if="view === 'overview'"
@@ -502,6 +624,14 @@ function compactYen(n: number) {
                 :tone="summary.net >= 0 ? 'positive' : 'negative'"
               />
             </div>
+            <p v-if="year && month" class="text-sm text-muted">
+              前月比（差額）
+              {{
+                previous && summary.count
+                  ? `収入 ${formatYen(summary.income - previous.income)} · 支出 ${formatYen(summary.expense - previous.expense)}`
+                  : "比較できる記録なし"
+              }}
+            </p>
             <UAlert
               v-if="summary.uncategorized"
               color="warning"
@@ -527,7 +657,7 @@ function compactYen(n: number) {
                 <div>
                   <h3 class="font-semibold">月別収支</h3>
                   <p class="text-xs text-muted">
-                    選択した年・月・支払元に一致する期間。記録のない月は0件です。
+                    選択した年・月・支払元に一致する期間。記録のない月は0件です。記録のある月も集計期間が不完全な場合があります。
                   </p>
                 </div>
                 <UBadge variant="subtle" color="neutral">円</UBadge>
@@ -566,7 +696,19 @@ function compactYen(n: number) {
                       :key="m.month"
                       class="border-t border-default"
                     >
-                      <td class="py-2 text-left">{{ m.month }}</td>
+                      <td class="py-2 text-left">
+                        <button
+                          type="button"
+                          class="text-primary underline underline-offset-4"
+                          @click="
+                            year = m.month.slice(0, 4);
+                            month = m.month.slice(5);
+                            windowTop();
+                          "
+                        >
+                          {{ m.month }}
+                        </button>
+                      </td>
                       <td>{{ formatYen(m.income) }}</td>
                       <td>{{ formatYen(m.expense) }}</td>
                       <td :class="m.net >= 0 ? 'text-success' : 'text-error'">
@@ -578,6 +720,20 @@ function compactYen(n: number) {
               </div>
             </UCard>
             <div class="grid gap-4 lg:grid-cols-2">
+              <AccountList
+                title="収入の勘定科目"
+                :entries="earnings"
+                composition
+                @drill="drill"
+              />
+              <AccountList
+                title="支出の勘定科目 · 返金込み"
+                :entries="spending"
+                composition
+                @drill="drill"
+              />
+            </div>
+            <div class="grid gap-4 lg:grid-cols-2">
               <UCard>
                 <h3 class="font-semibold">支出カテゴリ</h3>
                 <p class="mb-4 text-xs text-muted">
@@ -585,7 +741,7 @@ function compactYen(n: number) {
                 </p>
                 <div v-if="breakdown.length" class="space-y-3">
                   <button
-                    v-for="c in breakdown"
+                    v-for="(c, index) in breakdown"
                     :key="c.key"
                     type="button"
                     class="block w-full rounded-lg text-left hover:bg-muted/40"
@@ -594,7 +750,11 @@ function compactYen(n: number) {
                     <div
                       class="mb-1 flex items-center justify-between gap-2 text-sm"
                     >
-                      <span class="font-medium">{{ c.name }}</span
+                      <span class="font-medium"
+                        >{{ c.name }}
+                        <small v-if="composition" class="text-muted"
+                          >{{ composition[index] }}%</small
+                        ></span
                       ><span class="tabular-nums">{{
                         formatYen(c.amount)
                       }}</span>
@@ -757,6 +917,21 @@ function compactYen(n: number) {
               </UCard>
             </div>
           </section>
+          <BalanceReport
+            v-else-if="view === 'balance'"
+            :report="balance"
+            :end="end"
+            :first="rows[0]?.date"
+            @drill="drill"
+          />
+          <CashReport
+            v-else-if="view === 'cash'"
+            v-model="selectedCash"
+            :accounts="cashAccounts"
+            :report="flow"
+            :prior="priorCash"
+            @drill="drill"
+          />
           <section v-else class="space-y-4" aria-label="取引一覧">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -767,7 +942,11 @@ function compactYen(n: number) {
               </div>
               <UButton
                 v-if="
-                  selectedMerchant || categoryFilter || unclassified || search
+                  detail ||
+                  selectedMerchant ||
+                  categoryFilter ||
+                  unclassified ||
+                  search
                 "
                 color="neutral"
                 variant="outline"
@@ -776,6 +955,12 @@ function compactYen(n: number) {
                 >絞り込み解除</UButton
               >
             </div>
+            <p v-if="detail" class="break-all text-sm text-muted">
+              {{ detail.name }}
+              <span v-if="detail.scope" class="block text-xs"
+                >対象口座 {{ detail.scope }}</span
+              >
+            </p>
             <div v-if="selectedMerchant" class="text-sm text-muted">
               取引先:
               {{

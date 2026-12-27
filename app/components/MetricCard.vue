@@ -24,7 +24,7 @@ defineProps<{
       />
     </div>
     <p
-      class="mt-2 text-xl font-semibold tracking-tight tabular-nums sm:text-3xl"
+      class="mt-2 break-all text-lg font-semibold tracking-tight tabular-nums sm:text-3xl"
       :class="
         tone === 'positive'
           ? 'text-success'
