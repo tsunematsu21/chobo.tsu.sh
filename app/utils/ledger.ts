@@ -292,3 +292,7 @@ export function transactionKind(t: Transaction) {
   if (t.postings.some((p) => root(p.account) === "equity")) return "残高・調整";
   return "資金移動";
 }
+
+export function compactYen(n: number) {
+  return Math.abs(n) >= 10000 ? `${Math.round(n / 1000) / 10}万` : formatYen(n);
+}
