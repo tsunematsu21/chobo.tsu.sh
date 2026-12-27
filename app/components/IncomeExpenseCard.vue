@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { categoryName, formatYen } from "../utils/ledger";
+import { categoryName, formatYen, type Transaction } from "../utils/ledger";
 import { pieSlices } from "../utils/period";
 import {
   type Account,
   type AccountGroup,
   accountGroups,
+  type CategoryMerchant,
+  categoryMerchants,
   type Detail,
   shares,
 } from "../utils/statements";
@@ -12,9 +14,16 @@ import {
 const props = defineProps<{
   title: string;
   entries: Account[];
+  rows: Transaction[];
   expense?: boolean;
 }>();
-const emit = defineEmits<{ drill: [item: Detail]; category: [key: string] }>();
+const emit = defineEmits<{
+  drill: [item: Detail];
+  category: [scope: { category: string; merchant?: string }];
+}>();
+const merchants = computed(() =>
+  categoryMerchants(props.rows, !!props.expense),
+);
 const groups = computed(() => accountGroups(props.entries));
 const total = computed(() =>
   groups.value.reduce((sum, g) => sum + g.amount, 0),
@@ -53,12 +62,13 @@ const signed = computed(() => groups.value.some((g) => g.amount < 0));
 function label(group: AccountGroup) {
   return props.expense ? categoryName(group.key) : group.key;
 }
-function groupDrill(group: AccountGroup) {
-  if (props.expense) emit("category", group.key);
+function groupDrill(group: AccountGroup, merchant?: CategoryMerchant) {
+  if (props.expense)
+    emit("category", { category: group.key, merchant: merchant?.key });
   else
     emit("drill", {
-      name: `${props.title} · ${label(group)} · ${formatYen(group.amount)}`,
-      ids: group.ids,
+      name: `${props.title} · ${label(group)}${merchant ? ` · ${merchant.name}` : ""} · ${formatYen(merchant?.amount ?? group.amount)}`,
+      ids: merchant?.ids ?? group.ids,
     });
 }
 function accountDrill(entry: Account) {
@@ -102,11 +112,13 @@ function hasDetails(group: AccountGroup) {
       合計が0円以下、または負の科目があるため構成比は表示できません。
     </p>
     <div v-if="groups.length" class="divide-y divide-default">
-      <div v-for="(group, index) in groups" :key="group.key" class="py-3">
-        <button
-          type="button"
-          class="block w-full rounded-lg text-left hover:bg-muted/40"
-          @click="groupDrill(group)"
+      <details
+        v-for="(group, index) in groups"
+        :key="group.key"
+        class="group py-3"
+      >
+        <summary
+          class="block w-full cursor-pointer list-none rounded-lg text-left hover:bg-muted/40 [&::-webkit-details-marker]:hidden"
         >
           <span class="flex items-center gap-2 text-sm">
             <span
@@ -125,8 +137,8 @@ function hasDetails(group: AccountGroup) {
               formatYen(group.amount)
             }}</span>
             <UIcon
-              name="i-lucide-chevron-right"
-              class="size-4 shrink-0 text-muted"
+              name="i-lucide-chevron-down"
+              class="size-4 shrink-0 text-muted group-open:rotate-180"
             />
           </span>
           <span
@@ -151,23 +163,58 @@ function hasDetails(group: AccountGroup) {
               }"
             />
           </span>
-        </button>
-        <details v-if="hasDetails(group)" class="mt-2 text-xs text-muted">
-          <summary class="cursor-pointer">勘定科目の内訳</summary>
-          <button
-            v-for="entry in group.accounts"
-            :key="entry.name"
-            type="button"
-            class="flex w-full items-center justify-between gap-2 py-2 text-left hover:bg-muted/40"
-            @click="accountDrill(entry)"
-          >
-            <span class="min-w-0 break-all">{{ entry.name }}</span>
-            <span class="shrink-0 tabular-nums">{{
-              formatYen(entry.amount)
-            }}</span>
-          </button>
-        </details>
-      </div>
+        </summary>
+        <div class="mt-3 rounded-lg bg-muted/40 p-3">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-xs font-medium text-muted">取引先別</h4>
+            <button
+              type="button"
+              class="text-xs font-medium text-primary underline underline-offset-4"
+              @click="groupDrill(group)"
+            >
+              取引一覧を表示
+            </button>
+          </div>
+          <div class="divide-y divide-default">
+            <button
+              v-for="merchant in merchants.get(group.key)"
+              :key="merchant.key"
+              type="button"
+              class="flex w-full items-center gap-2 py-2 text-left text-xs hover:bg-muted/60"
+              @click="groupDrill(group, merchant)"
+            >
+              <span class="min-w-0 flex-1 break-words"
+                >{{ merchant.name
+                }}<span class="mt-0.5 block text-muted"
+                  >{{ merchant.count }}件</span
+                ></span
+              >
+              <span class="shrink-0 tabular-nums">{{
+                formatYen(merchant.amount)
+              }}</span>
+              <UIcon
+                name="i-lucide-chevron-right"
+                class="size-3.5 shrink-0 text-muted"
+              />
+            </button>
+          </div>
+          <details v-if="hasDetails(group)" class="mt-2 text-xs text-muted">
+            <summary class="cursor-pointer">勘定科目の内訳</summary>
+            <button
+              v-for="entry in group.accounts"
+              :key="entry.name"
+              type="button"
+              class="flex w-full items-center justify-between gap-2 py-2 text-left hover:bg-muted/40"
+              @click="accountDrill(entry)"
+            >
+              <span class="min-w-0 break-all">{{ entry.name }}</span>
+              <span class="shrink-0 tabular-nums">{{
+                formatYen(entry.amount)
+              }}</span>
+            </button>
+          </details>
+        </div>
+      </details>
     </div>
     <p v-else class="py-8 text-center text-sm text-muted">
       この期間に{{ title }}はありません。

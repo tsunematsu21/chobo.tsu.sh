@@ -679,14 +679,16 @@ function toggle(id: number) {
               <IncomeExpenseCard
                 title="収入"
                 :entries="earnings"
+                :rows="periodRows"
                 @drill="drill"
               />
               <IncomeExpenseCard
                 title="支出"
                 :entries="spending"
+                :rows="periodRows"
                 expense
                 @drill="drill"
-                @category="openTransactions({ category: $event })"
+                @category="openTransactions($event)"
               />
             </div>
             <UCard>
@@ -834,6 +836,7 @@ function toggle(id: number) {
           <BalanceReport
             v-else-if="view === 'balance'"
             :report="balance"
+            :rows="rows"
             :end="end"
             :first="rows[0]?.date"
             @drill="drill"
@@ -843,6 +846,7 @@ function toggle(id: number) {
             v-model="selectedCash"
             :accounts="cashAccounts"
             :report="flow"
+            :rows="periodRows"
             :prior="priorCash"
             @drill="drill"
           />

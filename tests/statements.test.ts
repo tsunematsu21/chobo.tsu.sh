@@ -4,10 +4,12 @@ import {
   accountGroups,
   balances,
   cashFlow,
+  categoryMerchants,
   defaultCash,
   expenseAccounts,
   incomeAccounts,
   shares,
+  statementMerchants,
 } from "../app/utils/statements";
 import fixture from "./fixtures/hledger-synthetic.json";
 
@@ -319,4 +321,90 @@ it("groups accounts for composition without losing subaccount amounts or duplica
   expect(accountGroups(incomeAccounts(rows))).toMatchObject([
     { key: "salary", amount: 200000 },
   ]);
+});
+
+it("aggregates merchant amounts for the selected category only, with signed refunds and one count per transaction", () => {
+  const data = parseLedger([
+    transaction([
+      ["assets:bank", -100],
+      ["expenses:food:groceries", 50],
+      ["expenses:food:dining", 20],
+      ["expenses:transport", 30],
+    ]),
+    transaction([
+      ["assets:bank", 20],
+      ["expenses:food", -20],
+    ]),
+    transaction([
+      ["assets:bank", 150],
+      ["income:salary:base", -100],
+      ["income:salary:bonus", -25],
+      ["income:interest", -25],
+    ]),
+    transaction([
+      ["assets:bank", -5],
+      ["income:salary", 5],
+    ]),
+    transaction([
+      ["assets:bank", 10],
+      ["assets:cash", -10],
+    ]),
+  ]);
+  const expenses = categoryMerchants(data, true);
+  expect(expenses.get("food")).toMatchObject([
+    { amount: 50, count: 2, ids: [0, 1] },
+  ]);
+  expect(expenses.get("transport")).toMatchObject([
+    { amount: 30, count: 1, ids: [0] },
+  ]);
+  expect(expenses.size).toBe(2);
+  const income = categoryMerchants(data, false);
+  expect(income.get("salary")).toMatchObject([
+    { amount: 120, count: 2, ids: [2, 3] },
+  ]);
+  expect(income.get("interest")).toMatchObject([
+    { amount: 25, count: 1, ids: [2] },
+  ]);
+  expect(income.size).toBe(2);
+});
+
+it("reconciles merchant amounts to every balance and cash statement account", () => {
+  const index = new Map(rows.map((t) => [t.id, t]));
+  for (const group of balances(rows, "2026-02", []).groups) {
+    for (const entry of group.entries) {
+      const list = statementMerchants(entry, index, "balance", new Set());
+      expect(list.reduce((sum, item) => sum + item.amount, 0)).toBe(
+        entry.amount,
+      );
+      expect(list.reduce((sum, item) => sum + item.count, 0)).toBe(
+        entry.ids.length,
+      );
+    }
+  }
+  const flow = cashFlow(rows, cash);
+  for (const entry of [...flow.inflows, ...flow.outflows]) {
+    const list = statementMerchants(entry, index, "cash", new Set(cash));
+    expect(list.reduce((sum, item) => sum + item.amount, 0)).toBe(entry.amount);
+    expect(list.reduce((sum, item) => sum + item.count, 0)).toBe(
+      entry.ids.length,
+    );
+  }
+  const split = parseLedger([
+    transaction([
+      ["assets:cash", 10],
+      ["income:salary", -40],
+      ["expenses:food", 30],
+    ]),
+  ]);
+  const unallocated = cashFlow(split, cash).inflows[0];
+  if (!unallocated) throw new Error("fixture");
+  expect(unallocated.name).toBe("");
+  expect(
+    statementMerchants(
+      unallocated,
+      new Map(split.map((t) => [t.id, t])),
+      "cash",
+      new Set(cash),
+    ),
+  ).toMatchObject([{ amount: 10, count: 1 }]);
 });
