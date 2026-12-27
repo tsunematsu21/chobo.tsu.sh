@@ -836,6 +836,7 @@ function toggle(id: number) {
           <BalanceReport
             v-else-if="view === 'balance'"
             :report="balance"
+            :rows="rows"
             :end="end"
             :first="rows[0]?.date"
             @drill="drill"
@@ -845,6 +846,7 @@ function toggle(id: number) {
             v-model="selectedCash"
             :accounts="cashAccounts"
             :report="flow"
+            :rows="periodRows"
             :prior="priorCash"
             @drill="drill"
           />

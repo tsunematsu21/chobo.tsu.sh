@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { formatYen } from "../utils/ledger";
+import { formatYen, type Transaction } from "../utils/ledger";
 import type { balances, Detail } from "../utils/statements";
 
 const props = defineProps<{
   report: ReturnType<typeof balances>;
+  rows: Transaction[];
   end: string;
   first?: string;
 }>();
@@ -103,6 +104,8 @@ const difference = computed(
           :key="group.name"
           :title="group.name"
           :entries="group.entries"
+          :rows="rows"
+          kind="balance"
           :bars="index < 2"
           :composition="index < 2"
           @drill="

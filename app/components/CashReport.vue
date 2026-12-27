@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { formatYen } from "../utils/ledger";
+import { formatYen, type Transaction } from "../utils/ledger";
 import type { cashFlow, Detail } from "../utils/statements";
 
 defineProps<{
   report: ReturnType<typeof cashFlow>;
+  rows: Transaction[];
   accounts: string[];
   prior: boolean;
 }>();
@@ -86,33 +87,33 @@ defineEmits<{ drill: [item: Detail] }>();
           v-if="report.zero.ids.length"
           variant="outline"
           @click="$emit('drill', report.zero)"
-          >差引ゼロの混合取引 {{ report.zero.ids.length }}件</UButton
+          >差引ゼロの混合取引の明細 {{ report.zero.ids.length }}件</UButton
         >
         <UButton
           v-if="report.opening.ids.length"
           variant="outline"
           @click="$emit('drill', report.opening)"
-          >開始残高 {{ formatYen(report.opening.amount) }}</UButton
+          >開始残高の明細 {{ formatYen(report.opening.amount) }}</UButton
         >
         <UButton
           v-if="report.transfers.ids.length"
           variant="outline"
           @click="$emit('drill', report.transfers)"
-          >対象内の振替 {{ report.transfers.ids.length }}件</UButton
+          >対象内の振替の明細 {{ report.transfers.ids.length }}件</UButton
         >
         <UButton
           v-if="report.mixed.ids.length"
           variant="outline"
           color="warning"
           @click="$emit('drill', report.mixed)"
-          >開始残高を含む混合取引（入出金から除外）
+          >開始残高を含む混合取引の明細（入出金から除外）
           {{ formatYen(report.mixedChange) }}</UButton
         >
       </div>
       <UCard>
         <h3 class="font-semibold">月別の入出金</h3>
         <p class="text-xs text-muted">
-          対象口座の記録がある月のみ。月を選ぶと振替・開始残高を含む全取引を表示します。
+          対象口座の記録がある月のみ。月を展開すると振替・開始残高を含む明細へのリンクを表示します。
         </p>
         <StatementChart :history="report.history" cash />
         <div class="overflow-x-auto">
@@ -132,19 +133,24 @@ defineEmits<{ drill: [item: Detail] }>();
                 class="border-t border-default"
               >
                 <td class="py-2 text-left">
-                  <button
-                    type="button"
-                    class="text-primary underline"
-                    @click="
-                      $emit('drill', {
-                        name: `${m.month} · 対象口座の全取引`,
-                        ids: m.ids,
-                        month: m.month,
-                      })
-                    "
-                  >
-                    {{ m.month }}
-                  </button>
+                  <details>
+                    <summary class="cursor-pointer text-primary">
+                      {{ m.month }}
+                    </summary>
+                    <button
+                      type="button"
+                      class="mt-1 text-xs text-primary underline"
+                      @click="
+                        $emit('drill', {
+                          name: `${m.month} · 対象口座の全取引`,
+                          ids: m.ids,
+                          month: m.month,
+                        })
+                      "
+                    >
+                      {{ m.ids.length }}件の明細
+                    </button>
+                  </details>
                 </td>
                 <td>{{ formatYen(m.inflow) }}</td>
                 <td>{{ formatYen(m.outflow) }}</td>
@@ -158,6 +164,9 @@ defineEmits<{ drill: [item: Detail] }>();
         <AccountList
           title="入金の相手科目"
           :entries="report.inflows"
+          :rows="rows"
+          :selected="selected"
+          kind="cash"
           bars
           composition
           @drill="$emit('drill', $event)"
@@ -166,6 +175,9 @@ defineEmits<{ drill: [item: Detail] }>();
           title="出金の相手科目"
           expense
           :entries="report.outflows"
+          :rows="rows"
+          :selected="selected"
+          kind="cash"
           bars
           composition
           @drill="$emit('drill', $event)"

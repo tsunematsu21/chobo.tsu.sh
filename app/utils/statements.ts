@@ -110,6 +110,47 @@ export function categoryMerchants(rows: Transaction[], expense: boolean) {
   );
 }
 
+/** Account entries already identify the exact included transactions. Preserve each report's sign and allocation rules. */
+export function statementMerchants(
+  entry: Account,
+  rows: ReadonlyMap<number, Transaction>,
+  kind: "balance" | "cash",
+  selected: ReadonlySet<string>,
+): CategoryMerchant[] {
+  const merchants = new Map<string, CategoryMerchant>();
+  for (const id of entry.ids) {
+    const t = rows.get(id);
+    if (!t) continue;
+    const amount = t.postings.reduce((sum, p) => {
+      if (kind === "cash" && !entry.name)
+        return sum + (selected.has(p.account) ? p.amount : 0);
+      return sum + (p.account === entry.name ? p.amount : 0);
+    }, 0);
+    const group = balanceGroup(entry.name);
+    const value =
+      kind === "cash"
+        ? Math.abs(amount)
+        : group === "assets" || group === "other"
+          ? amount
+          : -amount;
+    const item = merchants.get(t.merchant) ?? {
+      key: t.merchant,
+      name: t.description,
+      amount: 0,
+      count: 0,
+      ids: [],
+    };
+    item.amount += value;
+    item.count++;
+    item.ids.push(id);
+    merchants.set(t.merchant, item);
+  }
+  return [...merchants.values()].sort(
+    (a, b) =>
+      Math.abs(b.amount) - Math.abs(a.amount) || a.name.localeCompare(b.name),
+  );
+}
+
 export function shares(entries: { amount: number }[]) {
   const total = entries.reduce((n, a) => n + a.amount, 0);
   if (total <= 0 || entries.some((a) => a.amount < 0)) return null;
