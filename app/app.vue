@@ -5,7 +5,6 @@ import {
   compactYen,
   formatYen,
   matchesTransactionCategories,
-  normalizeMerchant,
   parseLedgerText,
   selectedCategoryAmounts,
   type Transaction,
@@ -23,6 +22,7 @@ import {
   within,
 } from "./utils/period";
 
+import { matchesSearchTerms } from "./utils/search";
 import {
   balances,
   cashFlow,
@@ -41,8 +41,19 @@ const views: { id: View; label: string; icon: string }[] = [
   { id: "transactions", label: "取引一覧", icon: "i-lucide-list" },
 ];
 const colorMode = useColorMode();
-function toggleTheme() {
-  colorMode.preference = colorMode.value === "dark" ? "light" : "dark";
+const themeMenuOpen = ref(false);
+const themes = [
+  { value: "light", label: "ライト", icon: "i-lucide-sun" },
+  { value: "dark", label: "ダーク", icon: "i-lucide-moon" },
+  { value: "system", label: "システム設定に従う", icon: "i-lucide-monitor" },
+] as const;
+const selectedTheme = computed(
+  () =>
+    themes.find((theme) => theme.value === colorMode.preference) ?? themes[2],
+);
+function selectTheme(value: (typeof themes)[number]["value"]) {
+  colorMode.preference = value;
+  themeMenuOpen.value = false;
 }
 const rows = shallowRef<Transaction[]>([]);
 const loaded = ref(false);
@@ -51,9 +62,17 @@ const fileName = ref("");
 const loading = ref(false);
 const error = ref("");
 const fileInput = ref<HTMLInputElement>();
+const fileMenuOpen = ref(false);
 const view = ref<View>("home");
+const pageIndex = computed(() =>
+  views.findIndex((tab) => tab.id === view.value),
+);
 const homeMonth = ref("");
 const reportTab = ref<"overview" | "analysis">("overview");
+const reportTitle = computed(
+  () =>
+    `${views.find((tab) => tab.id === view.value)?.label ?? ""}の${reportTab.value === "overview" ? "概要" : "詳細分析"}`,
+);
 const limits = computed(() => defaults(rows.value));
 const range = ref<Range>(limits.value.range);
 const priorRange = ref<Range>();
@@ -66,7 +85,8 @@ const categoryFilter = ref<string[] | null>(null);
 const categorySelection = computed(() =>
   categoryFilter.value === null ? null : new Set(categoryFilter.value),
 );
-const search = ref("");
+const searchTerms = ref<string[]>([]);
+const searchReset = ref(0);
 const selectedMerchant = ref("");
 const unclassified = ref(false);
 const page = ref(1);
@@ -125,7 +145,6 @@ const transactionCategories = computed(() =>
   ),
 );
 const filteredTransactions = computed(() => {
-  const q = normalizeMerchant(search.value);
   const base = periodRows.value;
   return base
     .filter(
@@ -134,8 +153,8 @@ const filteredTransactions = computed(() => {
         (!selectedMerchant.value || t.merchant === selectedMerchant.value) &&
         matchesTransactionCategories(t, categorySelection.value) &&
         (!unclassified.value || t.uncategorized) &&
-        (!q ||
-          normalizeMerchant(
+        (!searchTerms.value.length ||
+          matchesSearchTerms(
             [
               t.date,
               t.description,
@@ -144,7 +163,9 @@ const filteredTransactions = computed(() => {
               t.expense,
               ...t.postings.map((p) => p.amount),
             ].join(" "),
-          ).includes(q)),
+            searchTerms.value,
+            "all",
+          )),
     )
     .slice()
     .reverse();
@@ -167,7 +188,7 @@ watch(
     activeRange,
     selectedSources,
     categoryFilter,
-    search,
+    searchTerms,
     selectedMerchant,
     unclassified,
   ],
@@ -210,7 +231,8 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   selectedSources.value = null;
   categoryFilter.value = null;
   selectedMerchant.value = "";
-  search.value = "";
+  searchTerms.value = [];
+  searchReset.value++;
   unclassified.value = false;
   page.value = 1;
   expanded.value = [];
@@ -220,6 +242,7 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   reportTab.value = "overview";
 }
 function clear() {
+  fileMenuOpen.value = false;
   loadVersion += 1;
   loading.value = false;
   priorRange.value = undefined;
@@ -233,6 +256,7 @@ function clear() {
   demo.value = false;
   error.value = "";
   if (fileInput.value) fileInput.value.value = "";
+  void nextTick(() => document.getElementById("ledger-upload-button")?.focus());
 }
 function showDemo() {
   loadVersion += 1;
@@ -266,6 +290,7 @@ async function loadFile(event: Event) {
   }
 }
 function navigate(next: View) {
+  if (view.value === next) return;
   resetFilters();
   view.value = next;
   reportTab.value = "overview";
@@ -280,6 +305,7 @@ function openReport(next: "overview" | "balance" | "cash") {
   navigate(next);
 }
 function navigateReport(next: "overview" | "analysis") {
+  if (reportTab.value === next) return;
   resetFilters();
   reportTab.value = next;
   windowTop();
@@ -310,7 +336,8 @@ function resetFilters(
   selectedMerchant.value = opts.merchant ?? "";
   categoryFilter.value = opts.category ? [`expense:${opts.category}`] : null;
   unclassified.value = opts.unclassified ?? false;
-  search.value = "";
+  searchTerms.value = [];
+  searchReset.value++;
   page.value = 1;
   expanded.value = [];
 }
@@ -330,56 +357,146 @@ function toggle(id: number) {
 <template>
   <UApp>
     <div class="min-h-dvh bg-[var(--chobo-paper)] text-default">
-      <header class="border-b border-default bg-default">
+      <header
+        class="border-b border-default bg-default lg:sticky lg:top-0 lg:z-30 lg:h-[4.5rem]"
+      >
         <div
-          class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8"
+          class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-8 sm:py-4 lg:h-full lg:flex-nowrap lg:py-0"
+          :class="
+            loaded
+              ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,3.5fr)_minmax(0,1fr)]'
+              : ''
+          "
         >
-          <div class="flex items-center gap-3">
+          <div class="flex shrink-0 items-center gap-2 sm:gap-3">
             <div
-              class="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"
+              class="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary sm:size-10 sm:rounded-xl"
             >
-              <UIcon name="i-lucide-book-open" class="size-6" />
+              <UIcon name="i-lucide-book-open" class="size-5 sm:size-6" />
             </div>
             <div>
               <h1 class="text-xl font-bold tracking-tight">
                 chobo<span class="text-primary">.</span>
               </h1>
-              <p class="text-xs text-muted">帳簿を、見やすく。</p>
+              <p class="hidden text-xs text-muted sm:block">
+                帳簿を、見やすく。
+              </p>
             </div>
           </div>
-          <div class="flex items-center gap-2">
-            <UButton
-              :icon="
-                colorMode.value === 'dark' ? 'i-lucide-sun' : 'i-lucide-moon'
-              "
-              :aria-label="
-                colorMode.value === 'dark'
-                  ? 'ライトモードに切り替える'
-                  : 'ダークモードに切り替える'
-              "
-              color="neutral"
-              variant="ghost"
-              @click="toggleTheme"
-            />
-            <UBadge color="neutral" variant="subtle"
-              ><UIcon name="i-lucide-shield-check" class="size-4" />
-              端末内処理</UBadge
+          <nav
+            v-if="loaded"
+            aria-label="ダッシュボード画面"
+            class="chobo-page-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-default bg-default pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.07)] lg:relative lg:inset-auto lg:z-auto lg:min-w-0 lg:flex-1 lg:w-full lg:max-w-[39rem] lg:justify-self-center lg:rounded-xl lg:border-0 lg:bg-transparent lg:pb-0 lg:shadow-none"
+            :style="{ '--page-index': pageIndex }"
+          >
+            <button
+              v-for="tab in views"
+              :key="tab.id"
+              type="button"
+              class="chobo-page relative z-10 mx-0.5 my-1 flex flex-col items-center justify-center gap-1 whitespace-nowrap rounded-lg py-2.5 text-[10px] font-medium min-[380px]:text-[11px] lg:flex-row lg:text-xs xl:text-sm"
+              :aria-current="view === tab.id ? 'page' : undefined"
+              @click="navigate(tab.id)"
             >
-            <UButton
+              <UIcon :name="tab.icon" class="size-4" /> {{ tab.label }}
+            </button>
+          </nav>
+          <div
+            class="flex shrink-0 items-center gap-1 sm:gap-2 lg:justify-self-end"
+          >
+            <UPopover
+              v-model:open="themeMenuOpen"
+              :content="{ align: 'end', sideOffset: 8 }"
+            >
+              <UButton
+                :icon="selectedTheme.icon"
+                :aria-label="`テーマを変更（${selectedTheme.label}）`"
+                color="neutral"
+                variant="ghost"
+              />
+              <template #content>
+                <fieldset class="w-52 space-y-1 p-2" aria-label="表示テーマ">
+                  <p class="px-2 py-1 text-xs font-medium text-muted">テーマ</p>
+                  <button
+                    v-for="theme in themes"
+                    :key="theme.value"
+                    type="button"
+                    class="chobo-segment flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm"
+                    :aria-pressed="selectedTheme.value === theme.value"
+                    @click="selectTheme(theme.value)"
+                  >
+                    <UIcon :name="theme.icon" class="size-4 shrink-0" />
+                    <span class="flex-1">{{ theme.label }}</span>
+                    <UIcon
+                      v-if="selectedTheme.value === theme.value"
+                      name="i-lucide-check"
+                      class="size-4 shrink-0 text-primary"
+                    />
+                  </button>
+                </fieldset>
+              </template>
+            </UPopover>
+            <UPopover
               v-if="loaded"
-              icon="i-lucide-upload"
-              color="neutral"
-              variant="outline"
-              :loading="loading"
-              @click="fileInput?.click()"
-              >ファイル変更</UButton
+              v-model:open="fileMenuOpen"
+              :content="{ align: 'end', sideOffset: 8 }"
             >
+              <UButton
+                icon="i-lucide-file-check"
+                trailing-icon="i-lucide-chevron-down"
+                color="neutral"
+                variant="outline"
+                :loading="loading"
+                >{{
+                  demo ? "架空データ" : "ファイル"
+                }}</UButton
+              >
+              <template #content>
+                <div class="w-[min(20rem,calc(100vw-2rem))] space-y-3 p-4">
+                  <div class="space-y-1">
+                    <p class="text-xs text-muted">読み込み中のファイル</p>
+                    <p class="break-all text-sm font-semibold">
+                      {{ fileName }}
+                    </p>
+                    <div class="flex items-center gap-2 text-xs text-muted">
+                      <span>{{ rows.length }} 件</span>
+                      <UBadge v-if="demo" color="warning" variant="subtle"
+                        >架空データ</UBadge
+                      >
+                    </div>
+                  </div>
+                  <p class="text-xs leading-5 text-muted">
+                    端末内だけで処理しています。再読み込みするとデータは消えます。
+                  </p>
+                  <div
+                    class="flex flex-wrap items-center justify-between gap-2 border-t border-default pt-3"
+                  >
+                    <UButton
+                      color="neutral"
+                      variant="outline"
+                      icon="i-lucide-upload"
+                      @click="
+                        fileMenuOpen = false;
+                        fileInput?.click();
+                      "
+                      >ファイル変更</UButton
+                    >
+                    <UButton
+                      color="neutral"
+                      variant="ghost"
+                      icon="i-lucide-x"
+                      @click="clear"
+                      >ファイルを閉じる</UButton
+                    >
+                  </div>
+                </div>
+              </template>
+            </UPopover>
           </div>
         </div>
       </header>
       <main
-        class="mx-auto max-w-7xl px-4 sm:px-8 sm:py-9"
-        :class="loaded ? 'py-4' : 'py-6'"
+        class="mx-auto max-w-7xl px-4 sm:px-8"
+        :class="loaded ? 'chobo-loaded-content pt-3 sm:pt-5' : 'py-6 sm:py-9'"
       >
         <input
           ref="fileInput"
@@ -423,6 +540,7 @@ function toggle(id: number) {
                 </p>
               </div>
               <UButton
+                id="ledger-upload-button"
                 size="xl"
                 icon="i-lucide-upload"
                 :loading="loading"
@@ -455,79 +573,45 @@ function toggle(id: number) {
             </div>
           </UCard>
         </div>
-        <div v-else class="space-y-4 sm:space-y-6">
+        <div v-else class="space-y-3 sm:space-y-5">
           <div
-            class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-default bg-elevated/50 px-3 py-2.5 text-sm"
+            v-if="view !== 'transactions' && view !== 'home'"
+            class="lg:space-y-4"
           >
-            <div class="flex min-w-0 items-center gap-2">
-              <UIcon
-                name="i-lucide-file-check"
-                class="size-5 shrink-0 text-primary"
-              /><span class="truncate font-medium">{{ fileName }}</span
-              ><UBadge v-if="demo" color="warning" variant="subtle"
-                >架空データ</UBadge
-              ><span class="shrink-0 text-xs text-muted"
-                >{{ rows.length }} 件</span
+            <div class="chobo-subpage-dock">
+              <nav
+                aria-label="サブページ"
+                class="chobo-subpage-nav relative flex w-full gap-1 rounded-xl bg-transparent p-1 lg:mx-auto lg:w-72 lg:border lg:border-default lg:bg-muted"
+                :style="{ '--subpage-index': reportTab === 'overview' ? 0 : 1 }"
               >
+                <button
+                  type="button"
+                  class="chobo-subpage relative z-10 flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-semibold"
+                  :aria-pressed="reportTab === 'overview'"
+                  @click="navigateReport('overview')"
+                >
+                  概要
+                </button>
+                <button
+                  type="button"
+                  class="chobo-subpage relative z-10 flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-semibold"
+                  :aria-pressed="reportTab === 'analysis'"
+                  @click="navigateReport('analysis')"
+                >
+                  詳細分析
+                </button>
+              </nav>
             </div>
-            <UButton
-              color="neutral"
-              variant="ghost"
-              size="sm"
-              icon="i-lucide-x"
-              @click="clear"
-              >閉じる</UButton
-            >
+            <h2 class="text-2xl font-semibold tracking-tight">
+              {{ reportTitle }}
+            </h2>
           </div>
-          <p v-if="!demo" class="flex items-center gap-2 text-xs text-muted">
-            <UIcon name="i-lucide-info" class="size-4 shrink-0" />
-            再読み込みするとデータが消えます。必要な場合はファイルを開き直してください。
-          </p>
-          <div
-            class="overflow-hidden rounded-xl border border-default bg-muted/40"
+          <h2
+            v-else-if="view === 'transactions'"
+            class="text-2xl font-semibold tracking-tight"
           >
-            <nav
-              aria-label="ダッシュボード画面"
-              class="grid grid-cols-5 gap-1 p-1"
-            >
-              <button
-                v-for="tab in views"
-                :key="tab.id"
-                type="button"
-                class="flex flex-col items-center justify-center gap-1 rounded-lg py-2.5 text-[10px] font-semibold transition min-[380px]:text-xs sm:flex-row sm:text-sm"
-                :class="
-                  view === tab.id
-                    ? 'bg-primary text-inverted shadow-sm'
-                    : 'text-muted hover:text-highlighted'
-                "
-                :aria-current="view === tab.id ? 'page' : undefined"
-                @click="navigate(tab.id)"
-              >
-                <UIcon :name="tab.icon" class="size-4" /> {{ tab.label }}
-              </button>
-            </nav>
-            <nav
-              v-if="view !== 'transactions' && view !== 'home'"
-              aria-label="サブページ"
-              class="flex gap-1 border-t border-default bg-default p-1"
-            >
-              <UButton
-                class="flex-1 justify-center"
-                :variant="reportTab === 'overview' ? 'soft' : 'ghost'"
-                :aria-pressed="reportTab === 'overview'"
-                @click="navigateReport('overview')"
-                >概要</UButton
-              >
-              <UButton
-                class="flex-1 justify-center"
-                :variant="reportTab === 'analysis' ? 'soft' : 'ghost'"
-                :aria-pressed="reportTab === 'analysis'"
-                icon="i-lucide-chart-column"
-                @click="navigateReport('analysis')"
-                >詳細分析</UButton
-              >
-            </nav>
-          </div>
+            取引一覧
+          </h2>
           <HomeDashboard
             v-if="view === 'home'"
             v-model:month="homeMonth"
@@ -574,29 +658,29 @@ function toggle(id: number) {
             class="space-y-5"
             aria-label="収支の概要"
           >
-            <div class="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 class="text-2xl font-semibold tracking-tight">収支の概要</h2>
-              <p class="text-xs text-muted">{{ summary.count }} 件の取引</p>
-            </div>
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <MetricCard
                 label="収入"
-                :value="formatYen(summary.income)"
+                :value="summary.income"
                 icon="i-lucide-banknote-arrow-down"
-                tone="positive"
               />
               <MetricCard
                 label="支出"
-                :value="formatYen(summary.expense)"
+                :value="summary.expense"
                 icon="i-lucide-banknote-arrow-up"
-                tone="expense"
               />
               <MetricCard
                 class="col-span-2 sm:col-span-1"
                 label="収支"
-                :value="formatYen(summary.net)"
+                :value="summary.net"
                 icon="i-lucide-wallet"
-                :tone="summary.net >= 0 ? 'positive' : 'negative'"
+                :tone="
+                  summary.net > 0
+                    ? 'positive'
+                    : summary.net < 0
+                      ? 'negative'
+                      : 'neutral'
+                "
               />
             </div>
             <UAlert
@@ -643,7 +727,7 @@ function toggle(id: number) {
                 :colors="['var(--chobo-income)', 'var(--chobo-expense)']"
                 :height="260"
                 :format="compactYen"
-                :transition="false"
+                :transition="true"
                 aria-label="月別の収入と支出"
               />
               <p v-else class="py-8 text-center text-sm text-muted">
@@ -681,7 +765,15 @@ function toggle(id: number) {
                       </td>
                       <td>{{ formatYen(m.income) }}</td>
                       <td>{{ formatYen(m.expense) }}</td>
-                      <td :class="m.net >= 0 ? 'text-success' : 'text-error'">
+                      <td
+                        :class="
+                          m.net > 0
+                            ? 'chobo-favorable'
+                            : m.net < 0
+                              ? 'chobo-unfavorable'
+                              : ''
+                        "
+                      >
                         {{ formatYen(m.net) }}
                       </td>
                     </tr>
@@ -711,14 +803,9 @@ function toggle(id: number) {
             class="space-y-5"
             aria-label="収支の詳細分析"
           >
-            <div>
-              <h2 class="text-2xl font-semibold tracking-tight">
-                収支の詳細分析
-              </h2>
-              <p class="mt-1 text-sm text-muted">
-                収入・支出をカテゴリ別または取引先別に比較。期間内の構成比と月別推移を確認します。
-              </p>
-            </div>
+            <p class="text-sm text-muted">
+              収入・支出をカテゴリ別または取引先別に比較。期間内の構成比と月別推移を確認します。
+            </p>
             <StatementTrend :rows="periodRows" :range="range" @drill="drill" />
           </section>
           <BalanceReport
@@ -747,19 +834,16 @@ function toggle(id: number) {
             aria-label="取引一覧"
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 class="text-2xl font-semibold tracking-tight">取引一覧</h2>
-                <p class="mt-1 text-xs text-muted">
-                  {{ filteredTransactions.length }}件 · 選択して仕訳を展開
-                </p>
-              </div>
+              <p class="text-xs text-muted">
+                {{ filteredTransactions.length }}件 · 選択して仕訳を展開
+              </p>
               <UButton
                 v-if="
                   detail ||
                   selectedMerchant ||
                   categoryFilter !== null ||
                   unclassified ||
-                  search
+                  searchTerms.length
                 "
                 color="neutral"
                 variant="outline"
@@ -781,18 +865,14 @@ function toggle(id: number) {
               }}
             </div>
             <div class="grid items-start gap-3 sm:grid-cols-2">
-              <label
-                for="transaction-search"
-                class="grid gap-1 text-xs text-muted"
-                >取引を検索
-                <UInput
-                  id="transaction-search"
-                  v-model="search"
-                  icon="i-lucide-search"
-                  placeholder="取引先・日付・勘定科目・金額で検索"
-                  aria-label="取引検索"
-                />
-              </label>
+              <SearchTerms
+                :key="searchReset"
+                id="transaction-search"
+                v-model="searchTerms"
+                label="取引を検索"
+                placeholder="取引先・日付・勘定科目・金額"
+                mode="all"
+              />
               <CategoryMultiSelect
                 v-model="categoryFilter"
                 :options="transactionCategories"
@@ -831,7 +911,7 @@ function toggle(id: number) {
                     <div class="max-w-[48%] shrink-0 break-all text-right">
                       <p
                         v-if="t.shown.hasIncome"
-                        class="text-sm font-semibold text-success tabular-nums"
+                        class="text-sm font-semibold tabular-nums"
                       >
                         {{ t.shown.hasExpense ? "収入 " : "" }}{{
                           formatYen(t.shown.income)

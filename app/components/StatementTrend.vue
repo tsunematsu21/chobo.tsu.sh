@@ -1,12 +1,8 @@
 <script setup lang="ts">
 import { compositionColor as color } from "../utils/composition";
-import {
-  compactYen,
-  formatYen,
-  normalizeMerchant,
-  type Transaction,
-} from "../utils/ledger";
+import { compactYen, formatYen, type Transaction } from "../utils/ledger";
 import type { Range } from "../utils/period";
+import { matchesSearchTerms } from "../utils/search";
 import {
   type Dimension,
   type Flow,
@@ -35,7 +31,7 @@ const dimensionOptions = [
 const byMerchant = computed(() => dimension.value === "merchant");
 const flowLabel = computed(() => (flow.value === "expense" ? "支出" : "収入"));
 const selectedCategories = ref<string[] | null>(null);
-const search = ref("");
+const searchTerms = ref<string[]>([]);
 const hidden = ref(new Set<string>());
 const chartPanel = ref<HTMLElement>();
 const groups = computed(
@@ -50,10 +46,11 @@ const trend = computed(() =>
     byMerchant.value ? selectedCategories.value : null,
   ),
 );
-const matching = computed(() => {
-  const q = normalizeMerchant(search.value);
-  return trend.value.series.filter((entry) => !q || entry.key.includes(q));
-});
+const matching = computed(() =>
+  trend.value.series.filter((entry) =>
+    matchesSearchTerms(entry.key, searchTerms.value, "any"),
+  ),
+);
 const visible = computed(() =>
   matching.value.filter((entry) => !hidden.value.has(entry.id)),
 );
@@ -100,7 +97,7 @@ watch([() => props.rows, () => props.range], () => {
 });
 watch([flow, dimension], () => {
   selectedCategories.value = null;
-  search.value = "";
+  searchTerms.value = [];
   hidden.value = new Set();
 });
 watch(selectedCategories, () => {
@@ -137,12 +134,7 @@ function setMatching(checked: boolean) {
           v-for="option in flowOptions"
           :key="option.key"
           type="button"
-          class="rounded-md px-3 py-2 text-sm font-medium"
-          :class="
-            flow === option.key
-              ? 'bg-primary text-inverted'
-              : 'text-muted hover:text-highlighted'
-          "
+          class="chobo-segment rounded-md px-3 py-2 text-sm font-medium"
           :aria-pressed="flow === option.key"
           @click="flow = option.key"
         >
@@ -157,12 +149,7 @@ function setMatching(checked: boolean) {
           v-for="option in dimensionOptions"
           :key="option.key"
           type="button"
-          class="rounded-md px-3 py-2 text-sm font-medium"
-          :class="
-            dimension === option.key
-              ? 'bg-primary text-inverted'
-              : 'text-muted hover:text-highlighted'
-          "
+          class="chobo-segment rounded-md px-3 py-2 text-sm font-medium"
           :aria-pressed="dimension === option.key"
           @click="dimension = option.key"
         >
@@ -187,27 +174,25 @@ function setMatching(checked: boolean) {
     </div>
     <div v-if="byMerchant" class="mt-3 grid items-start gap-3 sm:grid-cols-2">
       <CategoryMultiSelect v-model="selectedCategories" :options="groups" />
-      <label for="merchant-trend-search" class="grid gap-1 text-xs text-muted">
-        取引先を検索
-        <UInput
-          id="merchant-trend-search"
-          v-model="search"
-          icon="i-lucide-search"
-          placeholder="取引先名"
-          aria-label="取引先を検索"
-        />
-      </label>
+      <SearchTerms
+        :key="flow"
+        id="merchant-trend-search"
+        v-model="searchTerms"
+        label="取引先を検索"
+        placeholder="取引先名"
+        mode="any"
+      />
     </div>
     <div
       v-if="trend.series.length"
       class="mt-4 grid gap-3 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] xl:gap-5"
     >
-      <div ref="chartPanel" class="min-w-0 scroll-mt-20">
+      <div ref="chartPanel" class="min-w-0 scroll-mt-4 lg:scroll-mt-24">
         <p class="text-xs font-medium text-muted">
           表示中の{{ flow === "expense" ? "純支出" : "純収入" }}
         </p>
         <p class="mt-1 text-lg font-semibold tabular-nums">
-          {{ formatYen(displayedTotal) }}
+          <AnimatedYen :value="displayedTotal" />
           <span v-if="partial" class="text-xs font-normal text-muted"
             >／ {{ formatYen(total) }}（全体）</span
           >
@@ -222,14 +207,14 @@ function setMatching(checked: boolean) {
           :height="260"
           :format="compactYen"
           :legend="false"
-          :transition="false"
+          :transition="true"
           :aria-label="`${byMerchant ? '取引先別' : 'カテゴリ別'}の月別${flowLabel}`"
         />
         <p v-else class="py-12 text-center text-sm text-muted">
           {{
             matching.length
               ? uiCopy.chooseVisible
-              : "対象の取引先がありません。"
+              : "検索条件に一致する取引先がありません。"
           }}
         </p>
         <p v-if="hasNegative" class="mt-1 text-xs text-muted">

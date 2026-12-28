@@ -1,9 +1,9 @@
 <script setup lang="ts">
 defineProps<{
   label: string;
-  value: string;
+  value: number;
   icon: string;
-  tone?: "positive" | "negative" | "neutral" | "expense";
+  tone?: "positive" | "negative" | "neutral";
 }>();
 </script>
 
@@ -16,10 +16,10 @@ defineProps<{
         class="size-5"
         :class="
           tone === 'positive'
-            ? 'text-success'
-            : tone === 'expense' || tone === 'negative'
-              ? 'text-error'
-              : 'text-primary'
+            ? 'chobo-favorable'
+            : tone === 'negative'
+              ? 'chobo-unfavorable'
+              : 'text-muted'
         "
       />
     </div>
@@ -27,13 +27,13 @@ defineProps<{
       class="mt-2 break-all text-lg font-semibold tracking-tight tabular-nums sm:text-3xl"
       :class="
         tone === 'positive'
-          ? 'text-success'
+          ? 'chobo-favorable'
           : tone === 'negative'
-            ? 'text-error'
+            ? 'chobo-unfavorable'
             : 'text-highlighted'
       "
     >
-      {{ value }}
+      <AnimatedYen :value="value" />
     </p>
   </UCard>
 </template>

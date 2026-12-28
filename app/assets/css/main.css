@@ -12,6 +12,8 @@
   --chobo-paper: #f5f1e9;
   --chobo-income: #528478;
   --chobo-expense: #b66f59;
+  --chobo-favorable: #366b5d;
+  --chobo-unfavorable: #a05037;
   --ui-primary: #36566d;
   --ui-success: #366b5d;
   --ui-error: #a34d3e;
@@ -40,6 +42,8 @@
   --chobo-paper: #202a30;
   --chobo-income: #7fae9f;
   --chobo-expense: #d69b83;
+  --chobo-favorable: #96c9b4;
+  --chobo-unfavorable: #e2ac92;
   --ui-primary: #abc6d5;
   --ui-success: #96c9b4;
   --ui-error: #e8aa93;
@@ -62,4 +66,173 @@
   --ui-border-inverted: #f7f4ed;
   --ui-chart-1: var(--chobo-income);
   --ui-chart-2: var(--chobo-expense);
+}
+
+/* Navigation uses indigo by hierarchy; in-page choices remain neutral.
+   Financial meaning is independent of validation (success/error) colors. */
+.chobo-page,
+.chobo-subpage,
+.chobo-segment {
+  color: var(--ui-text-muted);
+  border: 1px solid transparent;
+}
+:is(.chobo-page, .chobo-subpage, .chobo-segment):hover {
+  color: var(--ui-text-highlighted);
+  background-color: var(--ui-bg-elevated);
+}
+.chobo-page[aria-current="page"] {
+  background-color: transparent;
+  color: var(--ui-text-inverted);
+  font-weight: 700;
+}
+.chobo-subpage[aria-pressed="true"] {
+  background-color: transparent;
+  color: var(--ui-primary);
+  font-weight: 700;
+}
+/* The two navigation levels use distinct moving indicators.
+   Content and financial charts remain still. */
+.chobo-page-nav::before,
+.chobo-subpage-nav::before {
+  position: absolute;
+  content: "";
+  pointer-events: none;
+  background-color: var(--ui-primary);
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.chobo-page-nav::before {
+  inset-block: 4px;
+  left: 2px;
+  width: calc(20% - 4px);
+  border-radius: 0.5rem;
+  transform: translateX(calc(var(--page-index) * (100% + 4px)));
+}
+.chobo-subpage-nav::before {
+  inset-block: 4px;
+  left: 4px;
+  width: calc(50% - 6px);
+  border: 1px solid var(--ui-primary);
+  border-radius: 0.5rem;
+  background-color: color-mix(in srgb, var(--ui-primary) 12%, var(--ui-bg));
+  transform: translateX(calc(var(--subpage-index) * (100% + 4px)));
+}
+@media (prefers-reduced-motion: reduce) {
+  .chobo-page-nav::before,
+  .chobo-subpage-nav::before {
+    transition: none;
+  }
+}
+.chobo-segment[aria-pressed="true"] {
+  background-color: var(--ui-bg);
+  color: var(--ui-text-highlighted);
+  border-color: var(--ui-text-muted);
+  font-weight: 700;
+}
+:is(.chobo-page, .chobo-subpage, .chobo-segment):focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 1px;
+}
+.chobo-favorable {
+  color: var(--chobo-favorable);
+}
+.chobo-unfavorable {
+  color: var(--chobo-unfavorable);
+}
+
+/* Keep the two mobile navigation levels adjacent and leave the final
+   content and keyboard-focus targets above the dock and safe area. */
+:root {
+  --chobo-main-dock: 4.25rem;
+  --chobo-sub-dock: 3.75rem;
+  --chobo-dock-clearance: calc(
+    var(--chobo-main-dock) +
+    env(safe-area-inset-bottom, 0px) +
+    1rem
+  );
+}
+@media (width < 64rem) {
+  html:has(.chobo-subpage-dock) {
+    --chobo-dock-clearance: calc(
+      var(--chobo-main-dock) +
+      var(--chobo-sub-dock) +
+      env(safe-area-inset-bottom, 0px) +
+      1rem
+    );
+  }
+  .chobo-page-nav {
+    height: calc(var(--chobo-main-dock) + env(safe-area-inset-bottom, 0px));
+  }
+  .chobo-page-nav::before {
+    bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+  }
+  html:has(.chobo-subpage-dock) .chobo-page-nav {
+    box-shadow: none;
+  }
+  .chobo-subpage-dock {
+    position: fixed;
+    z-index: 30;
+    inset-inline: 0;
+    bottom: calc(var(--chobo-main-dock) + env(safe-area-inset-bottom, 0px));
+    height: var(--chobo-sub-dock);
+    display: flex;
+    align-items: center;
+    padding-inline: 1rem;
+    background: var(--ui-bg);
+    border-top: 1px solid var(--ui-border);
+    box-shadow: 0 -4px 16px rgb(0 0 0 / 7%);
+  }
+  html:has(.chobo-loaded-content) {
+    scroll-padding-bottom: var(--chobo-dock-clearance);
+  }
+  .chobo-loaded-content {
+    padding-bottom: var(--chobo-dock-clearance);
+  }
+}
+@media (width >= 64rem) {
+  .chobo-loaded-content {
+    padding-bottom: 1.25rem;
+  }
+}
+
+/* Reserve the space of a traditional scrollbar, including on short pages. */
+html {
+  scrollbar-gutter: stable;
+}
+@supports not (scrollbar-gutter: stable) {
+  html {
+    overflow-y: scroll;
+  }
+}
+
+/* Safari uses the default arrow for native buttons unless explicitly styled. */
+:where(
+  button:not(:disabled):not([aria-disabled="true"]),
+  a[href],
+  summary,
+  select:not(:disabled),
+  input:is([type="checkbox"], [type="radio"]):not(:disabled),
+  label:has(input:is([type="checkbox"], [type="radio"]):not(:disabled)),
+  [role="button"]:not([aria-disabled="true"]):not(:disabled)
+) {
+  cursor: pointer;
+}
+:where(button:disabled, button[aria-disabled="true"], select:disabled) {
+  cursor: not-allowed;
+}
+
+/* Emphasize the hovered series with a visible row highlight, not just
+   a slightly darker label. Keep the other values legible in both themes. */
+[data-slot="tooltipRow"] {
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  padding: 0.25rem 0.375rem;
+}
+[data-slot="tooltipRow"][data-active="true"] {
+  background-color: color-mix(in srgb, var(--ui-primary) 16%, var(--ui-bg));
+  border-color: var(--ui-primary);
+  color: var(--ui-text-highlighted);
+  font-weight: 700;
+}
+[data-slot="tooltipRow"][data-active="true"] [data-slot="tooltipValue"] {
+  font-weight: 700;
 }

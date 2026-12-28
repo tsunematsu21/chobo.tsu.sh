@@ -12,6 +12,7 @@ const emit = defineEmits<{ open: [report: "overview" | "balance" | "cash"] }>();
 const data = computed(() =>
   homeSummary(props.rows, month.value, props.cashAccounts),
 );
+const monthOpen = ref(false);
 const index = computed(() => props.months.indexOf(month.value));
 function move(offset: number) {
   const next = props.months[index.value + offset];
@@ -37,15 +38,32 @@ function move(offset: number) {
           :disabled="index <= 0"
           @click="move(-1)"
         />
-        <select
-          v-model="month"
-          aria-label="表示月"
-          class="rounded-lg border border-default bg-default px-3 py-2 text-lg font-semibold tabular-nums"
+        <UPopover
+          v-model:open="monthOpen"
+          :content="{ align: 'center', sideOffset: 6 }"
         >
-          <option v-for="key in months" :key="key" :value="key">
-            {{ key.replace("-", "年") }}月
-          </option>
-        </select>
+          <UButton
+            :aria-label="`表示月 ${month}`"
+            trailing-icon="i-lucide-chevron-down"
+            color="neutral"
+            variant="outline"
+            class="min-h-11 text-lg font-semibold tabular-nums"
+            >{{ month.replace("-", "年") }}月</UButton
+          >
+          <template #content>
+            <div class="w-[min(19rem,calc(100vw-2rem))] p-3">
+              <MonthGrid
+                :value="month"
+                :months="months"
+                label="表示月を選択"
+                @select="
+                  month = $event;
+                  monthOpen = false;
+                "
+              />
+            </div>
+          </template>
+        </UPopover>
         <UButton
           icon="i-lucide-chevron-right"
           aria-label="次の月"
@@ -77,21 +95,27 @@ function move(offset: number) {
           <p class="mt-4 text-sm text-muted">差引収支</p>
           <p
             class="mt-1 break-all text-3xl font-semibold tabular-nums"
-            :class="data.summary.net < 0 ? 'text-error' : 'text-success'"
+            :class="
+              data.summary.net < 0
+                ? 'chobo-unfavorable'
+                : data.summary.net > 0
+                  ? 'chobo-favorable'
+                  : 'text-highlighted'
+            "
           >
-            {{ formatYen(data.summary.net) }}
+            <AnimatedYen :value="data.summary.net" />
           </p>
           <dl class="mt-5 grid grid-cols-2 gap-3 border-t border-default pt-4">
             <div>
               <dt class="text-sm text-muted">収入</dt>
               <dd class="break-all text-xl font-semibold tabular-nums">
-                {{ formatYen(data.summary.income) }}
+                <AnimatedYen :value="data.summary.income" />
               </dd>
             </div>
             <div>
               <dt class="text-sm text-muted">支出</dt>
               <dd class="break-all text-xl font-semibold tabular-nums">
-                {{ formatYen(data.summary.expense) }}
+                <AnimatedYen :value="data.summary.expense" />
               </dd>
             </div>
           </dl>
@@ -110,21 +134,21 @@ function move(offset: number) {
         </div>
         <p class="mt-4 text-sm text-muted">純資産</p>
         <p
-          class="mt-1 break-all text-3xl font-semibold text-primary tabular-nums"
+          class="mt-1 break-all text-3xl font-semibold text-highlighted tabular-nums"
         >
-          {{ formatYen(data.balance.net) }}
+          <AnimatedYen :value="data.balance.net" />
         </p>
         <dl class="mt-5 grid grid-cols-2 gap-3 border-t border-default pt-4">
           <div>
             <dt class="text-sm text-muted">資産</dt>
             <dd class="break-all text-xl font-semibold tabular-nums">
-              {{ formatYen(data.balance.assets) }}
+              <AnimatedYen :value="data.balance.assets" />
             </dd>
           </div>
           <div>
             <dt class="text-sm text-muted">負債</dt>
             <dd class="break-all text-xl font-semibold tabular-nums">
-              {{ formatYen(data.balance.liabilities) }}
+              <AnimatedYen :value="data.balance.liabilities" />
             </dd>
           </div>
         </dl>
@@ -147,7 +171,7 @@ function move(offset: number) {
           v-if="data.cashChange !== null"
           class="mt-1 break-all text-2xl font-semibold tabular-nums"
         >
-          {{ formatYen(data.cashChange) }}
+          <AnimatedYen :value="data.cashChange" />
         </p>
         <p v-else class="mt-2 text-muted">
           {{
@@ -173,7 +197,7 @@ function move(offset: number) {
             <dt class="break-all">{{ categoryName(item.key) }}</dt>
             <dd
               class="shrink-0 font-semibold tabular-nums"
-              :class="item.change > 0 ? 'text-error' : 'text-success'"
+              :class="item.change > 0 ? 'chobo-unfavorable' : 'chobo-favorable'"
             >
               {{ item.change > 0 ? "+" : "" }}{{ formatYen(item.change) }}
             </dd>

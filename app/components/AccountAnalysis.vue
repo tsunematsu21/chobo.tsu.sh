@@ -116,12 +116,7 @@ function toggle(name: string, checked: boolean) {
           v-for="(label, index) in labels"
           :key="label"
           type="button"
-          class="rounded-md px-3 py-2 text-sm font-medium"
-          :class="
-            side === index
-              ? 'bg-primary text-inverted'
-              : 'text-muted hover:text-highlighted'
-          "
+          class="chobo-segment rounded-md px-3 py-2 text-sm font-medium"
           :aria-pressed="side === index"
           @click="side = index === 0 ? 0 : 1"
         >
@@ -145,12 +140,12 @@ function toggle(name: string, checked: boolean) {
       <div
         class="mt-4 grid gap-3 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] xl:gap-5"
       >
-        <div ref="chartPanel" class="min-w-0 scroll-mt-20">
+        <div ref="chartPanel" class="min-w-0 scroll-mt-4 lg:scroll-mt-24">
           <p class="text-xs font-medium text-muted">
             表示中の{{ amountLabel }}
           </p>
           <p class="mt-1 text-lg font-semibold tabular-nums">
-            {{ formatYen(displayed) }}
+            <AnimatedYen :value="displayed" />
             <span
               v-if="visible.length !== series.length"
               class="text-xs font-normal text-muted"
@@ -167,7 +162,7 @@ function toggle(name: string, checked: boolean) {
             :height="260"
             :format="compactYen"
             :legend="false"
-            :transition="false"
+            :transition="true"
             :aria-label="`${currentLabel}の${kind === 'balance' ? '月末残高推移（勘定科目別）' : '月別推移（相手勘定科目別）'}`"
           />
           <p v-else class="py-8 text-center text-sm text-muted">

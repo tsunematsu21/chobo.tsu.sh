@@ -17,9 +17,6 @@ defineEmits<{ drill: [item: Detail] }>();
 </script>
 <template>
   <section class="space-y-4" aria-label="資金の流れ">
-    <h2 class="text-2xl font-semibold">
-      資金の流れ{{ detailed ? "の詳細分析" : "の概要" }}
-    </h2>
     <p v-if="!accounts.length" class="text-muted">
       資産口座の記録がありません。
     </p>
@@ -49,20 +46,18 @@ defineEmits<{ drill: [item: Detail] }>();
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <MetricCard
             label="入金"
-            :value="formatYen(report.inflow)"
+            :value="report.inflow"
             icon="i-lucide-banknote-arrow-down"
-            tone="positive"
           />
           <MetricCard
             label="出金"
-            :value="formatYen(report.outflow)"
+            :value="report.outflow"
             icon="i-lucide-banknote-arrow-up"
-            tone="expense"
           />
           <MetricCard
             class="col-span-2 sm:col-span-1"
             label="差引増減"
-            :value="formatYen(report.net)"
+            :value="report.net"
             icon="i-lucide-wallet"
           />
         </div>

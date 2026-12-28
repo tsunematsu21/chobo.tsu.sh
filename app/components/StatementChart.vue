@@ -51,7 +51,7 @@ const empty = computed(() =>
     "
     :height="230"
     :format="compactYen"
-    :transition="false"
+    :transition="true"
     :aria-label="cash ? '月別の入金と出金（円）' : '月末の帳簿上の純資産（円）'"
   />
 </template>
