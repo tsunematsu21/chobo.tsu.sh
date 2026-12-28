@@ -77,23 +77,8 @@ const limits = computed(() => defaults(rows.value));
 const range = ref<Range>(limits.value.range);
 const priorRange = ref<Range>();
 const cutoff = ref("");
-function markDetail() {
-  // Reuse a dormant entry reached via Forward or reload.
-  const method = history.state?.choboDetail ? "replaceState" : "pushState";
-  const marker = crypto.randomUUID?.();
-  if (!marker) return;
-  try {
-    history[method]({ choboDetail: marker }, "");
-    history.scrollRestoration = "manual";
-    return marker;
-  } catch {
-    // The in-page button still works if the browser limits history writes.
-    return;
-  }
-}
 function captureReport() {
   return {
-    marker: markDetail(),
     view: view.value,
     title: reportTitle.value,
     scrollY: window.scrollY,
@@ -245,28 +230,6 @@ function windowTop() {
   window.scrollTo(0, 0);
 }
 watch(view, windowTop, { flush: "post" });
-const returning = ref(false);
-function leaveDetail(discard = false) {
-  const marker = origin.value?.marker;
-  if (discard) origin.value = undefined;
-  if (returning.value) return;
-  if (!marker || history.state?.choboDetail !== marker) {
-    if (!discard) void returnToReport();
-    return;
-  }
-  returning.value = true;
-  history.back();
-}
-function discardOrigin() {
-  leaveDetail(true);
-}
-function onHistoryChange(event: PopStateEvent) {
-  returning.value = false;
-  if (origin.value && event.state?.choboDetail !== origin.value.marker)
-    void returnToReport();
-}
-onMounted(() => window.addEventListener("popstate", onHistoryChange));
-onBeforeUnmount(() => window.removeEventListener("popstate", onHistoryChange));
 async function returnToReport() {
   const saved = origin.value;
   if (!saved) return;
@@ -300,7 +263,7 @@ onBeforeUnmount(() =>
 );
 function setData(data: Transaction[], name: string, isDemo: boolean) {
   rows.value = data;
-  discardOrigin();
+  origin.value = undefined;
   selectedCash.value = cashAccounts.value.filter(defaultCash);
   detail.value = undefined;
   drillRange.value = undefined;
@@ -324,7 +287,7 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   reportTab.value = "overview";
 }
 function clear() {
-  discardOrigin();
+  origin.value = undefined;
   fileMenuOpen.value = false;
   loadVersion += 1;
   loading.value = false;
@@ -374,7 +337,7 @@ async function loadFile(event: Event) {
 }
 function navigate(next: View) {
   if (view.value === next) return;
-  discardOrigin();
+  origin.value = undefined;
   resetFilters();
   view.value = next;
   reportTab.value = "overview";
@@ -445,6 +408,7 @@ function toggle(id: number) {
     <div class="min-h-dvh bg-[var(--chobo-paper)] text-default">
       <header
         class="border-b border-default bg-default lg:sticky lg:top-0 lg:z-30 lg:h-[4.5rem]"
+        :class="{ 'sticky top-0 z-30': origin }"
       >
         <div
           class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-8 sm:py-4 lg:h-full lg:flex-nowrap lg:py-0"
@@ -454,7 +418,18 @@ function toggle(id: number) {
               : ''
           "
         >
-          <div class="flex shrink-0 items-center gap-2 sm:gap-3">
+          <UButton
+            v-if="origin"
+            variant="soft"
+            size="sm"
+            class="-my-1.5 min-h-11 min-w-11 justify-center sm:my-0 lg:justify-self-start"
+            icon="i-lucide-arrow-left"
+            :aria-label="`${origin.title}に戻る`"
+            @click="returnToReport"
+          >
+            <span class="hidden min-[380px]:inline">分析に戻る</span>
+          </UButton>
+          <div v-else class="flex shrink-0 items-center gap-2 sm:gap-3">
             <div
               class="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary sm:size-10 sm:rounded-xl"
             >
@@ -692,23 +667,12 @@ function toggle(id: number) {
               {{ reportTitle }}
             </h2>
           </div>
-          <div
+          <h2
             v-else-if="view === 'transactions'"
-            class="flex flex-wrap items-center justify-between gap-2"
+            class="text-2xl font-semibold tracking-tight"
           >
-            <h2 class="text-2xl font-semibold tracking-tight">取引一覧</h2>
-            <UButton
-              v-if="origin"
-              variant="soft"
-              size="sm"
-              class="min-h-11"
-              icon="i-lucide-arrow-left"
-              :disabled="returning"
-              @click="leaveDetail()"
-            >
-              {{ origin.title }}に戻る
-            </UButton>
-          </div>
+            取引一覧
+          </h2>
           <HomeDashboard
             v-if="view === 'home'"
             v-model:month="homeMonth"
