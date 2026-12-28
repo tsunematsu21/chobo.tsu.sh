@@ -53,14 +53,55 @@ export function categoryName(key: string, flow: "income" | "expense") {
   );
 }
 
-// Keep the original path visible even when two accounts translate identically.
-export function accountLabel(account: string) {
+// Resolve conflicts within the displayed list, never across unrelated reports.
+export function distinctLabels(
+  keys: Iterable<string>,
+  display: (key: string) => string,
+  qualifier: (key: string) => string = (key) => key,
+) {
+  const result = new Map<string, string>();
+  const counts = new Map<string, number>();
+  for (const key of new Set(keys)) {
+    const label = display(key);
+    result.set(key, label);
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  const used = new Set(counts.keys());
+  const kept = new Set<string>();
+  for (const [key, label] of result) {
+    if (counts.get(label) === 1) continue;
+    const part = qualifier(key);
+    // Prefer the original spelling when it is already visible.
+    if (
+      !kept.has(label) &&
+      (key === label || label.split(" · ").includes(part))
+    ) {
+      kept.add(label);
+      continue;
+    }
+    let candidate = `${label}（${part}）`;
+    if (used.has(candidate)) candidate = `${label}（${key}）`;
+    while (used.has(candidate)) candidate = `「${candidate}」`;
+    result.set(key, candidate);
+    used.add(candidate);
+  }
+  return (key: string) => result.get(key) ?? display(key);
+}
+
+export function accountLabel(account: string, omitRoot = false) {
   const [root, group, ...tail] = account.split(":");
   const title = labels.get(root ?? "");
   if (!title) return account;
-  const parts =
-    group === undefined
-      ? [title]
-      : [title, labels.get(`${root}:${group}`) ?? group, ...tail];
-  return `${parts.join(" · ")}（${account}）`;
+  if (group === undefined) return title;
+  const parts = [labels.get(`${root}:${group}`) ?? group, ...tail];
+  if (!omitRoot) parts.unshift(title);
+  return parts.join(" · ");
+}
+
+export function accountLabels(accounts: Iterable<string>, omitRoot = false) {
+  return distinctLabels(
+    accounts,
+    (key) => accountLabel(key, omitRoot),
+    (key) => key.split(":")[1] || key,
+  );
 }

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { accountLabel, categoryName } from "../app/utils/account-label";
+import {
+  accountLabel,
+  accountLabels,
+  categoryName,
+} from "../app/utils/account-label";
 import {
   categories,
   categoryExpense,
@@ -236,14 +240,38 @@ it("supports distinct income and expense categories and selected posting amounts
 });
 
 it("resolves labels by full path and preserves arbitrary suffixes", () => {
-  expect(accountLabel("assets:cash")).toBe("資産 · 現金（assets:cash）");
-  expect(accountLabel("expenses:cash")).toBe(
-    "支出 · 現金支出（expenses:cash）",
-  );
+  expect(accountLabel("assets:cash")).toBe("資産 · 現金");
+  expect(accountLabel("expenses:cash")).toBe("支出 · 現金支出");
   expect(categoryName("cash", "income")).toBe("cash");
   expect(accountLabel("custom:cash")).toBe("custom:cash");
   expect(accountLabel("assets:bank:Demo:food")).toBe(
-    "資産 · 預金 · Demo · food（assets:bank:Demo:food）",
+    "資産 · 預金 · Demo · food",
   );
-  expect(accountLabel("assets:salary")).toBe("資産 · salary（assets:salary）");
+  expect(accountLabel("assets:salary")).toBe("資産 · salary");
+});
+
+it("shortens labels only in scoped views and qualifies collisions locally", () => {
+  const names = [
+    "assets:bank:sample-bank",
+    "assets:investments:example:funds",
+    "assets:預金:sample-bank",
+    "custom:bank:demo",
+  ];
+  const display = accountLabels(names, true);
+  expect(display("assets:investments:example:funds")).toBe(
+    "投資資産 · example · funds",
+  );
+  expect(display("custom:bank:demo")).toBe("custom:bank:demo");
+  expect(display("assets:預金:sample-bank")).toBe("預金 · sample-bank");
+  expect(display("assets:bank:sample-bank")).toBe("預金 · sample-bank（bank）");
+  expect(new Set(names.map(display)).size).toBe(4);
+  expect(
+    accountLabels(names.slice(0, 1), true)("assets:bank:sample-bank"),
+  ).toBe("預金 · sample-bank");
+  expect(accountLabel("liabilities:cards:sample-card", true)).toBe(
+    "クレジットカード · sample-card",
+  );
+  expect(accountLabel("assets:bank:sample-bank")).toBe(
+    "資産 · 預金 · sample-bank",
+  );
 });

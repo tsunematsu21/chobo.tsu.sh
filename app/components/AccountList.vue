@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { UCard } from "#components";
-import { accountLabel } from "../utils/account-label";
+import { accountLabels } from "../utils/account-label";
 import { compositionColor, compositionGradient } from "../utils/composition";
 import { formatYen, type Transaction } from "../utils/ledger";
 import {
@@ -14,6 +14,7 @@ import { uiCopy } from "../utils/ui-copy";
 
 const props = defineProps<{
   title: string;
+  omitRoot?: boolean;
   entries: Account[];
   rows: Transaction[];
   kind: "balance" | "cash";
@@ -35,6 +36,12 @@ const rowIndex = computed(
   () => new Map(props.rows.map((row) => [row.id, row])),
 );
 const scope = computed(() => new Set(props.selected ?? []));
+const accountLabel = computed(() =>
+  accountLabels(
+    props.entries.map((entry) => entry.name),
+    props.omitRoot,
+  ),
+);
 const merchants = computed(
   () =>
     new Map(
@@ -46,7 +53,7 @@ const merchants = computed(
 );
 function drill(entry: Account, merchant?: CategoryMerchant) {
   emit("drill", {
-    name: `${props.title} · ${accountLabel(entry.name) || uiCopy.unallocated}${merchant ? ` · ${merchant.name}` : ""} · ${formatYen(merchant?.amount ?? entry.amount)}`,
+    name: `${props.title} · ${accountLabel.value(entry.name) || uiCopy.unallocated}${merchant ? ` · ${merchant.name}` : ""} · ${formatYen(merchant?.amount ?? entry.amount)}`,
     ids: merchant?.ids ?? entry.ids,
   });
 }
@@ -116,6 +123,7 @@ const scale = computed(() => {
         >
         <details class="group min-w-0 flex-1 py-3 text-sm">
           <summary
+            :title="entry.name"
             class="block w-full cursor-pointer list-none rounded-lg hover:bg-muted/40 [&::-webkit-details-marker]:hidden"
           >
             <span class="flex items-center gap-2">
@@ -128,9 +136,12 @@ const scale = computed(() => {
                     colors?.get(entry.name) ?? compositionColor(index),
                 }"
               />
-              <span class="min-w-0 flex-1 break-all">{{
-                accountLabel(entry.name) || uiCopy.unallocated
-              }}</span>
+              <span
+                class="min-w-0 flex-1 break-words [overflow-wrap:anywhere]"
+                >{{
+                  accountLabel(entry.name) || uiCopy.unallocated
+                }}</span
+              >
               <span v-if="percentages" class="text-xs text-muted"
                 >{{ percentages[index] }}%</span
               >
@@ -166,6 +177,9 @@ const scale = computed(() => {
             </span>
           </summary>
           <div class="mt-3 rounded-lg bg-muted/40 p-3">
+            <p v-if="entry.name" class="mb-2 break-all text-xs text-muted">
+              {{ entry.name }}
+            </p>
             <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h4 class="text-xs font-medium text-muted">
                 取引先別 · {{ entry.ids.length }}件の取引

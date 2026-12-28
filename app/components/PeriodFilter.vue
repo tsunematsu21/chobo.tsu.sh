@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { accountLabel } from "../utils/account-label";
+import { accountLabels } from "../utils/account-label";
 import {
   type defaults,
   type Range,
@@ -28,10 +28,12 @@ const cutoff = defineModel<string>("cutoff", { required: true });
 const selectedCash = defineModel<string[]>("selectedCash", { required: true });
 const dialog = ref<HTMLDialogElement>();
 const draft = ref<Range>({ start: "", end: "" });
+const showPaths = ref(false);
 const draftAccounts = ref<string[]>([]);
 const options = computed(() =>
   props.cash ? props.cashAccounts : props.sources,
 );
+const accountLabel = computed(() => accountLabels(options.value));
 const draftCutoff = ref("");
 const balanceGridKey = ref(0);
 const picker = ref<"start" | "end" | null>(null);
@@ -62,6 +64,7 @@ const valid = computed(
     draft.value.end <= max.value,
 );
 function open() {
+  showPaths.value = false;
   draftCutoff.value = cutoff.value;
   balanceGridKey.value++;
   draft.value = { ...props.active };
@@ -290,10 +293,21 @@ function apply() {
                 </button>
               </div>
             </div>
+            <label
+              v-if="options.length"
+              class="flex min-h-10 cursor-pointer items-center gap-2 text-xs text-muted"
+            >
+              <input
+                type="checkbox"
+                v-model="showPaths"
+                class="size-4 accent-primary"
+              >元の科目名を表示
+            </label>
             <div class="max-h-60 overflow-y-auto">
               <label
                 v-for="account in options"
                 :key="account"
+                :title="account"
                 class="flex min-h-11 cursor-pointer items-center gap-2 py-2 break-all"
               >
                 <input
@@ -301,7 +315,16 @@ function apply() {
                   type="checkbox"
                   :value="account"
                   class="size-4 shrink-0 accent-primary"
-                >{{ accountLabel(account) }}
+                ><span
+                  >{{ accountLabel(account)
+                  }}<span
+                    v-if="showPaths && accountLabel(account) !== account"
+                    class="block text-xs text-muted"
+                    >{{
+                      account
+                    }}</span
+                  ></span
+                >
               </label>
             </div>
             <p v-if="!options.length" class="mt-2 text-xs text-muted">

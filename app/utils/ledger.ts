@@ -1,4 +1,4 @@
-import { categoryName } from "./account-label";
+import { categoryName, distinctLabels } from "./account-label";
 export type Posting = { account: string; amount: number };
 export type Transaction = {
   id: number;
@@ -196,10 +196,13 @@ export function categories(rows: Transaction[]) {
       const key = category(p.account);
       values.set(key, (values.get(key) ?? 0) + p.amount);
     }
+  const label = distinctLabels(values.keys(), (key) =>
+    categoryName(key, "expense"),
+  );
   return [...values]
     .map(([key, amount]) => ({
       key,
-      name: categoryName(key, "expense"),
+      name: label(key),
       amount,
     }))
     .sort((a, b) => b.amount - a.amount);
@@ -284,8 +287,13 @@ export function transactionCategoryOptions(rows: Transaction[]) {
           : `収入 · ${categoryName(group, "income")}`,
       );
     }
-  return [...options]
-    .map(([key, label]) => ({ key, label }))
+  const label = distinctLabels(
+    options.keys(),
+    (key) => options.get(key) ?? key,
+    (key) => key.split(":")[1] ?? key,
+  );
+  return [...options.keys()]
+    .map((key) => ({ key, label: label(key) }))
     .sort((a, b) => a.key.localeCompare(b.key));
 }
 export function matchesTransactionCategories(

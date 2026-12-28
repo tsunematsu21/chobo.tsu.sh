@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountLabel } from "../app/utils/account-label";
+import { accountLabels } from "../app/utils/account-label";
 import { filterPeriod, parseLedger } from "../app/utils/ledger";
 import {
   accountGroups,
@@ -421,8 +421,9 @@ it("keeps separate balances and drill IDs for both opening spellings", () => {
     ),
   );
   const entries = balances(data, "2026-01", ["2026-01"]).groups[2]?.entries;
+  const accountLabel = accountLabels(names, true);
   for (const [i, name] of names.entries()) {
-    expect(accountLabel(name)).toBe(`資本 · 期首残高（${name}）`);
+    expect(accountLabel(name)).toBe(`期首残高（${name.split(":")[1]}）`);
     expect(entries).toContainEqual({ name, amount: i + 1, ids: [i] });
   }
 });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { accountLabel } from "../utils/account-label";
+import { accountLabels } from "../utils/account-label";
 import {
   type AccountTrendSide,
   monthlyBalanceAccounts,
@@ -26,12 +26,18 @@ const currentLabel = computed(() => labels.value[side.value] ?? "");
 const entries = computed(() => props.groups[side.value]);
 const hidden = ref(new Set<string>());
 const chartPanel = ref<HTMLElement>();
+const accountLabel = computed(() =>
+  accountLabels(
+    entries.value.map((entry) => entry.name),
+    props.kind === "balance",
+  ),
+);
 const series = computed(() =>
   entries.value.map((entry, index) => ({
     name: entry.name,
     amount: entry.amount,
     key: `series${index}`,
-    label: accountLabel(entry.name) || uiCopy.unallocated,
+    label: accountLabel.value(entry.name) || uiCopy.unallocated,
     color: compositionColor(index),
   })),
 );
@@ -223,6 +229,7 @@ function toggle(name: string, checked: boolean) {
           <AccountList
             :title="`${currentLabel}の${kind === 'balance' ? '勘定科目' : '相手勘定科目'}`"
             :entries="entries"
+            :omit-root="kind === 'balance'"
             :rows="rows"
             :kind="kind"
             :selected="selected"

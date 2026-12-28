@@ -104,6 +104,7 @@ const months = computed(() => props.report.history.map((m) => m.month));
             v-for="(group, index) in report.groups.slice(0, 2)"
             :key="group.name"
             :title="`${group.name}の内訳`"
+            omit-root
             :donut-label="`${group.name}合計`"
             :subtitle="`${end} 月末の記帳残高`"
             :entries="group.entries"
@@ -151,6 +152,7 @@ const months = computed(() => props.report.history.map((m) => m.month));
                 :entries="group.entries"
                 :rows="rows"
                 kind="balance"
+                :omit-root="index === 0"
                 embedded
                 @drill="
                   $emit('drill', {

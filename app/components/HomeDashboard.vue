@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { categoryName } from "../utils/account-label";
+import { categoryName, distinctLabels } from "../utils/account-label";
 import { homeSummary } from "../utils/home";
 import { formatYen, type Transaction } from "../utils/ledger";
 
@@ -12,6 +12,12 @@ const month = defineModel<string>("month", { required: true });
 const emit = defineEmits<{ open: [report: "overview" | "balance" | "cash"] }>();
 const data = computed(() =>
   homeSummary(props.rows, month.value, props.cashAccounts),
+);
+const changeLabel = computed(() =>
+  distinctLabels(
+    data.value.changes.map((item) => item.key),
+    (key) => categoryName(key, "expense"),
+  ),
 );
 const monthOpen = ref(false);
 const index = computed(() => props.months.indexOf(month.value));
@@ -195,7 +201,7 @@ function move(offset: number) {
             :key="item.key"
             class="flex justify-between gap-3"
           >
-            <dt class="break-all">{{ categoryName(item.key, "expense") }}</dt>
+            <dt class="break-all">{{ changeLabel(item.key) }}</dt>
             <dd
               class="shrink-0 font-semibold tabular-nums"
               :class="item.change > 0 ? 'chobo-unfavorable' : 'chobo-favorable'"

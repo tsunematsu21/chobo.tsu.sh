@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { accountLabel } from "./utils/account-label";
+import { accountLabel, accountLabels } from "./utils/account-label";
 import { demoLedger } from "./utils/demo";
 import {
   compactYen,
@@ -113,6 +113,7 @@ const pageSize = 30;
 const sources = computed(() =>
   [...new Set(rows.value.flatMap((t) => t.sources))].sort(),
 );
+const sourceLabel = computed(() => accountLabels(sources.value));
 const cashAccounts = computed(() =>
   sources.value.filter((s) => /^assets?(?::|$)/i.test(s)),
 );
@@ -202,12 +203,20 @@ const filteredTransactions = computed(() => {
 const pages = computed(() =>
   Math.max(1, Math.ceil(filteredTransactions.value.length / pageSize)),
 );
+const flowNames = computed(
+  () =>
+    new Map(
+      transactionCategories.value.map((option) => [option.key, option.label]),
+    ),
+);
 const visibleTransactions = computed(() =>
   filteredTransactions.value
     .slice((page.value - 1) * pageSize, page.value * pageSize)
     .map((t) => ({
       ...t,
-      flowLabels: transactionCategoryOptions([t]).map((option) => option.label),
+      flowLabels: transactionCategoryOptions([t]).map(
+        (option) => flowNames.value.get(option.key) ?? option.label,
+      ),
       shown: selectedCategoryAmounts(t, categorySelection.value),
       full: selectedCategoryAmounts(t, null),
     })),
@@ -361,9 +370,9 @@ function navigateReport(next: "overview" | "analysis") {
 function drill(item: Detail) {
   const scope =
     view.value === "cash"
-      ? selectedCash.value.map(accountLabel).join(" · ")
+      ? selectedCash.value.map(sourceLabel.value).join(" / ")
       : view.value === "overview"
-        ? (selectedSources.value?.map(accountLabel).join(" · ") ?? "")
+        ? (selectedSources.value?.map(sourceLabel.value).join(" / ") ?? "")
         : "";
   const period =
     view.value === "balance"
@@ -980,7 +989,7 @@ function toggle(id: number) {
                       </p>
                       <p class="truncate text-xs text-muted">
                         {{
-                          t.sources.map(accountLabel).join(" / ") ||
+                          t.sources.map(sourceLabel).join(" / ") ||
                           "支払・入金元なし"
                         }}
                       </p>
@@ -1058,9 +1067,16 @@ function toggle(id: number) {
                       :key="i"
                       class="flex items-start justify-between gap-3 py-1 text-xs"
                     >
-                      <span class="min-w-0 break-all text-muted">{{
-                        accountLabel(p.account)
-                      }}</span><span class="shrink-0 tabular-nums">{{
+                      <span class="min-w-0 break-all"
+                        >{{ accountLabel(p.account)
+                        }}<span
+                          v-if="accountLabel(p.account) !== p.account"
+                          class="block text-muted"
+                          >{{
+                            p.account
+                          }}</span
+                        ></span
+                      ><span class="shrink-0 tabular-nums">{{
                         formatYen(p.amount)
                       }}</span>
                     </div>

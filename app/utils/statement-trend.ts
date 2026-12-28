@@ -1,4 +1,4 @@
-import { categoryName } from "./account-label";
+import { categoryName, distinctLabels } from "./account-label";
 import { category, isExpense, isIncome, type Transaction } from "./ledger";
 import { monthKeys, type Range } from "./period";
 
@@ -42,7 +42,7 @@ export function statementTrend(
       const key = byMerchant ? t.merchant : group;
       const entry = entries.get(key) ?? {
         key,
-        label: byMerchant ? t.description : categoryName(group, flow),
+        label: byMerchant ? t.description : group,
         amounts: Array<number>(months.length).fill(0),
         total: 0,
         count: 0,
@@ -59,6 +59,12 @@ export function statementTrend(
       }
       entries.set(key, entry);
     }
+  }
+  if (!byMerchant) {
+    const label = distinctLabels(entries.keys(), (key) =>
+      categoryName(key, flow),
+    );
+    for (const entry of entries.values()) entry.label = label(entry.key);
   }
   return {
     labels: months.map((month) =>
