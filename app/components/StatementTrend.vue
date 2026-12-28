@@ -33,7 +33,7 @@ const dimensionOptions = [
 ] as const;
 const byMerchant = computed(() => dimension.value === "merchant");
 const flowLabel = computed(() => (flow.value === "expense" ? "支出" : "収入"));
-const selectedCategory = ref("");
+const selectedCategories = ref<string[] | null>(null);
 const search = ref("");
 const hidden = ref(new Set<string>());
 const groups = computed(
@@ -45,7 +45,7 @@ const trend = computed(() =>
     props.range,
     flow.value,
     dimension.value,
-    byMerchant.value ? selectedCategory.value : "",
+    byMerchant.value ? selectedCategories.value : null,
   ),
 );
 const matching = computed(() => {
@@ -88,16 +88,20 @@ const hasNegative = computed(() =>
   visible.value.some((entry) => entry.amounts.some((amount) => amount < 0)),
 );
 watch([() => props.rows, () => props.range], () => {
-  if (!groups.value.some((entry) => entry.key === selectedCategory.value))
-    selectedCategory.value = "";
+  if (selectedCategories.value !== null) {
+    const available = new Set(groups.value.map((entry) => entry.key));
+    selectedCategories.value = selectedCategories.value.filter((key) =>
+      available.has(key),
+    );
+  }
   hidden.value = new Set();
 });
 watch([flow, dimension], () => {
-  selectedCategory.value = "";
+  selectedCategories.value = null;
   search.value = "";
   hidden.value = new Set();
 });
-watch(selectedCategory, () => {
+watch(selectedCategories, () => {
   hidden.value = new Set();
 });
 function toggle(id: string, checked: boolean) {
@@ -179,19 +183,8 @@ function setMatching(checked: boolean) {
       </div>
       <UBadge color="neutral" variant="subtle">円</UBadge>
     </div>
-    <div v-if="byMerchant" class="mt-3 grid gap-3 sm:grid-cols-2">
-      <label class="grid gap-1 text-xs text-muted">
-        カテゴリ
-        <select
-          v-model="selectedCategory"
-          class="rounded-lg border border-default bg-default px-3 py-2 text-sm text-default"
-        >
-          <option value="">すべてのカテゴリ</option>
-          <option v-for="group in groups" :key="group.key" :value="group.key">
-            {{ group.label }}
-          </option>
-        </select>
-      </label>
+    <div v-if="byMerchant" class="mt-3 grid items-start gap-3 sm:grid-cols-2">
+      <CategoryMultiSelect v-model="selectedCategories" :options="groups" />
       <label for="merchant-trend-search" class="grid gap-1 text-xs text-muted">
         取引先を検索
         <UInput
@@ -314,6 +307,10 @@ function setMatching(checked: boolean) {
                 emit('drill', {
                   name: `${flowLabel} · ${entry.label} · ${formatYen(entry.total)}`,
                   ids: entry.ids,
+                  categoryKeys: (byMerchant
+                    ? (selectedCategories ?? groups.map((group) => group.key))
+                    : [entry.key]
+                  ).map((key) => `${flow}:${key}`),
                 })
               "
             >
@@ -324,7 +321,11 @@ function setMatching(checked: boolean) {
       </div>
     </div>
     <p v-else class="py-8 text-center text-sm text-muted">
-      この期間に{{ flowLabel }}はありません。
+      {{
+        byMerchant && selectedCategories?.length === 0
+          ? "カテゴリを選択してください。"
+          : `この条件に該当する${flowLabel}はありません。`
+      }}
     </p>
   </UCard>
 </template>

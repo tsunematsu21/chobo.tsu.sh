@@ -6,7 +6,12 @@ import {
   type Transaction,
 } from "./ledger";
 
-export type Detail = { name: string; ids: number[]; month?: string };
+export type Detail = {
+  name: string;
+  ids: number[];
+  month?: string;
+  categoryKeys?: string[];
+};
 export type Account = Detail & { amount: number };
 type Accounts = Map<string, Account>;
 

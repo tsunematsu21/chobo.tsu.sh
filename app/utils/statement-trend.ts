@@ -26,9 +26,11 @@ export function statementTrend(
   range: Range,
   flow: Flow = "expense",
   dimension: Dimension = "category",
-  selectedCategory = "",
+  selectedCategories: readonly string[] | null = null,
 ) {
   const byMerchant = dimension === "merchant";
+  const selected =
+    selectedCategories === null ? null : new Set(selectedCategories);
   const months = monthKeys(range);
   const indices = new Map(months.map((month, index) => [month, index]));
   const entries = new Map<string, TrendSeries>();
@@ -41,7 +43,7 @@ export function statementTrend(
         continue;
       const amount = flow === "income" ? -p.amount : p.amount;
       const group = category(p.account);
-      if (selectedCategory && group !== selectedCategory) continue;
+      if (selected !== null && !selected.has(group)) continue;
       const key = byMerchant ? t.merchant : group;
       const entry = entries.get(key) ?? {
         key,

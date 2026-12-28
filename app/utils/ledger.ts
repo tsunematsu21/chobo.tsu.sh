@@ -277,6 +277,56 @@ export function monthly(
       }),
   );
 }
+/** Distinguish income and expense category keys even when they share a name. */
+export function postingCategoryKey(account: string): string | undefined {
+  if (isExpense(account)) return `expense:${category(account)}`;
+  if (isIncome(account)) return `income:${category(account)}`;
+}
+export function transactionCategoryOptions(rows: Transaction[]) {
+  const options = new Map<string, string>();
+  for (const row of rows)
+    for (const posting of row.postings) {
+      const key = postingCategoryKey(posting.account);
+      if (!key) continue;
+      const group = category(posting.account);
+      options.set(
+        key,
+        isExpense(posting.account)
+          ? `支出 · ${categoryName(group)}`
+          : `収入 · ${group}`,
+      );
+    }
+  return [...options]
+    .map(([key, label]) => ({ key, label }))
+    .sort((a, b) => a.key.localeCompare(b.key));
+}
+export function matchesTransactionCategories(
+  t: Transaction,
+  selected: ReadonlySet<string> | null,
+) {
+  if (selected === null) return true;
+  return t.postings.some((p) => {
+    const key = postingCategoryKey(p.account);
+    return key !== undefined && selected.has(key);
+  });
+}
+export function selectedCategoryAmounts(
+  t: Transaction,
+  selected: ReadonlySet<string> | null,
+) {
+  let income = 0,
+    expense = 0,
+    hasExpense = false;
+  for (const p of t.postings) {
+    const key = postingCategoryKey(p.account);
+    if (!key || (selected !== null && !selected.has(key))) continue;
+    if (isExpense(p.account)) {
+      expense += p.amount;
+      hasExpense = true;
+    } else income -= p.amount;
+  }
+  return { income, expense, hasExpense };
+}
 export function categoryExpense(t: Transaction, key: string) {
   return t.postings
     .filter((p) => isExpense(p.account) && category(p.account) === key)

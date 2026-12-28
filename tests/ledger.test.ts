@@ -174,3 +174,41 @@ describe("hledger print JSON compatibility (synthetic 2.0.2 output)", () => {
     expect(() => parseLedger(changed)).toThrow("円未満");
   });
 });
+
+it("supports distinct income and expense categories and selected posting amounts in transaction filters", async () => {
+  const {
+    transactionCategoryOptions,
+    matchesTransactionCategories,
+    selectedCategoryAmounts,
+  } = await import("../app/utils/ledger");
+  const base = rows[0];
+  if (!base) throw new Error("fixture");
+  const tx = {
+    ...base,
+    postings: [
+      { account: "income:other", amount: -100 },
+      { account: "expenses:other", amount: 30 },
+      { account: "expenses:food", amount: 20 },
+      { account: "assets:cash", amount: 50 },
+    ],
+  };
+  expect(transactionCategoryOptions([tx]).map((option) => option.key)).toEqual([
+    "expense:food",
+    "expense:other",
+    "income:other",
+  ]);
+  const selected = new Set(["income:other", "expense:food"]);
+  expect(matchesTransactionCategories(tx, selected)).toBe(true);
+  expect(matchesTransactionCategories(tx, new Set())).toBe(false);
+  expect(matchesTransactionCategories(tx, null)).toBe(true);
+  expect(selectedCategoryAmounts(tx, selected)).toEqual({
+    income: 100,
+    expense: 20,
+    hasExpense: true,
+  });
+  expect(selectedCategoryAmounts(tx, null)).toEqual({
+    income: 100,
+    expense: 50,
+    hasExpense: true,
+  });
+});

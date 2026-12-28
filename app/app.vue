@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { demoLedger } from "./utils/demo";
 import {
-  categories,
-  categoryExpense,
   categoryName,
   compactYen,
   formatYen,
-  isExpense,
+  matchesTransactionCategories,
   normalizeMerchant,
   parseLedgerText,
+  selectedCategoryAmounts,
   type Transaction,
   totals,
+  transactionCategoryOptions,
   transactionKind,
 } from "./utils/ledger";
 import {
@@ -60,7 +60,10 @@ const end = computed(() => cutoff.value || limits.value.latest);
 const drillRange = ref<Range>();
 const activeRange = computed(() => drillRange.value ?? range.value);
 const selectedSources = ref<string[] | null>(null);
-const categoryFilter = ref("");
+const categoryFilter = ref<string[] | null>(null);
+const categorySelection = computed(() =>
+  categoryFilter.value === null ? null : new Set(categoryFilter.value),
+);
 const search = ref("");
 const selectedMerchant = ref("");
 const unclassified = ref(false);
@@ -113,7 +116,7 @@ const priorCash = computed(() => {
 });
 const flow = computed(() => cashFlow(periodRows.value, selectedCash.value));
 const transactionCategories = computed(() =>
-  categories(
+  transactionCategoryOptions(
     detailIds.value
       ? rows.value.filter((t) => detailIds.value?.has(t.id))
       : periodRows.value,
@@ -127,8 +130,7 @@ const filteredTransactions = computed(() => {
       (t) =>
         (!detailIds.value || detailIds.value.has(t.id)) &&
         (!selectedMerchant.value || t.merchant === selectedMerchant.value) &&
-        (!categoryFilter.value ||
-          t.categories.includes(categoryFilter.value)) &&
+        matchesTransactionCategories(t, categorySelection.value) &&
         (!unclassified.value || t.uncategorized) &&
         (!q ||
           normalizeMerchant(
@@ -149,10 +151,12 @@ const pages = computed(() =>
   Math.max(1, Math.ceil(filteredTransactions.value.length / pageSize)),
 );
 const visibleTransactions = computed(() =>
-  filteredTransactions.value.slice(
-    (page.value - 1) * pageSize,
-    page.value * pageSize,
-  ),
+  filteredTransactions.value
+    .slice((page.value - 1) * pageSize, page.value * pageSize)
+    .map((t) => ({
+      ...t,
+      shown: selectedCategoryAmounts(t, categorySelection.value),
+    })),
 );
 const expanded = ref<number[]>([]);
 watch(
@@ -201,7 +205,7 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   range.value = limits.value.range;
   cutoff.value = "";
   selectedSources.value = null;
-  categoryFilter.value = "";
+  categoryFilter.value = null;
   selectedMerchant.value = "";
   search.value = "";
   unclassified.value = false;
@@ -283,6 +287,7 @@ function drill(item: Detail) {
   openTransactions();
   drillRange.value = period;
   detail.value = { ...item, scope };
+  categoryFilter.value = item.categoryKeys ?? null;
 }
 function resetFilters(
   opts: { merchant?: string; category?: string; unclassified?: boolean } = {},
@@ -290,7 +295,7 @@ function resetFilters(
   detail.value = undefined;
   drillRange.value = undefined;
   selectedMerchant.value = opts.merchant ?? "";
-  categoryFilter.value = opts.category ?? "";
+  categoryFilter.value = opts.category ? [`expense:${opts.category}`] : null;
   unclassified.value = opts.unclassified ?? false;
   search.value = "";
   page.value = 1;
@@ -717,7 +722,7 @@ function toggle(id: number) {
                 v-if="
                   detail ||
                   selectedMerchant ||
-                  categoryFilter ||
+                  categoryFilter !== null ||
                   unclassified ||
                   search
                 "
@@ -740,29 +745,23 @@ function toggle(id: number) {
                 rows.find((t) => t.merchant === selectedMerchant)?.description
               }}
             </div>
-            <div class="grid gap-3 sm:grid-cols-2">
-              <UInput
-                v-model="search"
-                icon="i-lucide-search"
-                placeholder="取引先・日付・勘定科目・金額で検索"
-                aria-label="取引検索"
+            <div class="grid items-start gap-3 sm:grid-cols-2">
+              <label
+                for="transaction-search"
+                class="grid gap-1 text-xs text-muted"
+                >取引を検索
+                <UInput
+                  id="transaction-search"
+                  v-model="search"
+                  icon="i-lucide-search"
+                  placeholder="取引先・日付・勘定科目・金額で検索"
+                  aria-label="取引検索"
+                />
+              </label>
+              <CategoryMultiSelect
+                v-model="categoryFilter"
+                :options="transactionCategories"
               />
-              <label class="flex items-center gap-2 text-sm"
-                ><span class="shrink-0">カテゴリ</span
-                ><select
-                  v-model="categoryFilter"
-                  class="min-w-0 flex-1 rounded-lg border border-default bg-default px-3 py-2 text-sm"
-                >
-                  <option value="">すべて</option>
-                  <option
-                    v-for="c in transactionCategories"
-                    :key="c.key"
-                    :value="c.key"
-                  >
-                    {{ c.name }}
-                  </option>
-                </select></label
-              >
             </div>
             <label class="flex items-center gap-2 text-sm"
               ><input
@@ -796,41 +795,39 @@ function toggle(id: number) {
                     </div>
                     <div class="max-w-[48%] shrink-0 break-all text-right">
                       <p
-                        v-if="t.income !== 0"
+                        v-if="t.shown.income !== 0"
                         class="text-sm font-semibold text-success tabular-nums"
                       >
-                        {{
-                          t.postings.some((p) => isExpense(p.account))
-                            ? "収入 "
-                            : ""
-                        }}{{ formatYen(t.income) }}
+                        {{ t.shown.hasExpense ? "収入 " : "" }}{{
+                          formatYen(t.shown.income)
+                        }}
                       </p>
                       <p
-                        v-if="t.postings.some((p) => isExpense(p.account))"
+                        v-if="t.shown.hasExpense"
                         class="text-sm font-semibold tabular-nums"
                       >
-                        {{ t.income !== 0 ? "支出 " : "" }}{{
-                          formatYen(
-                            categoryFilter
-                              ? categoryExpense(t, categoryFilter)
-                              : t.expense,
-                          )
+                        {{ t.shown.income !== 0 ? "支出 " : "" }}{{
+                          formatYen(t.shown.expense)
                         }}
                       </p>
                       <p
                         v-if="
-                          categoryFilter &&
-                          categoryExpense(t, categoryFilter) !== t.expense
+                          categoryFilter !== null &&
+                          (t.shown.expense !== t.expense ||
+                            t.shown.income !== t.income)
                         "
                         class="text-xs text-muted"
                       >
-                        取引合計 {{ formatYen(t.expense) }}
+                        取引合計<span v-if="t.income !== 0">
+                          収入 {{ formatYen(t.income) }}</span
+                        ><span v-if="t.expense !== 0">
+                          {{ t.income !== 0 ? "支出 " : "" }}{{
+                            formatYen(t.expense)
+                          }}</span
+                        >
                       </p>
                       <p
-                        v-if="
-                          t.income === 0 &&
-                          !t.postings.some((p) => isExpense(p.account))
-                        "
+                        v-if="t.income === 0 && !t.categories.length"
                         class="text-xs text-muted"
                       >
                         収支対象外
