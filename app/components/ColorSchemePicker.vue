@@ -55,7 +55,8 @@ function selectScheme(scheme: Scheme) {
       :aria-label="`カラースキームを変更（${selected.label}）`"
       color="neutral"
       variant="ghost"
-      class="min-h-11 min-w-11 justify-center"
+      size="md"
+      class="size-11 shrink-0 justify-center p-0"
     />
     <template #content>
       <div
