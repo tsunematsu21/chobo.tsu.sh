@@ -6,7 +6,8 @@ import {
 } from "../utils/account-trend";
 import { compositionColor } from "../utils/composition";
 import { compactYen, formatYen, type Transaction } from "../utils/ledger";
-import type { Account, Detail } from "../utils/statements";
+import { type Account, type Detail, shares } from "../utils/statements";
+import { uiCopy } from "../utils/ui-copy";
 
 const props = defineProps<{
   kind: "balance" | "cash";
@@ -29,7 +30,7 @@ const series = computed(() =>
     name: entry.name,
     amount: entry.amount,
     key: `series${index}`,
-    label: entry.name || "配分不可（取引全体）",
+    label: entry.name || uiCopy.unallocated,
     color: compositionColor(index),
   })),
 );
@@ -78,6 +79,7 @@ const data = computed<
 const total = computed(() =>
   series.value.reduce((sum, entry) => sum + entry.amount, 0),
 );
+const proportions = computed(() => shares(entries.value));
 const displayed = computed(() =>
   visible.value.reduce((sum, entry) => sum + entry.amount, 0),
 );
@@ -127,15 +129,17 @@ function toggle(name: string, checked: boolean) {
         </button>
       </fieldset>
       <h3 class="font-semibold">
-        {{ currentLabel }}の勘定科目別{{
-          kind === "balance" ? "残高推移" : "月別推移"
+        {{ currentLabel }}の{{
+          kind === "balance"
+            ? "月末残高推移（勘定科目別）"
+            : "月別推移（相手勘定科目別）"
         }}
       </h3>
       <p class="mt-1 text-xs text-muted">
         {{
           kind === "balance"
             ? "各月末までの累計残高。取引のない月は前月の残高を繰り越します。"
-            : "選択した対象口座の相手科目別の入出金。記録がない月は0円です。"
+            : "選択した対象口座の相手勘定科目別の入出金。記録がない月は0円です。"
         }}
       </p>
       <div
@@ -164,12 +168,12 @@ function toggle(name: string, checked: boolean) {
             :format="compactYen"
             :legend="false"
             :transition="false"
-            :aria-label="`${currentLabel}の勘定科目別推移`"
+            :aria-label="`${currentLabel}の${kind === 'balance' ? '月末残高推移（勘定科目別）' : '月別推移（相手勘定科目別）'}`"
           />
           <p v-else class="py-8 text-center text-sm text-muted">
             {{
               entries.length
-                ? "表示する科目を選択してください。"
+                ? uiCopy.chooseVisible
                 : "該当する科目はありません。"
             }}
           </p>
@@ -184,7 +188,11 @@ function toggle(name: string, checked: boolean) {
             v-if="entries.length"
             class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted"
           >
-            <span>{{ visible.length }}/{{ entries.length }}件表示</span>
+            <h4 class="text-xs font-medium text-muted">
+              {{
+                kind === "balance" ? "勘定科目別内訳" : "相手勘定科目別内訳"
+              }}（{{ visible.length }}/{{ entries.length }}件表示）
+            </h4>
             <div class="flex flex-wrap gap-2 text-primary">
               <button
                 type="button"
@@ -198,19 +206,26 @@ function toggle(name: string, checked: boolean) {
                 class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
                 @click="hidden = new Set()"
               >
-                すべて表示
+                {{ uiCopy.showAll }}
               </button>
               <button
                 type="button"
                 class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
                 @click="hidden = new Set(entries.map((entry) => entry.name))"
               >
-                すべて非表示
+                {{ uiCopy.hideAll }}
               </button>
             </div>
           </div>
+          <p v-if="entries.length" class="mb-1 text-xs text-muted">
+            {{
+              proportions
+                ? "構成比は非表示の項目も含めた全体に対する割合です。"
+                : uiCopy.noComposition
+            }}
+          </p>
           <AccountList
-            :title="`${currentLabel}の${kind === 'balance' ? '勘定科目' : '相手科目'}`"
+            :title="`${currentLabel}の${kind === 'balance' ? '勘定科目' : '相手勘定科目'}`"
             :entries="entries"
             :rows="rows"
             :kind="kind"

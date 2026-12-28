@@ -9,6 +9,7 @@ import {
   shares,
   statementMerchants,
 } from "../utils/statements";
+import { uiCopy } from "../utils/ui-copy";
 
 const props = defineProps<{
   title: string;
@@ -44,7 +45,7 @@ const merchants = computed(
 );
 function drill(entry: Account, merchant?: CategoryMerchant) {
   emit("drill", {
-    name: `${props.title} · ${entry.name || "相手科目に配分できない取引"}${merchant ? ` · ${merchant.name}` : ""} · ${formatYen(merchant?.amount ?? entry.amount)}`,
+    name: `${props.title} · ${entry.name || uiCopy.unallocated}${merchant ? ` · ${merchant.name}` : ""} · ${formatYen(merchant?.amount ?? entry.amount)}`,
     ids: merchant?.ids ?? entry.ids,
   });
 }
@@ -82,7 +83,7 @@ const scale = computed(() => {
       :total="total"
     />
     <p v-else-if="donutLabel && entries.length" class="mb-4 text-xs text-muted">
-      合計が0円以下、または負の科目があるため構成比は表示できません。
+      {{ uiCopy.noComposition }}
     </p>
     <p v-if="!entries.length" class="mt-3 text-sm text-muted">
       該当する科目はありません。
@@ -127,7 +128,7 @@ const scale = computed(() => {
                 }"
               />
               <span class="min-w-0 flex-1 break-all">{{
-                entry.name || "配分不可（取引全体）"
+                entry.name || uiCopy.unallocated
               }}</span>
               <span v-if="percentages" class="text-xs text-muted"
                 >{{ percentages[index] }}%</span
@@ -166,14 +167,14 @@ const scale = computed(() => {
           <div class="mt-3 rounded-lg bg-muted/40 p-3">
             <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h4 class="text-xs font-medium text-muted">
-                取引先別・{{ entry.ids.length }}件
+                取引先別 · {{ entry.ids.length }}件の取引
               </h4>
               <button
                 type="button"
                 class="inline-flex min-h-9 items-center rounded px-1 text-xs font-medium text-primary underline underline-offset-4 hover:bg-muted/40"
                 @click="drill(entry)"
               >
-                取引一覧を表示
+                {{ uiCopy.viewDetails }}
               </button>
             </div>
             <div class="divide-y divide-default">
@@ -182,6 +183,7 @@ const scale = computed(() => {
                 :key="merchant.key"
                 type="button"
                 class="flex w-full items-center gap-2 py-2 text-left text-xs hover:bg-muted/60"
+                :aria-label="`${merchant.name}の${uiCopy.viewDetails}`"
                 @click="drill(entry, merchant)"
               >
                 <span class="min-w-0 flex-1 break-words"

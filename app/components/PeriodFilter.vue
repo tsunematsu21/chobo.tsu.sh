@@ -7,6 +7,7 @@ import {
   validRange,
   yearRange,
 } from "../utils/period";
+import { uiCopy } from "../utils/ui-copy";
 
 const props = defineProps<{
   limits: ReturnType<typeof defaults>;
@@ -103,7 +104,7 @@ function apply() {
             : cash
               ? `対象口座 ${selectedCash.length}件`
               : selectedSources === null
-                ? "全支払元"
+                ? "全支払・入金元"
                 : `支払・入金元 ${selectedSources.length}件`
       }}</span>
       <span class="ml-auto shrink-0 text-primary">絞り込み</span>
@@ -202,14 +203,14 @@ function apply() {
                   class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
                   @click="draftAccounts = [...options]"
                 >
-                  すべて選択
+                  {{ uiCopy.selectAll }}
                 </button>
                 <button
                   type="button"
                   class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
                   @click="draftAccounts = []"
                 >
-                  すべて解除
+                  {{ uiCopy.clearSelection }}
                 </button>
               </div>
             </div>
@@ -231,12 +232,12 @@ function apply() {
               {{
                 cash
                   ? "資産口座の記録がありません。"
-                  : "口座・支払元の記録がありません。"
+                  : "支払・入金元の記録がありません。"
               }}
             </p>
           </fieldset>
           <p v-if="detail" class="text-xs text-muted">
-            適用すると明細の絞り込みを解除します。
+            適用すると明細の検索条件を解除します。
           </p>
         </template>
         <div class="flex justify-end gap-2">

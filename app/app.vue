@@ -591,7 +591,7 @@ function toggle(id: number) {
                   variant="outline"
                   size="sm"
                   @click="openTransactions({ unclassified: true })"
-                  >確認する</UButton
+                  >未分類の明細を見る</UButton
                 ></template
               >
             </UAlert>
@@ -799,7 +799,7 @@ function toggle(id: number) {
                         {{ t.description }}
                       </p>
                       <p class="truncate text-xs text-muted">
-                        {{ t.sources.join(" / ") || "支払元なし" }}
+                        {{ t.sources.join(" / ") || "支払・入金元なし" }}
                       </p>
                     </div>
                     <div class="max-w-[48%] shrink-0 break-all text-right">
@@ -904,7 +904,7 @@ function toggle(id: number) {
           <footer
             class="border-t border-default pt-4 text-xs leading-5 text-muted"
           >
-            記録された円建て取引のみを集計しています。未記録の支出や資産評価額はわかりません。複数の支払元がある取引は、該当する取引全体を表示します。データはブラウザの再読み込み、別ページへの移動、タブを閉じると消去されます。chobo内の画面切替では保持されます。
+            記録された円建て取引のみを集計しています。未記録の支出や資産評価額はわかりません。複数の支払・入金元がある取引は、該当する取引全体を表示します。データはブラウザの再読み込み、別ページへの移動、タブを閉じると消去されます。chobo内の画面切替では保持されます。
           </footer>
         </div>
       </main>

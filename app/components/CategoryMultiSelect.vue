@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { uiCopy } from "../utils/ui-copy";
+
 const props = defineProps<{ options: { key: string; label: string }[] }>();
 const panel = ref<HTMLDetailsElement>();
 const selected = defineModel<string[] | null>({ required: true });
@@ -65,14 +67,14 @@ const text = computed(() => {
               class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
               @click="selected = null"
             >
-              すべて選択
+              {{ uiCopy.selectAll }}
             </button>
             <button
               type="button"
               class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
               @click="selected = []"
             >
-              すべて解除
+              {{ uiCopy.clearSelection }}
             </button>
           </div>
         </div>

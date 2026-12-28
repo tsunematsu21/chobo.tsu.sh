@@ -2,6 +2,7 @@
 import { formatYen, type Transaction } from "../utils/ledger";
 import { monthKeys, type Range } from "../utils/period";
 import type { cashFlow, Detail } from "../utils/statements";
+import { uiCopy } from "../utils/ui-copy";
 
 defineProps<{
   report: ReturnType<typeof cashFlow>;
@@ -76,26 +77,32 @@ defineEmits<{ drill: [item: Detail] }>();
             v-if="report.zero.ids.length"
             variant="outline"
             @click="$emit('drill', report.zero)"
-            >差引ゼロの混合取引の明細 {{ report.zero.ids.length }}件</UButton
+            >差引ゼロの混合取引の{{ uiCopy.viewDetails }}（{{
+              report.zero.ids.length
+            }}件）</UButton
           >
           <UButton
             v-if="report.opening.ids.length"
             variant="outline"
             @click="$emit('drill', report.opening)"
-            >開始残高の明細 {{ formatYen(report.opening.amount) }}</UButton
+            >開始残高の{{ uiCopy.viewDetails }}（{{
+              formatYen(report.opening.amount)
+            }}）</UButton
           >
           <UButton
             v-if="report.transfers.ids.length"
             variant="outline"
             @click="$emit('drill', report.transfers)"
-            >対象内の振替の明細 {{ report.transfers.ids.length }}件</UButton
+            >対象内の振替の{{ uiCopy.viewDetails }}（{{
+              report.transfers.ids.length
+            }}件）</UButton
           >
           <UButton
             v-if="report.mixed.ids.length"
             variant="outline"
             color="warning"
             @click="$emit('drill', report.mixed)"
-            >開始残高を含む混合取引の明細（入出金から除外）
+            >開始残高を含む混合取引の{{ uiCopy.viewDetails }}（入出金から除外）
             {{ formatYen(report.mixedChange) }}</UButton
           >
         </div>
@@ -137,7 +144,7 @@ defineEmits<{ drill: [item: Detail] }>();
                           })
                         "
                       >
-                        {{ m.ids.length }}件の明細
+                        {{ uiCopy.viewDetails }}（{{ m.ids.length }}件）
                       </button>
                     </details>
                   </td>

@@ -13,6 +13,7 @@ import {
   statementTrend,
 } from "../utils/statement-trend";
 import { type Detail, shares } from "../utils/statements";
+import { uiCopy } from "../utils/ui-copy";
 
 const props = defineProps<{
   rows: Transaction[];
@@ -125,7 +126,7 @@ function setMatching(checked: boolean) {
   <UCard
     as="section"
     class="min-w-0"
-    :aria-label="byMerchant ? '取引先別の月別推移' : 'カテゴリの月別推移'"
+    :aria-label="byMerchant ? '取引先別の月別推移' : 'カテゴリ別の月別推移'"
   >
     <div class="mb-5 grid gap-3 sm:grid-cols-2">
       <fieldset
@@ -172,7 +173,7 @@ function setMatching(checked: boolean) {
     <div>
       <div class="flex items-center justify-between gap-2">
         <h3 class="font-semibold">
-          {{ byMerchant ? "取引先別の月別推移" : "カテゴリの月別推移" }}
+          {{ byMerchant ? "取引先別の月別推移" : "カテゴリ別の月別推移" }}
         </h3>
         <UBadge color="neutral" variant="subtle">円</UBadge>
       </div>
@@ -180,7 +181,7 @@ function setMatching(checked: boolean) {
         {{
           byMerchant
             ? "内訳のチェックを切り替えると、グラフの取引先を絞り込めます。"
-            : `選択した期間のカテゴリ別${flowLabel}。`
+            : "内訳のチェックを切り替えると、グラフのカテゴリを絞り込めます。"
         }}
       </p>
     </div>
@@ -222,12 +223,12 @@ function setMatching(checked: boolean) {
           :format="compactYen"
           :legend="false"
           :transition="false"
-          :aria-label="`${byMerchant ? '取引先別' : '大分類別'}の月別${flowLabel}`"
+          :aria-label="`${byMerchant ? '取引先別' : 'カテゴリ別'}の月別${flowLabel}`"
         />
         <p v-else class="py-12 text-center text-sm text-muted">
           {{
             matching.length
-              ? "表示する項目を選択してください。"
+              ? uiCopy.chooseVisible
               : "対象の取引先がありません。"
           }}
         </p>
@@ -260,14 +261,14 @@ function setMatching(checked: boolean) {
               class="inline-flex min-h-9 items-center rounded px-1 text-primary underline underline-offset-4 hover:bg-muted/40"
               @click="setMatching(true)"
             >
-              すべて表示
+              {{ uiCopy.showAll }}
             </button>
             <button
               type="button"
               class="inline-flex min-h-9 items-center rounded px-1 text-primary underline underline-offset-4 hover:bg-muted/40"
               @click="setMatching(false)"
             >
-              すべて非表示
+              {{ uiCopy.hideAll }}
             </button>
           </div>
         </div>
@@ -275,7 +276,7 @@ function setMatching(checked: boolean) {
           構成比は非表示の項目も含めた、選択期間・対象カテゴリの全体に対する割合です。
         </p>
         <p v-else class="mb-1 text-xs text-muted">
-          合計が0円以下、または負の項目があるため構成比は表示できません。
+          {{ uiCopy.noComposition }}
         </p>
         <div class="max-h-96 divide-y divide-default overflow-y-auto">
           <div
@@ -318,7 +319,7 @@ function setMatching(checked: boolean) {
             <button
               type="button"
               class="flex min-h-11 shrink-0 items-center rounded-md px-2 py-2 text-primary underline underline-offset-4 hover:bg-elevated"
-              :aria-label="`${entry.label}の明細を見る`"
+              :aria-label="`${entry.label}の${uiCopy.viewDetails}`"
               @click="
                 emit('drill', {
                   name: `${flowLabel} · ${entry.label} · ${formatYen(entry.total)}`,
@@ -330,7 +331,7 @@ function setMatching(checked: boolean) {
                 })
               "
             >
-              明細
+              {{ uiCopy.viewDetails }}
             </button>
           </div>
         </div>
