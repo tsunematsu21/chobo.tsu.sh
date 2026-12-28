@@ -1,5 +1,7 @@
 /** Shared labels for identical actions and states across the report views. */
 export const uiCopy = {
+  cancel: "キャンセル",
+  apply: "適用",
   viewDetails: "明細を見る",
   selectAll: "すべて選択",
   clearSelection: "すべて解除",

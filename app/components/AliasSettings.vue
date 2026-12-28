@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { standardName } from "../utils/account-label";
 import { aliases, persistAliases, resetAliases } from "../utils/aliases";
+import { uiCopy } from "../utils/ui-copy";
 
 const props = defineProps<{ paths: Set<string> }>();
 const query = ref("");
@@ -122,7 +123,7 @@ function reset() {
           </div>
           <form
             v-if="editing === path"
-            class="mt-2 flex flex-wrap gap-2"
+            class="mt-2 flex flex-wrap justify-end gap-2"
             @submit.prevent="update(path, draft)"
           >
             <UInput
@@ -131,13 +132,18 @@ function reset() {
               placeholder="個別名"
               class="w-full"
             />
-            <UButton type="submit" :disabled="!draft.trim()">適用</UButton>
             <UButton
-              color="neutral"
+              type="button"
+              size="lg"
               variant="ghost"
               @click="editing = undefined"
-              >取消</UButton
+              >{{
+                uiCopy.cancel
+              }}</UButton
             >
+            <UButton type="submit" size="lg" :disabled="!draft.trim()">{{
+              uiCopy.apply
+            }}</UButton>
           </form>
         </div>
       </div>

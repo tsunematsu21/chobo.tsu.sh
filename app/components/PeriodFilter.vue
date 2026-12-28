@@ -348,11 +348,13 @@ function apply() {
             size="lg"
             variant="ghost"
             @click="dialog?.close()"
-            >キャンセル</UButton
+            >{{
+              uiCopy.cancel
+            }}</UButton
           >
-          <UButton type="submit" size="lg" :disabled="!balance && !valid"
-            >適用</UButton
-          >
+          <UButton type="submit" size="lg" :disabled="!balance && !valid">{{
+            uiCopy.apply
+          }}</UButton>
         </div>
       </form>
     </dialog>
