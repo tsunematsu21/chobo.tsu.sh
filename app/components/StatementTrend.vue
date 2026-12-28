@@ -117,6 +117,21 @@ function setMatching(checked: boolean) {
   }
   hidden.value = next;
 }
+function drill(entry: (typeof trend.value.series)[number]) {
+  emit("drill", {
+    get name() {
+      const label =
+        trend.value.series.find((row) => row.key === entry.key)?.label ??
+        entry.label;
+      return `${flowLabel.value} · ${label} · ${formatYen(entry.total)}`;
+    },
+    ids: entry.ids,
+    categoryKeys: (byMerchant.value
+      ? (selectedCategories.value ?? groups.value.map((group) => group.key))
+      : [entry.key]
+    ).map((key) => `${flow.value}:${key}`),
+  });
+}
 </script>
 
 <template>
@@ -305,16 +320,7 @@ function setMatching(checked: boolean) {
               type="button"
               class="flex min-h-11 shrink-0 items-center rounded-md px-2 py-2 text-primary underline underline-offset-4 hover:bg-elevated"
               :aria-label="`${entry.label}の${uiCopy.viewDetails}`"
-              @click="
-                emit('drill', {
-                  name: `${flowLabel} · ${entry.label} · ${formatYen(entry.total)}`,
-                  ids: entry.ids,
-                  categoryKeys: (byMerchant
-                    ? (selectedCategories ?? groups.map((group) => group.key))
-                    : [entry.key]
-                  ).map((key) => `${flow}:${key}`),
-                })
-              "
+              @click="drill(entry)"
             >
               {{ uiCopy.viewDetails }}
             </button>

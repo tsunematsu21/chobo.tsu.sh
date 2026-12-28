@@ -1,4 +1,4 @@
-import { categoryName, distinctLabels } from "./account-label";
+import { categoryName, distinctLabels, flowPrefix } from "./account-label";
 export type Posting = { account: string; amount: number };
 export type Transaction = {
   id: number;
@@ -283,8 +283,8 @@ export function transactionCategoryOptions(rows: Transaction[]) {
       options.set(
         key,
         isExpense(posting.account)
-          ? `支出 · ${categoryName(group, "expense")}`
-          : `収入 · ${categoryName(group, "income")}`,
+          ? `${flowPrefix(key)}${categoryName(group, "expense")}`
+          : `${flowPrefix(key)}${categoryName(group, "income")}`,
       );
     }
   const label = distinctLabels(
@@ -293,7 +293,7 @@ export function transactionCategoryOptions(rows: Transaction[]) {
     (key) => key.split(":")[1] ?? key,
   );
   return [...options.keys()]
-    .map((key) => ({ key, label: label(key) }))
+    .map((key) => ({ key, label: label(key), prefix: flowPrefix(key) }))
     .sort((a, b) => a.key.localeCompare(b.key));
 }
 export function matchesTransactionCategories(

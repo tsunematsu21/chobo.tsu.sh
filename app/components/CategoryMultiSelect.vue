@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { uiCopy } from "../utils/ui-copy";
 
-const props = defineProps<{ options: { key: string; label: string }[] }>();
+const props = defineProps<{
+  options: { key: string; label: string; prefix?: string }[];
+}>();
 const open = ref(false);
 const query = ref("");
 const selected = defineModel<string[] | null>({ required: true });
@@ -112,6 +114,7 @@ watch(open, (next) => {
               ><span class="sr-only">{{ option.label }}</span><AccountCaption
                 aria-hidden="true"
                 class="break-all"
+                :prefix="option.prefix"
                 :label="option.label"
               />
             </label>

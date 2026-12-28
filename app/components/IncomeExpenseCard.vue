@@ -63,13 +63,17 @@ function groupDrill(group: AccountGroup, merchant?: CategoryMerchant) {
     emit("category", { category: group.key, merchant: merchant?.key });
   else
     emit("drill", {
-      name: `${props.title} · ${label(group)}${merchant ? ` · ${merchant.name}` : ""} · ${formatYen(merchant?.amount ?? group.amount)}`,
+      get name() {
+        return `${props.title} · ${label(group)}${merchant ? ` · ${merchant.name}` : ""} · ${formatYen(merchant?.amount ?? group.amount)}`;
+      },
       ids: merchant?.ids ?? group.ids,
     });
 }
 function accountDrill(entry: Account) {
   emit("drill", {
-    name: `${props.title} · ${accountLabel.value(entry.name)} · ${formatYen(entry.amount)}`,
+    get name() {
+      return `${props.title} · ${accountLabel.value(entry.name)} · ${formatYen(entry.amount)}`;
+    },
     ids: entry.ids,
   });
 }
@@ -203,7 +207,11 @@ function hasDetails(group: AccountGroup) {
               @click="accountDrill(entry)"
             >
               <span class="min-w-0 break-all"
-                ><AccountCaption :label="accountLabel(entry.name)" /><span
+                ><AccountCaption
+                  :account="entry.name"
+                  omit-root
+                  :label="accountLabel(entry.name)"
+                /><span
                   v-if="entry.name !== accountLabel(entry.name)"
                   class="block text-xs text-muted"
                   >{{

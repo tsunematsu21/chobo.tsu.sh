@@ -315,7 +315,10 @@ function apply() {
                   :value="account"
                   class="size-4 shrink-0 accent-primary"
                 ><span
-                  ><AccountCaption :label="accountLabel(account)" /><span
+                  ><AccountCaption
+                    :account="account"
+                    :label="accountLabel(account)"
+                  /><span
                     v-if="showPaths && accountLabel(account) !== account"
                     class="block text-xs text-muted"
                     >{{

@@ -53,7 +53,9 @@ const merchants = computed(
 );
 function drill(entry: Account, merchant?: CategoryMerchant) {
   emit("drill", {
-    name: `${props.title} · ${accountLabel.value(entry.name) || uiCopy.unallocated}${merchant ? ` · ${merchant.name}` : ""} · ${formatYen(merchant?.amount ?? entry.amount)}`,
+    get name() {
+      return `${props.title} · ${accountLabel.value(entry.name) || uiCopy.unallocated}${merchant ? ` · ${merchant.name}` : ""} · ${formatYen(merchant?.amount ?? entry.amount)}`;
+    },
     ids: merchant?.ids ?? entry.ids,
   });
 }
@@ -137,6 +139,8 @@ const scale = computed(() => {
               />
               <span class="min-w-0 flex-1 break-words [overflow-wrap:anywhere]"
                 ><AccountCaption
+                  :account="entry.name"
+                  :omit-root="omitRoot"
                   :label="accountLabel(entry.name) || uiCopy.unallocated"
                 /></span
               >

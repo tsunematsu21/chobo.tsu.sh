@@ -1,3 +1,6 @@
+import { shallowRef } from "vue";
+import { aliases } from "./aliases";
+
 const labels = new Map<string, string>([
   ["assets", "資産"],
   ["assets:bank", "預金"],
@@ -46,10 +49,58 @@ const labels = new Map<string, string>([
   ["expenses:gifts", "贈答費"],
 ]);
 
-// Group keys are already normalized by the ledger. Never use labels as IDs.
+export function standardName(path: string) {
+  return labels.get(path);
+}
+
+export function accountPaths(accounts: Iterable<string>) {
+  const paths = new Set<string>();
+  for (const account of accounts) {
+    let path = account;
+    while (!paths.has(path)) {
+      paths.add(path);
+      const end = path.lastIndexOf(":");
+      if (end < 0) break;
+      path = path.slice(0, end);
+    }
+  }
+  return paths;
+}
+
+// Aggregates can combine differently spelled paths. Only apply an alias
+// when the normalized key identifies one original path in the active ledger.
+const originals = shallowRef(new Map<string, string | null>());
+export function indexCategories(paths: Iterable<string>) {
+  const index = new Map<string, string | null>();
+  for (const path of paths) {
+    const [root, group, tail] = path.toLowerCase().split(":");
+    if (tail !== undefined) continue;
+    const flow =
+      root === "expenses" || root === "expense"
+        ? "expenses"
+        : root === "income" || root === "revenue"
+          ? "income"
+          : null;
+    if (!flow) continue;
+    const key = group === undefined ? flow : `${flow}:${group}`;
+    index.set(key, index.has(key) && index.get(key) !== path ? null : path);
+  }
+  originals.value = index;
+}
+
+function categoryPart(key: string) {
+  const path = originals.value.has(key) ? originals.value.get(key) : key;
+  const raw = (path ?? key).split(":").at(-1) ?? key;
+  if (!aliases.enabled) return raw;
+  return (path && aliases.names.get(path)) ?? labels.get(key) ?? raw;
+}
 export function categoryName(key: string, flow: "income" | "expense") {
+  return categoryPart(flow === "income" ? `income:${key}` : `expenses:${key}`);
+}
+export function flowPrefix(key: string) {
   return (
-    labels.get(flow === "income" ? `income:${key}` : `expenses:${key}`) ?? key
+    categoryPart(key.startsWith("income:") ? "income" : "expenses") +
+    (aliases.enabled ? " · " : ":")
   );
 }
 
@@ -58,6 +109,7 @@ export function distinctLabels(
   keys: Iterable<string>,
   display: (key: string) => string,
   qualifier: (key: string) => string = (key) => key,
+  original: (key: string, part: string) => boolean = () => false,
 ) {
   const result = new Map<string, string>();
   const counts = new Map<string, number>();
@@ -72,10 +124,7 @@ export function distinctLabels(
     if (counts.get(label) === 1) continue;
     const part = qualifier(key);
     // Prefer the original spelling when it is already visible.
-    if (
-      !kept.has(label) &&
-      (key === label || label.split(" · ").includes(part))
-    ) {
+    if (!kept.has(label) && (key === label || original(key, part))) {
       kept.add(label);
       continue;
     }
@@ -88,14 +137,26 @@ export function distinctLabels(
   return (key: string) => result.get(key) ?? display(key);
 }
 
+function parts(account: string, omitRoot: boolean) {
+  if (!aliases.enabled) return [account];
+  const segments = account.split(":");
+  let path = "";
+  let mapped = false;
+  const names = segments.map((segment, index) => {
+    path = index ? `${path}:${segment}` : segment;
+    const name = aliases.names.get(path) ?? standardName(path);
+    if (name) mapped = true;
+    return name ?? segment;
+  });
+  if (!mapped) return [account];
+  return omitRoot && names.length > 1 ? names.slice(1) : names;
+}
+export function accountPrefix(account: string, omitRoot = false) {
+  const parents = parts(account, omitRoot).slice(0, -1);
+  return parents.length ? `${parents.join(" · ")} · ` : "";
+}
 export function accountLabel(account: string, omitRoot = false) {
-  const [root, group, ...tail] = account.split(":");
-  const title = labels.get(root ?? "");
-  if (!title) return account;
-  if (group === undefined) return title;
-  const parts = [labels.get(`${root}:${group}`) ?? group, ...tail];
-  if (!omitRoot) parts.unshift(title);
-  return parts.join(" · ");
+  return parts(account, omitRoot).join(" · ");
 }
 
 export function accountLabels(accounts: Iterable<string>, omitRoot = false) {
@@ -103,5 +164,6 @@ export function accountLabels(accounts: Iterable<string>, omitRoot = false) {
     accounts,
     (key) => accountLabel(key, omitRoot),
     (key) => key.split(":")[1] || key,
+    (key, part) => parts(key, omitRoot).includes(part),
   );
 }
