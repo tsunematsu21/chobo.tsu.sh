@@ -16,7 +16,7 @@ export default defineNuxtConfig({
     },
   },
   modules: ["@nuxt/ui"],
-  css: ["~/assets/css/main.css"],
+  css: ["~/assets/css/main.css", "~/assets/css/color-schemes.css"],
   ui: {
     fonts: false,
   },
