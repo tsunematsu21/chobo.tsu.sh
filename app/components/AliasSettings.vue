@@ -5,6 +5,7 @@ import { uiCopy } from "../utils/ui-copy";
 
 const props = defineProps<{ paths: Set<string> }>();
 const query = ref("");
+const search = useTemplateRef("search");
 const open = ref(false);
 const drafts = reactive(new Map<string, string>());
 let composing = false;
@@ -15,17 +16,21 @@ function focusName(event: FocusEvent) {
     input.setSelectionRange(input.value.length, input.value.length);
 }
 
-function finish(path: string, event: Event, value?: string) {
+async function finish(path: string, event: Event, value?: string) {
+  const form =
+    event.currentTarget instanceof Element
+      ? event.currentTarget.closest("form")
+      : null;
   drafts.delete(path);
   if (value !== undefined) {
     setAlias(path, value);
     if (aliases.saved) persistAliases();
   }
-  if (event.target instanceof Element)
-    event.target
-      .closest("form")
-      ?.querySelector("input")
-      ?.focus({ preventScroll: true });
+  await nextTick();
+  const input = form?.isConnected
+    ? form.querySelector("input")
+    : search.value?.inputRef;
+  input?.focus({ preventScroll: true });
 }
 
 function cancelOnEscape(path: string, event: KeyboardEvent) {
@@ -98,6 +103,7 @@ function reset() {
         </p>
         <div class="flex gap-2">
           <UInput
+            ref="search"
             v-model="query"
             aria-label="科目を検索"
             placeholder="科目名・表示名で検索"
@@ -129,25 +135,30 @@ function reset() {
             {{ path }}
             <span v-if="!paths.has(path)" class="text-xs">（未読込）</span>
           </p>
-          <div class="flex items-center gap-2">
-            <UInput
-              :model-value="drafts.get(path) ?? editableName(path)"
-              :aria-label="`${path} の表示名`"
-              placeholder="元の科目名を使用"
-              class="min-w-0 flex-1"
-              size="lg"
-              @focus="focusName"
-              @update:model-value="drafts.set(path, $event)"
-            />
-            <UButton
-              v-if="aliases.names.has(path)"
-              type="button"
-              color="neutral"
-              variant="ghost"
-              @click="finish(path, $event, '')"
-              >リセット</UButton
-            >
-          </div>
+          <UInput
+            :model-value="drafts.get(path) ?? editableName(path)"
+            :aria-label="`${path} の表示名`"
+            placeholder="元の科目名を使用"
+            class="w-full"
+            size="lg"
+            :ui="{ base: 'min-h-11 pe-12', trailing: 'pe-0' }"
+            @focus="focusName"
+            @update:model-value="drafts.set(path, $event)"
+          >
+            <template #trailing>
+              <UButton
+                v-if="aliases.names.has(path) && !drafts.has(path)"
+                type="button"
+                icon="i-lucide-rotate-ccw"
+                class="size-11 justify-center p-0"
+                color="neutral"
+                variant="ghost"
+                :aria-label="`${path} の表示名をリセット`"
+                title="表示名をリセット"
+                @click="finish(path, $event, '')"
+              />
+            </template>
+          </UInput>
           <div v-if="drafts.has(path)" class="flex justify-end gap-2">
             <UButton type="reset" size="lg" variant="ghost">{{
               uiCopy.cancel
