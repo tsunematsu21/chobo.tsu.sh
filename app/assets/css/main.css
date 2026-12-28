@@ -108,11 +108,12 @@
   transform: translateX(calc(var(--page-index) * (100% + 4px)));
 }
 .chobo-subpage-nav::before {
-  bottom: 0;
-  left: 8px;
-  width: calc(50% - 10px);
-  height: 2px;
-  border-radius: 2px 2px 0 0;
+  inset-block: 4px;
+  left: 4px;
+  width: calc(50% - 6px);
+  border: 1px solid var(--ui-primary);
+  border-radius: 0.5rem;
+  background-color: color-mix(in srgb, var(--ui-primary) 12%, var(--ui-bg));
   transform: translateX(calc(var(--subpage-index) * (100% + 4px)));
 }
 @media (prefers-reduced-motion: reduce) {

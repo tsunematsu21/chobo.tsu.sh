@@ -539,27 +539,16 @@ function toggle(id: number) {
         <div v-else class="space-y-3 sm:space-y-5">
           <div
             v-if="view !== 'transactions' && view !== 'home'"
-            class="flex flex-wrap items-end gap-x-8 gap-y-2"
+            class="space-y-4"
           >
-            <div>
-              <h2 class="text-2xl font-semibold tracking-tight">
-                {{ reportTitle }}
-              </h2>
-              <p
-                v-if="view === 'overview' && reportTab === 'overview'"
-                class="mt-1 text-xs text-muted"
-              >
-                {{ summary.count }} 件の取引
-              </p>
-            </div>
             <nav
               aria-label="サブページ"
-              class="chobo-subpage-nav relative flex w-full gap-1 border-b border-default px-2 sm:w-60"
+              class="chobo-subpage-nav relative flex w-full gap-1 rounded-xl border border-default bg-muted p-1 sm:w-72"
               :style="{ '--subpage-index': reportTab === 'overview' ? 0 : 1 }"
             >
               <button
                 type="button"
-                class="chobo-subpage relative z-10 flex flex-1 items-center justify-center rounded-md px-3 py-2.5 text-sm font-medium"
+                class="chobo-subpage relative z-10 flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-semibold"
                 :aria-pressed="reportTab === 'overview'"
                 @click="navigateReport('overview')"
               >
@@ -567,13 +556,16 @@ function toggle(id: number) {
               </button>
               <button
                 type="button"
-                class="chobo-subpage relative z-10 flex flex-1 items-center justify-center rounded-md px-3 py-2.5 text-sm font-medium"
+                class="chobo-subpage relative z-10 flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-semibold"
                 :aria-pressed="reportTab === 'analysis'"
                 @click="navigateReport('analysis')"
               >
                 詳細分析
               </button>
             </nav>
+            <h2 class="text-2xl font-semibold tracking-tight">
+              {{ reportTitle }}
+            </h2>
           </div>
           <HomeDashboard
             v-if="view === 'home'"
