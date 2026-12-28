@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { accountLabel, categoryName } from "../utils/account-label";
 import {
   compositionColor as color,
   compositionGradient,
 } from "../utils/composition";
-import { categoryName, formatYen, type Transaction } from "../utils/ledger";
+import { formatYen, type Transaction } from "../utils/ledger";
 import {
   type Account,
   type AccountGroup,
@@ -39,7 +40,7 @@ const scale = computed(() =>
 );
 const signed = computed(() => groups.value.some((g) => g.amount < 0));
 function label(group: AccountGroup) {
-  return props.expense ? categoryName(group.key) : group.key;
+  return categoryName(group.key, props.expense ? "expense" : "income");
 }
 function groupDrill(group: AccountGroup, merchant?: CategoryMerchant) {
   if (props.expense)
@@ -52,7 +53,7 @@ function groupDrill(group: AccountGroup, merchant?: CategoryMerchant) {
 }
 function accountDrill(entry: Account) {
   emit("drill", {
-    name: `${props.title} · ${entry.name} · ${formatYen(entry.amount)}`,
+    name: `${props.title} · ${accountLabel(entry.name)} · ${formatYen(entry.amount)}`,
     ids: entry.ids,
   });
 }
@@ -176,10 +177,12 @@ function hasDetails(group: AccountGroup) {
               :key="entry.name"
               type="button"
               class="flex w-full items-center justify-between gap-2 py-2 text-left hover:bg-muted/40"
-              :aria-label="`${entry.name}の${uiCopy.viewDetails}`"
+              :aria-label="`${accountLabel(entry.name)}の${uiCopy.viewDetails}`"
               @click="accountDrill(entry)"
             >
-              <span class="min-w-0 break-all">{{ entry.name }}</span>
+              <span class="min-w-0 break-all">{{
+                accountLabel(entry.name)
+              }}</span>
               <span class="shrink-0 tabular-nums">{{
                 formatYen(entry.amount)
               }}</span>

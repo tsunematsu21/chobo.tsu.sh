@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { accountLabel } from "../utils/account-label";
 import {
   type defaults,
   type Range,
@@ -300,7 +301,7 @@ function apply() {
                   type="checkbox"
                   :value="account"
                   class="size-4 shrink-0 accent-primary"
-                >{{ account }}
+                >{{ accountLabel(account) }}
               </label>
             </div>
             <p v-if="!options.length" class="mt-2 text-xs text-muted">

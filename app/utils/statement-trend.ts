@@ -1,10 +1,5 @@
-import {
-  category,
-  categoryName,
-  isExpense,
-  isIncome,
-  type Transaction,
-} from "./ledger";
+import { categoryName } from "./account-label";
+import { category, isExpense, isIncome, type Transaction } from "./ledger";
 import { monthKeys, type Range } from "./period";
 
 export type Flow = "income" | "expense";
@@ -47,11 +42,7 @@ export function statementTrend(
       const key = byMerchant ? t.merchant : group;
       const entry = entries.get(key) ?? {
         key,
-        label: byMerchant
-          ? t.description
-          : flow === "income"
-            ? group
-            : categoryName(group),
+        label: byMerchant ? t.description : categoryName(group, flow),
         amounts: Array<number>(months.length).fill(0),
         total: 0,
         count: 0,

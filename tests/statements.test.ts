@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { accountLabel } from "../app/utils/account-label";
 import { filterPeriod, parseLedger } from "../app/utils/ledger";
 import {
   accountGroups,
@@ -407,4 +408,21 @@ it("reconciles merchant amounts to every balance and cash statement account", ()
       new Set(cash),
     ),
   ).toMatchObject([{ amount: 10, count: 1 }]);
+});
+
+it("keeps separate balances and drill IDs for both opening spellings", () => {
+  const names = ["equity:opening-balance", "equity:opening-balances"];
+  const data = parseLedger(
+    names.map((name, i) =>
+      transaction([
+        [name, -(i + 1)],
+        ["assets:cash", i + 1],
+      ]),
+    ),
+  );
+  const entries = balances(data, "2026-01", ["2026-01"]).groups[2]?.entries;
+  for (const [i, name] of names.entries()) {
+    expect(accountLabel(name)).toBe(`資本 · 期首残高（${name}）`);
+    expect(entries).toContainEqual({ name, amount: i + 1, ids: [i] });
+  }
 });

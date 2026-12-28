@@ -29,8 +29,8 @@ const months = computed(() => props.report.history.map((m) => m.month));
       <p class="text-sm text-warning">
         {{
           report.opening
-            ? "開始残高の仕訳あり。"
-            : "開始残高の仕訳を確認できません。"
+            ? "期首残高の仕訳あり。"
+            : "期首残高の仕訳を確認できません。"
         }}記録の網羅性は不明です。実際の残高と異なる場合があります。
       </p>
       <AccountAnalysis
@@ -123,7 +123,7 @@ const months = computed(() => props.report.history.map((m) => m.month));
         <UCard as="section" aria-label="純資産の内訳">
           <h3 class="font-semibold">純資産の内訳</h3>
           <p class="mt-1 text-xs text-muted">
-            資本（開始残高・調整など）と累積収支を合計します。
+            資本（期首残高・調整など）と累積収支を合計します。
           </p>
           <div class="mt-3 divide-y divide-default">
             <details

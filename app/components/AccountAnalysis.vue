@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { accountLabel } from "../utils/account-label";
 import {
   type AccountTrendSide,
   monthlyBalanceAccounts,
@@ -30,7 +31,7 @@ const series = computed(() =>
     name: entry.name,
     amount: entry.amount,
     key: `series${index}`,
-    label: entry.name || uiCopy.unallocated,
+    label: accountLabel(entry.name) || uiCopy.unallocated,
     color: compositionColor(index),
   })),
 );

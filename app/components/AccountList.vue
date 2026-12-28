@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { UCard } from "#components";
+import { accountLabel } from "../utils/account-label";
 import { compositionColor, compositionGradient } from "../utils/composition";
 import { formatYen, type Transaction } from "../utils/ledger";
 import {
@@ -45,7 +46,7 @@ const merchants = computed(
 );
 function drill(entry: Account, merchant?: CategoryMerchant) {
   emit("drill", {
-    name: `${props.title} · ${entry.name || uiCopy.unallocated}${merchant ? ` · ${merchant.name}` : ""} · ${formatYen(merchant?.amount ?? entry.amount)}`,
+    name: `${props.title} · ${accountLabel(entry.name) || uiCopy.unallocated}${merchant ? ` · ${merchant.name}` : ""} · ${formatYen(merchant?.amount ?? entry.amount)}`,
     ids: merchant?.ids ?? entry.ids,
   });
 }
@@ -98,10 +99,10 @@ const scale = computed(() => {
           v-if="hidden"
           class="grid size-9 shrink-0 cursor-pointer place-items-center self-start mt-1"
           ><span class="sr-only"
-            >{{ entry.name || "配分不可" }}のグラフ表示</span
+            >{{ accountLabel(entry.name) || "配分不可" }}のグラフ表示</span
           ><input
             type="checkbox"
-            :aria-label="`${entry.name || '配分不可'}のグラフ表示`"
+            :aria-label="`${accountLabel(entry.name) || '配分不可'}のグラフ表示`"
             class="size-4 shrink-0 accent-primary"
             :checked="!hidden.has(entry.name)"
             @change="
@@ -128,7 +129,7 @@ const scale = computed(() => {
                 }"
               />
               <span class="min-w-0 flex-1 break-all">{{
-                entry.name || uiCopy.unallocated
+                accountLabel(entry.name) || uiCopy.unallocated
               }}</span>
               <span v-if="percentages" class="text-xs text-muted"
                 >{{ percentages[index] }}%</span

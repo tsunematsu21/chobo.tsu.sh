@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { accountLabel } from "./utils/account-label";
 import { demoLedger } from "./utils/demo";
 import {
-  categoryName,
   compactYen,
   formatYen,
   matchesTransactionCategories,
@@ -207,6 +207,7 @@ const visibleTransactions = computed(() =>
     .slice((page.value - 1) * pageSize, page.value * pageSize)
     .map((t) => ({
       ...t,
+      flowLabels: transactionCategoryOptions([t]).map((option) => option.label),
       shown: selectedCategoryAmounts(t, categorySelection.value),
       full: selectedCategoryAmounts(t, null),
     })),
@@ -360,9 +361,9 @@ function navigateReport(next: "overview" | "analysis") {
 function drill(item: Detail) {
   const scope =
     view.value === "cash"
-      ? selectedCash.value.join(" · ")
+      ? selectedCash.value.map(accountLabel).join(" · ")
       : view.value === "overview"
-        ? (selectedSources.value?.join(" · ") ?? "")
+        ? (selectedSources.value?.map(accountLabel).join(" · ") ?? "")
         : "";
   const period =
     view.value === "balance"
@@ -978,7 +979,10 @@ function toggle(id: number) {
                         {{ t.description }}
                       </p>
                       <p class="truncate text-xs text-muted">
-                        {{ t.sources.join(" / ") || "支払・入金元なし" }}
+                        {{
+                          t.sources.map(accountLabel).join(" / ") ||
+                          "支払・入金元なし"
+                        }}
                       </p>
                     </div>
                     <div class="max-w-[48%] shrink-0 break-all text-right">
@@ -1022,14 +1026,18 @@ function toggle(id: number) {
                       >
                         収支対象外
                       </p>
-                      <p v-if="t.uncategorized" class="text-xs text-warning">
+                      <p
+                        v-if="t.uncategorized && !t.flowLabels.length"
+                        class="text-xs text-warning"
+                      >
                         未分類
                       </p>
                       <p
-                        v-else-if="t.categories.length"
-                        class="text-xs text-muted"
+                        v-else-if="t.flowLabels.length"
+                        class="text-xs"
+                        :class="t.uncategorized ? 'text-warning' : 'text-muted'"
                       >
-                        {{ t.categories.map(categoryName).join("・") }}
+                        {{ t.flowLabels.join("・") }}
                       </p>
                     </div>
                     <UIcon
@@ -1051,7 +1059,7 @@ function toggle(id: number) {
                       class="flex items-start justify-between gap-3 py-1 text-xs"
                     >
                       <span class="min-w-0 break-all text-muted">{{
-                        p.account
+                        accountLabel(p.account)
                       }}</span><span class="shrink-0 tabular-nums">{{
                         formatYen(p.amount)
                       }}</span>

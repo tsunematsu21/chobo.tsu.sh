@@ -29,7 +29,7 @@ const months = computed(() => monthKeys(props.range));
     </p>
     <template v-else>
       <p class="text-sm text-muted">
-        対象口座の円建て増減を取引ごとに合算します。同じ取引内の対象口座間の振替と開始残高は入出金から除きます。差引増減は入金から出金を引いた金額です。記録の網羅性は不明です。
+        対象口座の円建て増減を取引ごとに合算します。同じ取引内の対象口座間の振替と期首残高は入出金から除きます。差引増減は入金から出金を引いた金額です。記録の網羅性は不明です。
       </p>
       <p v-if="!prior" class="text-sm text-warning">
         期間より前の対象口座の記録はありません。期間内の記録のみを集計します。
@@ -66,7 +66,7 @@ const months = computed(() => monthKeys(props.range));
           v-if="report.opening.ids.length || report.mixed.ids.length"
           class="text-sm"
         >
-          開始残高を含む口座の増減 {{ formatYen(report.change) }}
+          期首残高を含む口座の増減 {{ formatYen(report.change) }}
         </p>
         <div class="flex flex-wrap gap-2">
           <UButton
@@ -81,7 +81,7 @@ const months = computed(() => monthKeys(props.range));
             v-if="report.opening.ids.length"
             variant="outline"
             @click="$emit('drill', report.opening)"
-            >開始残高の{{ uiCopy.viewDetails }}（{{
+            >期首残高の{{ uiCopy.viewDetails }}（{{
               formatYen(report.opening.amount)
             }}）</UButton
           >
@@ -98,14 +98,14 @@ const months = computed(() => monthKeys(props.range));
             variant="outline"
             color="warning"
             @click="$emit('drill', report.mixed)"
-            >開始残高を含む混合取引の{{ uiCopy.viewDetails }}（入出金から除外）
+            >期首残高を含む混合取引の{{ uiCopy.viewDetails }}（入出金から除外）
             {{ formatYen(report.mixedChange) }}</UButton
           >
         </div>
         <UCard>
           <h3 class="font-semibold">月別の入出金</h3>
           <p class="text-xs text-muted">
-            対象口座の記録がある月のみ。月を展開すると振替・開始残高を含む明細へのリンクを表示します。
+            対象口座の記録がある月のみ。月を展開すると振替・期首残高を含む明細へのリンクを表示します。
           </p>
           <StatementChart :history="report.history" cash />
           <div class="overflow-x-auto">
