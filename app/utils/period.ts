@@ -45,13 +45,18 @@ function shift(month: string, offset: number) {
     String((n % 12) + 1).padStart(2, "0")
   );
 }
-export function within(rows: Transaction[], range: Range, source = "") {
+export function within(
+  rows: Transaction[],
+  range: Range,
+  sources: readonly string[] | null = null,
+) {
+  const selected = sources === null ? null : new Set(sources);
   return rows.filter((t) => {
     const month = t.date.slice(0, 7);
     return (
       month >= range.start &&
       month <= range.end &&
-      (!source || t.sources.includes(source))
+      (selected === null || t.sources.some((source) => selected.has(source)))
     );
   });
 }

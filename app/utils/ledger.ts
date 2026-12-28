@@ -277,15 +277,70 @@ export function monthly(
       }),
   );
 }
+/** Distinguish income and expense category keys even when they share a name. */
+export function postingCategoryKey(account: string): string | undefined {
+  if (isExpense(account)) return `expense:${category(account)}`;
+  if (isIncome(account)) return `income:${category(account)}`;
+}
+export function transactionCategoryOptions(rows: Transaction[]) {
+  const options = new Map<string, string>();
+  for (const row of rows)
+    for (const posting of row.postings) {
+      const key = postingCategoryKey(posting.account);
+      if (!key) continue;
+      const group = category(posting.account);
+      options.set(
+        key,
+        isExpense(posting.account)
+          ? `支出 · ${categoryName(group)}`
+          : `収入 · ${group}`,
+      );
+    }
+  return [...options]
+    .map(([key, label]) => ({ key, label }))
+    .sort((a, b) => a.key.localeCompare(b.key));
+}
+export function matchesTransactionCategories(
+  t: Transaction,
+  selected: ReadonlySet<string> | null,
+) {
+  if (selected === null) return true;
+  return t.postings.some((p) => {
+    const key = postingCategoryKey(p.account);
+    return key !== undefined && selected.has(key);
+  });
+}
+export function selectedCategoryAmounts(
+  t: Transaction,
+  selected: ReadonlySet<string> | null,
+) {
+  let income = 0,
+    expense = 0,
+    hasExpense = false,
+    hasIncome = false;
+  for (const p of t.postings) {
+    const key = postingCategoryKey(p.account);
+    if (!key || (selected !== null && !selected.has(key))) continue;
+    if (isExpense(p.account)) {
+      expense += p.amount;
+      hasExpense = true;
+    } else {
+      income -= p.amount;
+      hasIncome = true;
+    }
+  }
+  return { income, expense, hasExpense, hasIncome };
+}
 export function categoryExpense(t: Transaction, key: string) {
   return t.postings
     .filter((p) => isExpense(p.account) && category(p.account) === key)
     .reduce((total, p) => total + p.amount, 0);
 }
 export function transactionKind(t: Transaction) {
-  if (t.income !== 0 && t.postings.some((p) => isExpense(p.account)))
+  const hasIncome = t.postings.some((p) => isIncome(p.account));
+  if (hasIncome && t.postings.some((p) => isExpense(p.account)))
     return "収入・支出";
-  if (t.income !== 0) return "収入";
+  if (hasIncome) return "収入";
   if (t.postings.some((p) => isExpense(p.account)))
     return t.expense < 0 ? "返金" : "支出";
   if (t.uncategorized) return "未分類";

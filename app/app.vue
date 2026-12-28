@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { demoLedger } from "./utils/demo";
 import {
-  categories,
-  categoryExpense,
   categoryName,
   compactYen,
   formatYen,
-  isExpense,
+  matchesTransactionCategories,
   normalizeMerchant,
   parseLedgerText,
+  selectedCategoryAmounts,
   type Transaction,
   totals,
+  transactionCategoryOptions,
   transactionKind,
 } from "./utils/ledger";
 import {
@@ -32,7 +32,7 @@ import {
   incomeAccounts,
 } from "./utils/statements";
 
-type View = "balance" | "cash" | "overview" | "merchants" | "transactions";
+type View = "balance" | "cash" | "overview" | "transactions";
 const views: { id: View; label: string; icon: string }[] = [
   { id: "overview", label: "収支", icon: "i-lucide-chart-no-axes-combined" },
   { id: "balance", label: "資産・負債", icon: "i-lucide-scale" },
@@ -51,6 +51,7 @@ const loading = ref(false);
 const error = ref("");
 const fileInput = ref<HTMLInputElement>();
 const view = ref<View>("overview");
+const reportTab = ref<"overview" | "analysis">("overview");
 const limits = computed(() => defaults(rows.value));
 const range = ref<Range>(limits.value.range);
 const priorRange = ref<Range>();
@@ -58,8 +59,11 @@ const cutoff = ref("");
 const end = computed(() => cutoff.value || limits.value.latest);
 const drillRange = ref<Range>();
 const activeRange = computed(() => drillRange.value ?? range.value);
-const source = ref("");
-const categoryFilter = ref("");
+const selectedSources = ref<string[] | null>(null);
+const categoryFilter = ref<string[] | null>(null);
+const categorySelection = computed(() =>
+  categoryFilter.value === null ? null : new Set(categoryFilter.value),
+);
 const search = ref("");
 const selectedMerchant = ref("");
 const unclassified = ref(false);
@@ -82,7 +86,7 @@ const periodRows = computed(() =>
   within(
     rows.value,
     activeRange.value,
-    analysis.value || detail.value ? "" : source.value,
+    analysis.value || detail.value ? null : selectedSources.value,
   ),
 );
 const summary = computed(() => totals(periodRows.value));
@@ -112,7 +116,7 @@ const priorCash = computed(() => {
 });
 const flow = computed(() => cashFlow(periodRows.value, selectedCash.value));
 const transactionCategories = computed(() =>
-  categories(
+  transactionCategoryOptions(
     detailIds.value
       ? rows.value.filter((t) => detailIds.value?.has(t.id))
       : periodRows.value,
@@ -126,8 +130,7 @@ const filteredTransactions = computed(() => {
       (t) =>
         (!detailIds.value || detailIds.value.has(t.id)) &&
         (!selectedMerchant.value || t.merchant === selectedMerchant.value) &&
-        (!categoryFilter.value ||
-          t.categories.includes(categoryFilter.value)) &&
+        matchesTransactionCategories(t, categorySelection.value) &&
         (!unclassified.value || t.uncategorized) &&
         (!q ||
           normalizeMerchant(
@@ -148,14 +151,24 @@ const pages = computed(() =>
   Math.max(1, Math.ceil(filteredTransactions.value.length / pageSize)),
 );
 const visibleTransactions = computed(() =>
-  filteredTransactions.value.slice(
-    (page.value - 1) * pageSize,
-    page.value * pageSize,
-  ),
+  filteredTransactions.value
+    .slice((page.value - 1) * pageSize, page.value * pageSize)
+    .map((t) => ({
+      ...t,
+      shown: selectedCategoryAmounts(t, categorySelection.value),
+      full: selectedCategoryAmounts(t, null),
+    })),
 );
 const expanded = ref<number[]>([]);
 watch(
-  [activeRange, source, categoryFilter, search, selectedMerchant, unclassified],
+  [
+    activeRange,
+    selectedSources,
+    categoryFilter,
+    search,
+    selectedMerchant,
+    unclassified,
+  ],
   () => {
     page.value = 1;
     expanded.value = [];
@@ -192,8 +205,8 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   priorRange.value = undefined;
   range.value = limits.value.range;
   cutoff.value = "";
-  source.value = "";
-  categoryFilter.value = "";
+  selectedSources.value = null;
+  categoryFilter.value = null;
   selectedMerchant.value = "";
   search.value = "";
   unclassified.value = false;
@@ -201,6 +214,7 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   expanded.value = [];
   error.value = "";
   view.value = "overview";
+  reportTab.value = "overview";
 }
 function clear() {
   loadVersion += 1;
@@ -210,7 +224,7 @@ function clear() {
   selectedCash.value = [];
   detail.value = undefined;
   resetFilters();
-  source.value = "";
+  selectedSources.value = null;
   loaded.value = false;
   fileName.value = "";
   demo.value = false;
@@ -251,13 +265,19 @@ async function loadFile(event: Event) {
 function navigate(next: View) {
   resetFilters();
   view.value = next;
+  reportTab.value = "overview";
+}
+function navigateReport(next: "overview" | "analysis") {
+  resetFilters();
+  reportTab.value = next;
+  windowTop();
 }
 function drill(item: Detail) {
   const scope =
     view.value === "cash"
       ? selectedCash.value.join(" · ")
       : view.value === "overview"
-        ? source.value
+        ? (selectedSources.value?.join(" · ") ?? "")
         : "";
   const period =
     view.value === "balance"
@@ -268,6 +288,7 @@ function drill(item: Detail) {
   openTransactions();
   drillRange.value = period;
   detail.value = { ...item, scope };
+  categoryFilter.value = item.categoryKeys ?? null;
 }
 function resetFilters(
   opts: { merchant?: string; category?: string; unclassified?: boolean } = {},
@@ -275,7 +296,7 @@ function resetFilters(
   detail.value = undefined;
   drillRange.value = undefined;
   selectedMerchant.value = opts.merchant ?? "";
-  categoryFilter.value = opts.category ?? "";
+  categoryFilter.value = opts.category ? [`expense:${opts.category}`] : null;
   unclassified.value = opts.unclassified ?? false;
   search.value = "";
   page.value = 1;
@@ -339,12 +360,15 @@ function toggle(id: number) {
               variant="outline"
               :loading="loading"
               @click="fileInput?.click()"
-              >ファイル</UButton
+              >ファイル変更</UButton
             >
           </div>
         </div>
       </header>
-      <main class="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-9">
+      <main
+        class="mx-auto max-w-7xl px-4 sm:px-8 sm:py-9"
+        :class="loaded ? 'py-4' : 'py-6'"
+      >
         <input
           ref="fileInput"
           class="sr-only"
@@ -383,7 +407,7 @@ function toggle(id: number) {
               <div>
                 <h3 class="text-lg font-semibold">取引JSONを読み込む</h3>
                 <p class="mt-1 text-sm text-muted">
-                  ファイルはアップロードされず、ブラウザ内だけで処理します。再読み込みやページ移動で消去されます。
+                  ファイルはアップロードされず、ブラウザ内だけで処理します。このサイトを開き直すとデータは消えます。
                 </p>
               </div>
               <UButton
@@ -403,21 +427,23 @@ function toggle(id: number) {
                   >hledger -f main.journal print -O json &gt; ledger.json</code
                 >
               </div>
-              <p class="text-xs text-muted">
-                まず見てみたい方は
-                <button
+              <div class="space-y-2 border-t border-default pt-4">
+                <p class="text-xs text-muted">
+                  ファイルがなくても画面を試せます。
+                </p>
+                <UButton
+                  size="lg"
+                  variant="outline"
+                  color="neutral"
                   type="button"
-                  class="font-semibold text-primary underline underline-offset-4"
                   @click="showDemo"
+                  >架空のサンプルデータを試す</UButton
                 >
-                  架空のサンプルデータ
-                </button>
-                をお試しください。
-              </p>
+              </div>
             </div>
           </UCard>
         </div>
-        <div v-else class="space-y-6">
+        <div v-else class="space-y-4 sm:space-y-6">
           <div
             class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-default bg-elevated/50 px-3 py-2.5 text-sm"
           >
@@ -445,35 +471,56 @@ function toggle(id: number) {
             <UIcon name="i-lucide-info" class="size-4 shrink-0" />
             再読み込みするとデータが消えます。必要な場合はファイルを開き直してください。
           </p>
-          <nav
-            aria-label="ダッシュボード画面"
-            class="grid grid-cols-4 gap-1 rounded-xl border border-default bg-muted/40 p-1"
+          <div
+            class="overflow-hidden rounded-xl border border-default bg-muted/40"
           >
-            <button
-              v-for="tab in views"
-              :key="tab.id"
-              type="button"
-              class="flex flex-col items-center justify-center gap-1 rounded-lg py-2.5 text-[11px] font-semibold transition sm:flex-row sm:text-sm"
-              :class="
-                (view === 'merchants' ? 'overview' : view) === tab.id
-                  ? 'bg-primary text-inverted shadow-sm'
-                  : 'text-muted hover:text-highlighted'
-              "
-              :aria-current="
-                (view === 'merchants' ? 'overview' : view) === tab.id
-                  ? 'page'
-                  : undefined
-              "
-              @click="navigate(tab.id)"
+            <nav
+              aria-label="ダッシュボード画面"
+              class="grid grid-cols-4 gap-1 p-1"
             >
-              <UIcon :name="tab.icon" class="size-4" /> {{ tab.label }}
-            </button>
-          </nav>
+              <button
+                v-for="tab in views"
+                :key="tab.id"
+                type="button"
+                class="flex flex-col items-center justify-center gap-1 rounded-lg py-2.5 text-[11px] font-semibold transition sm:flex-row sm:text-sm"
+                :class="
+                  view === tab.id
+                    ? 'bg-primary text-inverted shadow-sm'
+                    : 'text-muted hover:text-highlighted'
+                "
+                :aria-current="view === tab.id ? 'page' : undefined"
+                @click="navigate(tab.id)"
+              >
+                <UIcon :name="tab.icon" class="size-4" /> {{ tab.label }}
+              </button>
+            </nav>
+            <nav
+              v-if="view !== 'transactions'"
+              aria-label="サブページ"
+              class="flex gap-1 border-t border-default bg-default p-1"
+            >
+              <UButton
+                class="flex-1 justify-center"
+                :variant="reportTab === 'overview' ? 'soft' : 'ghost'"
+                :aria-pressed="reportTab === 'overview'"
+                @click="navigateReport('overview')"
+                >概要</UButton
+              >
+              <UButton
+                class="flex-1 justify-center"
+                :variant="reportTab === 'analysis' ? 'soft' : 'ghost'"
+                :aria-pressed="reportTab === 'analysis'"
+                icon="i-lucide-chart-column"
+                @click="navigateReport('analysis')"
+                >詳細分析</UButton
+              >
+            </nav>
+          </div>
           <PeriodFilter
             v-if="limits.latest"
             v-model:range="range"
             v-model:cutoff="cutoff"
-            v-model:source="source"
+            v-model:selected-sources="selectedSources"
             :limits="limits"
             :sources="sources"
             :balance="view === 'balance'"
@@ -500,31 +547,13 @@ function toggle(id: number) {
           >
             {{ rangeLabel(priorRange) }} に戻る
           </UButton>
-          <div
-            v-if="view === 'overview' || view === 'merchants'"
-            class="flex gap-2"
-          >
-            <UButton
-              :variant="view === 'overview' ? 'soft' : 'ghost'"
-              @click="navigate('overview')"
-              >収支概要</UButton
-            >
-            <UButton
-              :variant="view === 'merchants' ? 'soft' : 'ghost'"
-              icon="i-lucide-store"
-              @click="navigate('merchants')"
-              >取引先別支出</UButton
-            >
-          </div>
           <section
-            v-if="view === 'overview'"
+            v-if="view === 'overview' && reportTab === 'overview'"
             class="space-y-5"
-            aria-label="収支ダッシュボード"
+            aria-label="収支の概要"
           >
             <div class="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 class="text-2xl font-semibold tracking-tight">
-                収支ダッシュボード
-              </h2>
+              <h2 class="text-2xl font-semibold tracking-tight">収支の概要</h2>
               <p class="text-xs text-muted">{{ summary.count }} 件の取引</p>
             </div>
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -562,7 +591,7 @@ function toggle(id: number) {
                   variant="outline"
                   size="sm"
                   @click="openTransactions({ unclassified: true })"
-                  >確認する</UButton
+                  >未分類の明細を見る</UButton
                 ></template
               >
             </UAlert>
@@ -570,13 +599,15 @@ function toggle(id: number) {
               <div
                 class="mb-4 flex flex-wrap items-baseline justify-between gap-2"
               >
-                <div>
-                  <h3 class="font-semibold">月別収支</h3>
+                <div class="w-full">
+                  <div class="flex items-center justify-between gap-2">
+                    <h3 class="font-semibold">月別収支</h3>
+                    <UBadge variant="subtle" color="neutral">円</UBadge>
+                  </div>
                   <p class="text-xs text-muted">
-                    選択した期間・支払元の取引。記録のない月は0件です。記録のある月も集計期間が不完全な場合があります。
+                    選択した期間・口座による収支。記録のない月は0件です。記録のある月も集計期間が不完全な場合があります。
                   </p>
                 </div>
-                <UBadge variant="subtle" color="neutral">円</UBadge>
               </div>
               <UChart
                 v-if="monthlyRows.length"
@@ -615,7 +646,8 @@ function toggle(id: number) {
                       <td class="py-2 text-left">
                         <button
                           type="button"
-                          class="text-primary underline underline-offset-4"
+                          class="inline-flex min-h-8 items-center text-primary underline underline-offset-4"
+                          :aria-label="`${m.month}の収支に絞り込む`"
                           @click="
                             if (range.start !== range.end) priorRange = range;
                             range = singleMonth(m.month);
@@ -651,27 +683,21 @@ function toggle(id: number) {
                 @category="openTransactions($event)"
               />
             </div>
-            <ExpenseTrend :rows="periodRows" :range="range" />
           </section>
           <section
-            v-else-if="view === 'merchants'"
+            v-else-if="view === 'overview'"
             class="space-y-5"
-            aria-label="取引先別支出"
+            aria-label="収支の詳細分析"
           >
             <div>
               <h2 class="text-2xl font-semibold tracking-tight">
-                取引先別支出
+                収支の詳細分析
               </h2>
               <p class="mt-1 text-sm text-muted">
-                カード・現金・銀行口座などの支出をまとめて確認。返金は純支出から差し引きます。
+                収入・支出をカテゴリ別または取引先別に比較。期間内の構成比と月別推移を確認します。
               </p>
             </div>
-            <ExpenseTrend
-              :rows="periodRows"
-              :range="range"
-              by-merchant
-              @drill="openTransactions($event)"
-            />
+            <StatementTrend :rows="periodRows" :range="range" @drill="drill" />
           </section>
           <BalanceReport
             v-else-if="view === 'balance'"
@@ -679,15 +705,18 @@ function toggle(id: number) {
             :rows="rows"
             :end="end"
             :first="rows[0]?.date"
+            :detailed="reportTab === 'analysis'"
             @drill="drill"
           />
           <CashReport
             v-else-if="view === 'cash'"
-            v-model="selectedCash"
+            :selected="selectedCash"
             :accounts="cashAccounts"
             :report="flow"
             :rows="periodRows"
             :prior="priorCash"
+            :range="range"
+            :detailed="reportTab === 'analysis'"
             @drill="drill"
           />
           <section v-else class="space-y-4" aria-label="取引一覧">
@@ -702,7 +731,7 @@ function toggle(id: number) {
                 v-if="
                   detail ||
                   selectedMerchant ||
-                  categoryFilter ||
+                  categoryFilter !== null ||
                   unclassified ||
                   search
                 "
@@ -710,7 +739,7 @@ function toggle(id: number) {
                 variant="outline"
                 size="sm"
                 @click="openTransactions()"
-                >絞り込み解除</UButton
+                >検索条件を解除</UButton
               >
             </div>
             <p v-if="detail" class="break-all text-sm text-muted">
@@ -725,29 +754,23 @@ function toggle(id: number) {
                 rows.find((t) => t.merchant === selectedMerchant)?.description
               }}
             </div>
-            <div class="grid gap-3 sm:grid-cols-2">
-              <UInput
-                v-model="search"
-                icon="i-lucide-search"
-                placeholder="取引先・日付・勘定科目・金額で検索"
-                aria-label="取引検索"
+            <div class="grid items-start gap-3 sm:grid-cols-2">
+              <label
+                for="transaction-search"
+                class="grid gap-1 text-xs text-muted"
+                >取引を検索
+                <UInput
+                  id="transaction-search"
+                  v-model="search"
+                  icon="i-lucide-search"
+                  placeholder="取引先・日付・勘定科目・金額で検索"
+                  aria-label="取引検索"
+                />
+              </label>
+              <CategoryMultiSelect
+                v-model="categoryFilter"
+                :options="transactionCategories"
               />
-              <label class="flex items-center gap-2 text-sm"
-                ><span class="shrink-0">カテゴリ</span
-                ><select
-                  v-model="categoryFilter"
-                  class="min-w-0 flex-1 rounded-lg border border-default bg-default px-3 py-2 text-sm"
-                >
-                  <option value="">すべて</option>
-                  <option
-                    v-for="c in transactionCategories"
-                    :key="c.key"
-                    :value="c.key"
-                  >
-                    {{ c.name }}
-                  </option>
-                </select></label
-              >
             </div>
             <label class="flex items-center gap-2 text-sm"
               ><input
@@ -776,46 +799,46 @@ function toggle(id: number) {
                         {{ t.description }}
                       </p>
                       <p class="truncate text-xs text-muted">
-                        {{ t.sources.join(" / ") || "支払元なし" }}
+                        {{ t.sources.join(" / ") || "支払・入金元なし" }}
                       </p>
                     </div>
                     <div class="max-w-[48%] shrink-0 break-all text-right">
                       <p
-                        v-if="t.income !== 0"
+                        v-if="t.shown.hasIncome"
                         class="text-sm font-semibold text-success tabular-nums"
                       >
-                        {{
-                          t.postings.some((p) => isExpense(p.account))
-                            ? "収入 "
-                            : ""
-                        }}{{ formatYen(t.income) }}
+                        {{ t.shown.hasExpense ? "収入 " : "" }}{{
+                          formatYen(t.shown.income)
+                        }}
                       </p>
                       <p
-                        v-if="t.postings.some((p) => isExpense(p.account))"
+                        v-if="t.shown.hasExpense"
                         class="text-sm font-semibold tabular-nums"
                       >
-                        {{ t.income !== 0 ? "支出 " : "" }}{{
-                          formatYen(
-                            categoryFilter
-                              ? categoryExpense(t, categoryFilter)
-                              : t.expense,
-                          )
+                        {{ t.shown.hasIncome ? "支出 " : "" }}{{
+                          formatYen(t.shown.expense)
                         }}
                       </p>
                       <p
                         v-if="
-                          categoryFilter &&
-                          categoryExpense(t, categoryFilter) !== t.expense
+                          categoryFilter !== null &&
+                          (t.shown.expense !== t.expense ||
+                            t.shown.income !== t.income ||
+                            t.shown.hasIncome !== t.full.hasIncome ||
+                            t.shown.hasExpense !== t.full.hasExpense)
                         "
                         class="text-xs text-muted"
                       >
-                        取引合計 {{ formatYen(t.expense) }}
+                        取引合計<span v-if="t.full.hasIncome">
+                          収入 {{ formatYen(t.income) }}</span
+                        ><span v-if="t.full.hasExpense">
+                          {{ t.full.hasIncome ? "支出 " : "" }}{{
+                            formatYen(t.expense)
+                          }}</span
+                        >
                       </p>
                       <p
-                        v-if="
-                          t.income === 0 &&
-                          !t.postings.some((p) => isExpense(p.account))
-                        "
+                        v-if="!t.full.hasIncome && !t.full.hasExpense"
                         class="text-xs text-muted"
                       >
                         収支対象外
@@ -881,7 +904,7 @@ function toggle(id: number) {
           <footer
             class="border-t border-default pt-4 text-xs leading-5 text-muted"
           >
-            記録された円建て取引のみを集計しています。未記録の支出や資産評価額はわかりません。複数の支払元がある取引は、該当する取引全体を表示します。データは再読み込み、ページ移動、タブを閉じると消去されます。
+            記録された円建て取引のみを集計しています。未記録の支出や資産評価額はわかりません。複数の支払・入金元がある取引は、該当する取引全体を表示します。データはブラウザの再読み込み、別ページへの移動、タブを閉じると消去されます。chobo内の画面切替では保持されます。
           </footer>
         </div>
       </main>

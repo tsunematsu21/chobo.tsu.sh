@@ -1,5 +1,14 @@
-import { category, categoryName, isExpense, type Transaction } from "./ledger";
+import {
+  category,
+  categoryName,
+  isExpense,
+  isIncome,
+  type Transaction,
+} from "./ledger";
 import { monthKeys, type Range } from "./period";
+
+export type Flow = "income" | "expense";
+export type Dimension = "category" | "merchant";
 
 export type TrendSeries = {
   key: string;
@@ -8,15 +17,20 @@ export type TrendSeries = {
   total: number;
   count: number;
   refunds: number;
+  ids: number[];
 };
 
-/** Aggregate only matching expense postings; count each transaction once per series. */
-export function expenseTrend(
+/** Aggregate only matching income or expense postings; count each transaction once per series. */
+export function statementTrend(
   rows: Transaction[],
   range: Range,
-  byMerchant = false,
-  selectedCategory = "",
+  flow: Flow = "expense",
+  dimension: Dimension = "category",
+  selectedCategories: readonly string[] | null = null,
 ) {
+  const byMerchant = dimension === "merchant";
+  const selected =
+    selectedCategories === null ? null : new Set(selectedCategories);
   const months = monthKeys(range);
   const indices = new Map(months.map((month, index) => [month, index]));
   const entries = new Map<string, TrendSeries>();
@@ -25,23 +39,31 @@ export function expenseTrend(
     if (index === undefined) continue;
     const counted = new Set<string>();
     for (const p of t.postings) {
-      if (!isExpense(p.account)) continue;
+      if (!(flow === "income" ? isIncome(p.account) : isExpense(p.account)))
+        continue;
+      const amount = flow === "income" ? -p.amount : p.amount;
       const group = category(p.account);
-      if (selectedCategory && group !== selectedCategory) continue;
+      if (selected !== null && !selected.has(group)) continue;
       const key = byMerchant ? t.merchant : group;
       const entry = entries.get(key) ?? {
         key,
-        label: byMerchant ? t.description : categoryName(group),
+        label: byMerchant
+          ? t.description
+          : flow === "income"
+            ? group
+            : categoryName(group),
         amounts: Array<number>(months.length).fill(0),
         total: 0,
         count: 0,
         refunds: 0,
+        ids: [],
       };
-      entry.amounts[index] = (entry.amounts[index] ?? 0) + p.amount;
-      entry.total += p.amount;
-      if (p.amount < 0) entry.refunds -= p.amount;
+      entry.amounts[index] = (entry.amounts[index] ?? 0) + amount;
+      entry.total += amount;
+      if (amount < 0) entry.refunds -= amount;
       if (!counted.has(key)) {
         entry.count++;
+        entry.ids.push(t.id);
         counted.add(key);
       }
       entries.set(key, entry);

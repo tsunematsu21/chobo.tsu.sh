@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import {
+  compositionColor as color,
+  compositionGradient,
+} from "../utils/composition";
 import { categoryName, formatYen, type Transaction } from "../utils/ledger";
-import { pieSlices } from "../utils/period";
 import {
   type Account,
   type AccountGroup,
@@ -10,6 +13,7 @@ import {
   type Detail,
   shares,
 } from "../utils/statements";
+import { uiCopy } from "../utils/ui-copy";
 
 const props = defineProps<{
   title: string;
@@ -29,32 +33,7 @@ const total = computed(() =>
   groups.value.reduce((sum, g) => sum + g.amount, 0),
 );
 const percentages = computed(() => shares(groups.value));
-const palette = [
-  "#528478",
-  "#b66f59",
-  "#537da1",
-  "#bf933e",
-  "#90759f",
-  "#648eab",
-  "#a15d7a",
-  "#839352",
-  "#a56a3a",
-  "#53657c",
-  "#7989a7",
-  "#bd907d",
-  "#66866b",
-  "#c4a35a",
-  "#9b638f",
-  "#626f9a",
-];
-const color = (index: number) =>
-  palette[index] ?? `hsl(${(index * 137.508) % 360} 40% 50%)`;
-const pie = computed(() => {
-  const slices = pieSlices(groups.value);
-  return slices
-    ? `conic-gradient(${slices.map((s, i) => `${color(i)} ${s.start}% ${s.end}%`).join(", ")})`
-    : null;
-});
+const pie = computed(() => compositionGradient(groups.value));
 const scale = computed(() =>
   groups.value.reduce((max, g) => Math.max(max, Math.abs(g.amount)), 1),
 );
@@ -91,25 +70,14 @@ function hasDetails(group: AccountGroup) {
     <p class="mb-4 text-xs text-muted">
       選択した期間{{ expense ? "・返金込み" : "" }}
     </p>
-    <div
+    <CompositionDonut
       v-if="pie"
-      aria-hidden="true"
-      class="relative mx-auto mb-5 grid aspect-square w-52 max-w-full place-items-center rounded-full"
-      :style="{ background: pie }"
-    >
-      <div
-        class="grid size-[62%] place-content-center rounded-full bg-default px-2 text-center"
-      >
-        <span class="text-xs text-muted">{{
-          expense ? "純支出" : "収入合計"
-        }}</span>
-        <span class="break-all text-lg font-semibold tabular-nums">{{
-          formatYen(total)
-        }}</span>
-      </div>
-    </div>
+      :gradient="pie"
+      :label="expense ? '純支出' : '収入合計'"
+      :total="total"
+    />
     <p v-else-if="groups.length" class="mb-4 text-xs text-muted">
-      合計が0円以下、または負の科目があるため構成比は表示できません。
+      {{ uiCopy.noComposition }}
     </p>
     <div v-if="groups.length" class="divide-y divide-default">
       <details
@@ -166,13 +134,15 @@ function hasDetails(group: AccountGroup) {
         </summary>
         <div class="mt-3 rounded-lg bg-muted/40 p-3">
           <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h4 class="text-xs font-medium text-muted">取引先別</h4>
+            <h4 class="text-xs font-medium text-muted">
+              取引先別 · {{ group.ids.length }}件の取引
+            </h4>
             <button
               type="button"
-              class="text-xs font-medium text-primary underline underline-offset-4"
+              class="inline-flex min-h-9 items-center rounded px-1 text-xs font-medium text-primary underline underline-offset-4 hover:bg-muted/40"
               @click="groupDrill(group)"
             >
-              取引一覧を表示
+              {{ uiCopy.viewDetails }}
             </button>
           </div>
           <div class="divide-y divide-default">
@@ -181,6 +151,7 @@ function hasDetails(group: AccountGroup) {
               :key="merchant.key"
               type="button"
               class="flex w-full items-center gap-2 py-2 text-left text-xs hover:bg-muted/60"
+              :aria-label="`${merchant.name}の${uiCopy.viewDetails}`"
               @click="groupDrill(group, merchant)"
             >
               <span class="min-w-0 flex-1 break-words"
@@ -205,6 +176,7 @@ function hasDetails(group: AccountGroup) {
               :key="entry.name"
               type="button"
               class="flex w-full items-center justify-between gap-2 py-2 text-left hover:bg-muted/40"
+              :aria-label="`${entry.name}の${uiCopy.viewDetails}`"
               @click="accountDrill(entry)"
             >
               <span class="min-w-0 break-all">{{ entry.name }}</span>

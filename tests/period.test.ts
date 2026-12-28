@@ -1,4 +1,8 @@
 import { expect, it } from "vitest";
+import {
+  compositionColor,
+  compositionGradient,
+} from "../app/utils/composition";
 import { demoLedger } from "../app/utils/demo";
 import { parseLedger } from "../app/utils/ledger";
 import {
@@ -19,7 +23,7 @@ it("includes both endpoints across years and preserves source selection", () => 
   expect(records[0]?.date).toBe("2025-12-01");
   expect(records.at(-1)?.date).toBe("2026-01-22");
   expect(
-    within(rows, range, "assets:cash").every((t) =>
+    within(rows, range, ["assets:cash"]).every((t) =>
       t.sources.includes("assets:cash"),
     ),
   ).toBe(true);
@@ -92,4 +96,29 @@ it("builds full-period pie slices without rounding gaps and rejects negative or 
   expect(pieSlices([{ amount: 10 }, { amount: -1 }])).toBeNull();
   expect(pieSlices([{ amount: 0 }])).toBeNull();
   expect(pieSlices([])).toBeNull();
+});
+
+it("uses the shared composition palette and refuses misleading signed or zero donuts", () => {
+  expect(compositionGradient([{ amount: 1 }, { amount: 3 }])).toBe(
+    `conic-gradient(${compositionColor(0)} 0% 25%, ${compositionColor(1)} 25% 100%)`,
+  );
+  expect(compositionGradient([{ amount: 100 }, { amount: -1 }])).toBeNull();
+  expect(compositionGradient([{ amount: 0 }])).toBeNull();
+  expect(compositionGradient([])).toBeNull();
+});
+
+it("selects multiple sources with OR semantics, includes matching transactions once, and distinguishes none from all", () => {
+  const selected = ["assets:bank:demo", "assets:cash"];
+  const expected = within(rows, range).filter((t) =>
+    t.sources.some((s) => selected.includes(s)),
+  );
+  expect(within(rows, range, selected)).toEqual(expected);
+  expect(within(rows, range, [])).toEqual([]);
+  expect(within(rows, range, null)).toEqual(within(rows, range));
+  expect(
+    within(rows, range, selected).filter(
+      (t) =>
+        t.sources.every((s) => selected.includes(s)) && t.sources.length > 1,
+    ).length,
+  ).toBeGreaterThan(0);
 });
