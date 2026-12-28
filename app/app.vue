@@ -59,7 +59,7 @@ const cutoff = ref("");
 const end = computed(() => cutoff.value || limits.value.latest);
 const drillRange = ref<Range>();
 const activeRange = computed(() => drillRange.value ?? range.value);
-const source = ref("");
+const selectedSources = ref<string[] | null>(null);
 const categoryFilter = ref("");
 const search = ref("");
 const selectedMerchant = ref("");
@@ -83,7 +83,7 @@ const periodRows = computed(() =>
   within(
     rows.value,
     activeRange.value,
-    analysis.value || detail.value ? "" : source.value,
+    analysis.value || detail.value ? null : selectedSources.value,
   ),
 );
 const summary = computed(() => totals(periodRows.value));
@@ -156,7 +156,14 @@ const visibleTransactions = computed(() =>
 );
 const expanded = ref<number[]>([]);
 watch(
-  [activeRange, source, categoryFilter, search, selectedMerchant, unclassified],
+  [
+    activeRange,
+    selectedSources,
+    categoryFilter,
+    search,
+    selectedMerchant,
+    unclassified,
+  ],
   () => {
     page.value = 1;
     expanded.value = [];
@@ -193,7 +200,7 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   priorRange.value = undefined;
   range.value = limits.value.range;
   cutoff.value = "";
-  source.value = "";
+  selectedSources.value = null;
   categoryFilter.value = "";
   selectedMerchant.value = "";
   search.value = "";
@@ -212,7 +219,7 @@ function clear() {
   selectedCash.value = [];
   detail.value = undefined;
   resetFilters();
-  source.value = "";
+  selectedSources.value = null;
   loaded.value = false;
   fileName.value = "";
   demo.value = false;
@@ -265,7 +272,7 @@ function drill(item: Detail) {
     view.value === "cash"
       ? selectedCash.value.join(" · ")
       : view.value === "overview"
-        ? source.value
+        ? (selectedSources.value?.join(" · ") ?? "")
         : "";
   const period =
     view.value === "balance"
@@ -502,7 +509,7 @@ function toggle(id: number) {
             v-if="limits.latest"
             v-model:range="range"
             v-model:cutoff="cutoff"
-            v-model:source="source"
+            v-model:selected-sources="selectedSources"
             :limits="limits"
             :sources="sources"
             :balance="view === 'balance'"
@@ -689,7 +696,7 @@ function toggle(id: number) {
           />
           <CashReport
             v-else-if="view === 'cash'"
-            v-model="selectedCash"
+            :selected="selectedCash"
             :accounts="cashAccounts"
             :report="flow"
             :rows="periodRows"

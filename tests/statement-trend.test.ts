@@ -114,7 +114,7 @@ it("counts split transactions once per merchant, tracks only matching refunds an
 
 it("honors source-filtered rows and cross-year labels", () => {
   const crossYear = { start: "2025-12", end: "2026-01" };
-  const records = within(demoLedger(), crossYear, "assets:cash");
+  const records = within(demoLedger(), crossYear, ["assets:cash"]);
   const trend = statementTrend(
     records,
     crossYear,

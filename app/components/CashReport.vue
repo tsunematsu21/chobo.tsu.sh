@@ -7,11 +7,11 @@ defineProps<{
   report: ReturnType<typeof cashFlow>;
   rows: Transaction[];
   accounts: string[];
+  selected: string[];
   prior: boolean;
   range: Range;
   detailed?: boolean;
 }>();
-const selected = defineModel<string[]>({ required: true });
 defineEmits<{ drill: [item: Detail] }>();
 </script>
 <template>
@@ -19,44 +19,18 @@ defineEmits<{ drill: [item: Detail] }>();
     <h2 class="text-2xl font-semibold">
       資金の流れ{{ detailed ? "の詳細分析" : "の概要" }}
     </h2>
-    <UCard>
-      <details :open="!selected.length">
-        <summary class="cursor-pointer font-semibold">
-          現金・預金の対象口座 {{ selected.length }} / {{ accounts.length }}
-        </summary>
-        <p class="mt-2 text-xs text-muted">
-          初期選択は assets:cash・assets:bank
-          とその配下（単数形を含む）。対象外の資産口座との振替は入出金に含まれます。
-        </p>
-        <label
-          v-for="account in accounts"
-          :key="account"
-          class="flex items-center gap-2 py-2 text-sm break-all"
-        >
-          <input
-            v-model="selected"
-            type="checkbox"
-            :value="account"
-            class="size-4 shrink-0 accent-primary"
-          >{{ account }}
-        </label>
-      </details>
-      <p class="mt-2 break-all text-xs text-muted">
-        {{ selected.join(" · ") }}
-      </p>
-    </UCard>
     <p v-if="!accounts.length" class="text-muted">
       資産口座の記録がありません。
     </p>
     <p v-else-if="!selected.length" class="text-muted">
-      対象口座を選択してください。
+      絞り込みから対象口座を選択してください。
     </p>
     <p v-else-if="!report.history.length" class="text-muted">
       この期間に対象口座の取引はありません。
     </p>
     <template v-else>
       <p class="text-sm text-muted">
-        対象口座の円建て増減を取引ごとに合算します。対象内の振替と開始残高は入出金から除きます。記録の網羅性は不明です。
+        対象口座の円建て増減を取引ごとに合算します。同じ取引内の対象口座間の振替と開始残高は入出金から除きます。記録の網羅性は不明です。
       </p>
       <p v-if="!prior" class="text-sm text-warning">
         期間より前の対象口座の記録はありません。期間内の記録のみを集計します。
