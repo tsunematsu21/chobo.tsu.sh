@@ -4,6 +4,7 @@ import {
   afterRemoval,
   type Journal,
   joinJournals,
+  joinWarnings,
   readJournal,
 } from "./utils/journals";
 import {
@@ -323,6 +324,16 @@ function showDemo() {
 const journals = shallowRef<Journal[]>([]);
 const active = ref<number[]>([]);
 const chosen = ref<number[]>([]);
+const selectedJournals = computed(() =>
+  journals.value.filter((j) => chosen.value.includes(j.id)),
+);
+const notices = computed(() => joinWarnings(selectedJournals.value));
+const canJoin = computed(
+  () => !loading.value && (!notices.value.length || confirmed.value),
+);
+watch(fileMenuOpen, () => {
+  confirmed.value = false;
+});
 const confirmed = ref(false);
 const warning = ref("");
 let nextId = 1;
@@ -343,9 +354,9 @@ function single(j: Journal) {
   fileMenuOpen.value = false;
 }
 function combine() {
-  if (!confirmed.value) return;
+  if (!canJoin.value) return;
   try {
-    const selected = journals.value.filter((j) => chosen.value.includes(j.id));
+    const selected = selectedJournals.value;
     const data = joinJournals(selected);
     active.value = selected.map((j) => j.id);
     setData(data, `${selected.length} ファイルを連結`, false);
@@ -618,17 +629,23 @@ function toggle(id: number) {
                     v-if="chosen.length >= 2"
                     class="space-y-2 rounded-lg bg-muted p-3 text-xs leading-5"
                   >
-                    <label
-                      ><input
-                        v-model="confirmed"
-                        type="checkbox"
-                        class="mr-1"
-                      >同じ帳簿の連続した完全な出力で、重複・欠落・締切仕訳・後続の期首繰越がないことを確認しました</label
-                    >
-                    <UButton
-                      size="sm"
-                      :disabled="!confirmed || loading"
-                      @click="combine"
+                    <p>
+                      全取引をそのまま集計します。帳簿の内容は hledger
+                      で確認してください。
+                    </p>
+                    <div v-if="notices.length" class="space-y-1">
+                      <p role="alert" class="text-warning">
+                        {{ notices.join("") }}二重計上にご注意ください。
+                      </p>
+                      <label
+                        ><input
+                          v-model="confirmed"
+                          type="checkbox"
+                          class="mr-1"
+                        >それでも連結する</label
+                      >
+                    </div>
+                    <UButton size="sm" :disabled="!canJoin" @click="combine"
                       >選択した {{ chosen.length }} 件を連結</UButton
                     >
                     <p v-if="warning" role="alert" class="text-error">

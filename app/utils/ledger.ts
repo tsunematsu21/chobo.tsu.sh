@@ -91,15 +91,10 @@ function validDate(value: unknown): value is string {
 }
 // JSON.parse can round malformed numeric literals before Number.isSafeInteger.
 // Validate the original decimal fields, not just their parsed JavaScript values.
-export function parseLedgerText(
-  text: string,
-  onAlternateDate?: () => void,
-): Transaction[] {
+export function parseLedgerText(text: string): Transaction[] {
   const parsed: unknown = JSON.parse(
     text,
     (key: string, value: unknown, context?: { source?: string }) => {
-      if (value != null && ["pdate", "pdate2", "tdate2"].includes(key))
-        onAlternateDate?.();
       if (key === "decimalMantissa" || key === "decimalPlaces") {
         if (typeof value !== "number")
           throw new Error("金額の整数表現が不正です。");

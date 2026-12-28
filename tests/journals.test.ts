@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { afterRemoval, joinJournals, readJournal } from "../app/utils/journals";
+import {
+  afterRemoval,
+  joinJournals,
+  joinWarnings,
+  readJournal,
+} from "../app/utils/journals";
 import { totals } from "../app/utils/ledger";
 import { singleMonth, within } from "../app/utils/period";
 import { balances, cashFlow } from "../app/utils/statements";
@@ -28,6 +33,7 @@ const food = entry("2027-01-01", "expenses:food", -20);
 it("orders files and entries, preserves repeated purchases and separates local IDs", async () => {
   const a = await read(1, salary, opening);
   const b = await read(2, food, food);
+  expect(joinWarnings([b, a])).toEqual([]);
   const rows = joinJournals([b, a]);
   expect(rows.map((t) => t.id)).toEqual([0, 1, 2, 3]);
   expect(totals(rows)).toMatchObject({ income: 50, expense: 40, net: 10 });
@@ -45,20 +51,53 @@ it("orders files and entries, preserves repeated purchases and separates local I
   expect(balances(restored?.rows ?? [], "2027-01", []).net).toBe(-40);
   expect(afterRemoval([], [1])).toBeUndefined();
 });
-it("blocks re-selection, inclusive overlaps, ambiguous dates and carry forwards", async () => {
+it("joins quarterly exports with equity adjustments, secondary dates and unbalanced entries", async () => {
+  const q1 = await read(
+    1,
+    opening,
+    entry("2026-03-31", "equity:valuation", 12),
+  );
+  const q2 = await read(
+    2,
+    { ...entry("2026-04-01", "equity:cost", 10), tdate2: salary.tdate },
+    { ...food, tdate: "2026-05-01", tpostings: food.tpostings.slice(1) },
+  );
+  expect(joinWarnings([q2, q1])).toEqual([]);
+  expect(joinJournals([q2, q1]).map((t) => t.postings)).toEqual(
+    [...q1.rows, ...q2.rows].map((t) => t.postings),
+  );
+});
+it("warns about overlaps and later openings independently and keeps every row", async () => {
   const a = await read(1, salary, opening);
-  for (const item of [
-    salary,
-    entry("2026-06-01", "expenses:food", -1),
-    { ...opening, tdate: food.tdate },
-    entry(food.tdate, "equity:custom", 1),
-    { ...food, tdate2: salary.tdate },
-    { ...food, tpostings: food.tpostings.slice(1) },
-  ]) {
-    const b = await read(2, item);
-    expect(() => joinJournals([a, b])).toThrow();
-  }
-  expect(() => joinJournals([a, a])).toThrow(/重複/);
+  const b = await read(2, { ...opening, tdate: "2026-06-01" }, salary, food);
+  const c = await read(3, { ...opening, tdate: food.tdate });
+  expect(joinWarnings([b, a])).toEqual([
+    "取引期間が重なっています。",
+    "後続ファイルに開始残高があります。",
+  ]);
+  expect(joinWarnings([c, a])).toEqual(["後続ファイルに開始残高があります。"]);
+  expect(joinWarnings([a, await read(4, salary)])).toEqual([
+    "取引期間が重なっています。",
+  ]);
+  const rows = joinJournals([b, a]);
+  expect(rows.map((t) => t.date)).toEqual([
+    opening.tdate,
+    "2026-06-01",
+    salary.tdate,
+    salary.tdate,
+    food.tdate,
+  ]);
+  expect(rows.map((t) => t.id)).toEqual([0, 1, 2, 3, 4]);
+  expect(joinJournals([a, a])).toHaveLength(4);
+});
+it("requires valid inputs and a safe combined total", async () => {
+  const big = await read(
+    1,
+    entry(salary.tdate, "income:work", 3_000_000_000_000_000),
+  );
+  const empty = await read(2);
+  expect(() => joinJournals([big, empty])).toThrow(/読込済み/);
+  expect(() => joinJournals([big, big])).toThrow(/上限/);
 });
 it.each(["", "[]", "{", "{}"])("isolates invalid input %s", async (text) => {
   const bad = await readJournal(new File([text], "bad.json"), 1);
