@@ -628,15 +628,21 @@ function toggle(id: number) {
               >
               <template #content>
                 <div
-                  class="max-h-[75dvh] overflow-y-auto w-[min(23rem,calc(100vw-2rem))] space-y-3 p-4"
+                  class="max-h-[75dvh] overflow-y-auto w-[min(26rem,calc(100vw-2rem))] space-y-3 p-4"
                 >
-                  <div class="space-y-1">
-                    <p class="text-xs text-muted">読み込み中のファイル</p>
-                    <p class="break-all text-sm font-semibold">
-                      {{ fileName }}
+                  <div
+                    class="flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <p class="text-sm font-semibold">
+                      {{
+                        active.length > 1 || demo ? fileName : "ファイル管理"
+                      }}
                     </p>
                     <div class="flex items-center gap-2 text-xs text-muted">
-                      <span>{{ rows.length }} 件</span>
+                      <span
+                        >表示中の取引
+                        {{ rows.length.toLocaleString("ja-JP") }} 件</span
+                      >
                       <UBadge v-if="demo" color="warning" variant="subtle"
                         >架空データ</UBadge
                       >
@@ -663,10 +669,11 @@ function toggle(id: number) {
                         {{ notices.join("") }}二重計上にご注意ください。
                       </p>
                       <label
+                        class="flex min-h-11 items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-muted/40"
                         ><input
                           v-model="confirmed"
                           type="checkbox"
-                          class="mr-1"
+                          class="size-4 shrink-0 accent-primary"
                         >それでも連結する</label
                       >
                     </div>
