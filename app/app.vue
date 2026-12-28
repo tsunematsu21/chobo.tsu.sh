@@ -522,7 +522,7 @@ function toggle(id: number) {
           class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-8 sm:py-4 lg:h-full lg:flex-nowrap lg:py-0"
           :class="
             loaded
-              ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,3.5fr)_minmax(0,1fr)]'
+              ? 'lg:grid lg:grid-cols-[minmax(max-content,1fr)_minmax(0,3.5fr)_minmax(max-content,1fr)]'
               : ''
           "
         >
@@ -539,7 +539,7 @@ function toggle(id: number) {
           </UButton>
           <div v-else class="flex shrink-0 items-center gap-2 sm:gap-3">
             <div
-              class="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary sm:size-10 sm:rounded-xl"
+              class="hidden size-8 min-[380px]:grid place-items-center rounded-lg bg-primary/10 text-primary sm:size-10 sm:rounded-xl"
             >
               <UIcon name="i-lucide-book-open" class="size-5 sm:size-6" />
             </div>
@@ -579,6 +579,8 @@ function toggle(id: number) {
             >
               <UButton
                 :icon="selectedTheme.icon"
+                size="md"
+                class="size-11 shrink-0 justify-center p-0"
                 :aria-label="`表示モードを変更（${selectedTheme.label}）`"
                 color="neutral"
                 variant="ghost"
@@ -613,6 +615,11 @@ function toggle(id: number) {
               :content="{ align: 'end', sideOffset: 8 }"
             >
               <UButton
+                class="shrink-0 whitespace-nowrap"
+                :ui="{
+                  leadingIcon: 'max-[420px]:hidden',
+                  trailingIcon: 'max-[420px]:hidden',
+                }"
                 icon="i-lucide-file-check"
                 trailing-icon="i-lucide-chevron-down"
                 color="neutral"
