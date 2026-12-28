@@ -137,12 +137,7 @@ function setMatching(checked: boolean) {
           v-for="option in flowOptions"
           :key="option.key"
           type="button"
-          class="rounded-md px-3 py-2 text-sm font-medium"
-          :class="
-            flow === option.key
-              ? 'bg-primary text-inverted'
-              : 'text-muted hover:text-highlighted'
-          "
+          class="chobo-segment rounded-md px-3 py-2 text-sm font-medium"
           :aria-pressed="flow === option.key"
           @click="flow = option.key"
         >
@@ -157,12 +152,7 @@ function setMatching(checked: boolean) {
           v-for="option in dimensionOptions"
           :key="option.key"
           type="button"
-          class="rounded-md px-3 py-2 text-sm font-medium"
-          :class="
-            dimension === option.key
-              ? 'bg-primary text-inverted'
-              : 'text-muted hover:text-highlighted'
-          "
+          class="chobo-segment rounded-md px-3 py-2 text-sm font-medium"
           :aria-pressed="dimension === option.key"
           @click="dimension = option.key"
         >

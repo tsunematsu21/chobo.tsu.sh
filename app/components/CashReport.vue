@@ -51,13 +51,11 @@ defineEmits<{ drill: [item: Detail] }>();
             label="入金"
             :value="formatYen(report.inflow)"
             icon="i-lucide-banknote-arrow-down"
-            tone="positive"
           />
           <MetricCard
             label="出金"
             :value="formatYen(report.outflow)"
             icon="i-lucide-banknote-arrow-up"
-            tone="expense"
           />
           <MetricCard
             class="col-span-2 sm:col-span-1"

@@ -12,6 +12,9 @@
   --chobo-paper: #f5f1e9;
   --chobo-income: #528478;
   --chobo-expense: #b66f59;
+  --chobo-favorable: #366b5d;
+  --chobo-unfavorable: #a05037;
+  --chobo-subpage-selected: #e2e9ec;
   --ui-primary: #36566d;
   --ui-success: #366b5d;
   --ui-error: #a34d3e;
@@ -40,6 +43,9 @@
   --chobo-paper: #202a30;
   --chobo-income: #7fae9f;
   --chobo-expense: #d69b83;
+  --chobo-favorable: #96c9b4;
+  --chobo-unfavorable: #e2ac92;
+  --chobo-subpage-selected: #354951;
   --ui-primary: #abc6d5;
   --ui-success: #96c9b4;
   --ui-error: #e8aa93;
@@ -62,4 +68,44 @@
   --ui-border-inverted: #f7f4ed;
   --ui-chart-1: var(--chobo-income);
   --ui-chart-2: var(--chobo-expense);
+}
+
+/* Navigation uses indigo by hierarchy; in-page choices remain neutral.
+   Financial meaning is independent of validation (success/error) colors. */
+.chobo-page,
+.chobo-subpage,
+.chobo-segment {
+  color: var(--ui-text-muted);
+  border: 1px solid transparent;
+}
+:is(.chobo-page, .chobo-subpage, .chobo-segment):hover {
+  color: var(--ui-text-highlighted);
+  background-color: var(--ui-bg-elevated);
+}
+.chobo-page[aria-current="page"] {
+  background-color: var(--ui-primary);
+  color: var(--ui-text-inverted);
+  font-weight: 700;
+}
+.chobo-subpage[aria-pressed="true"] {
+  background-color: var(--chobo-subpage-selected);
+  color: var(--ui-primary);
+  border-color: var(--ui-primary);
+  font-weight: 700;
+}
+.chobo-segment[aria-pressed="true"] {
+  background-color: var(--ui-bg);
+  color: var(--ui-text-highlighted);
+  border-color: var(--ui-text-muted);
+  font-weight: 700;
+}
+:is(.chobo-page, .chobo-subpage, .chobo-segment):focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 1px;
+}
+.chobo-favorable {
+  color: var(--chobo-favorable);
+}
+.chobo-unfavorable {
+  color: var(--chobo-unfavorable);
 }

@@ -494,12 +494,7 @@ function toggle(id: number) {
                 v-for="tab in views"
                 :key="tab.id"
                 type="button"
-                class="flex flex-col items-center justify-center gap-1 rounded-lg py-2.5 text-[10px] font-semibold transition min-[380px]:text-xs sm:flex-row sm:text-sm"
-                :class="
-                  view === tab.id
-                    ? 'bg-primary text-inverted shadow-sm'
-                    : 'text-muted hover:text-highlighted'
-                "
+                class="chobo-page flex flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2.5 text-[10px] font-medium min-[380px]:text-xs sm:flex-row sm:text-sm"
                 :aria-current="view === tab.id ? 'page' : undefined"
                 @click="navigate(tab.id)"
               >
@@ -511,21 +506,22 @@ function toggle(id: number) {
               aria-label="サブページ"
               class="flex gap-1 border-t border-default bg-default p-1"
             >
-              <UButton
-                class="flex-1 justify-center"
-                :variant="reportTab === 'overview' ? 'soft' : 'ghost'"
+              <button
+                type="button"
+                class="chobo-subpage flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium"
                 :aria-pressed="reportTab === 'overview'"
                 @click="navigateReport('overview')"
-                >概要</UButton
               >
-              <UButton
-                class="flex-1 justify-center"
-                :variant="reportTab === 'analysis' ? 'soft' : 'ghost'"
+                概要
+              </button>
+              <button
+                type="button"
+                class="chobo-subpage flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium"
                 :aria-pressed="reportTab === 'analysis'"
-                icon="i-lucide-chart-column"
                 @click="navigateReport('analysis')"
-                >詳細分析</UButton
               >
+                <UIcon name="i-lucide-chart-column" class="size-4" />詳細分析
+              </button>
             </nav>
           </div>
           <HomeDashboard
@@ -583,20 +579,24 @@ function toggle(id: number) {
                 label="収入"
                 :value="formatYen(summary.income)"
                 icon="i-lucide-banknote-arrow-down"
-                tone="positive"
               />
               <MetricCard
                 label="支出"
                 :value="formatYen(summary.expense)"
                 icon="i-lucide-banknote-arrow-up"
-                tone="expense"
               />
               <MetricCard
                 class="col-span-2 sm:col-span-1"
                 label="収支"
                 :value="formatYen(summary.net)"
                 icon="i-lucide-wallet"
-                :tone="summary.net >= 0 ? 'positive' : 'negative'"
+                :tone="
+                  summary.net > 0
+                    ? 'positive'
+                    : summary.net < 0
+                      ? 'negative'
+                      : 'neutral'
+                "
               />
             </div>
             <UAlert
@@ -681,7 +681,15 @@ function toggle(id: number) {
                       </td>
                       <td>{{ formatYen(m.income) }}</td>
                       <td>{{ formatYen(m.expense) }}</td>
-                      <td :class="m.net >= 0 ? 'text-success' : 'text-error'">
+                      <td
+                        :class="
+                          m.net > 0
+                            ? 'chobo-favorable'
+                            : m.net < 0
+                              ? 'chobo-unfavorable'
+                              : ''
+                        "
+                      >
                         {{ formatYen(m.net) }}
                       </td>
                     </tr>
@@ -831,7 +839,7 @@ function toggle(id: number) {
                     <div class="max-w-[48%] shrink-0 break-all text-right">
                       <p
                         v-if="t.shown.hasIncome"
-                        class="text-sm font-semibold text-success tabular-nums"
+                        class="text-sm font-semibold tabular-nums"
                       >
                         {{ t.shown.hasExpense ? "収入 " : "" }}{{
                           formatYen(t.shown.income)

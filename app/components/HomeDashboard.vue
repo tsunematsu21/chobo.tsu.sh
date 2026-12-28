@@ -77,7 +77,13 @@ function move(offset: number) {
           <p class="mt-4 text-sm text-muted">差引収支</p>
           <p
             class="mt-1 break-all text-3xl font-semibold tabular-nums"
-            :class="data.summary.net < 0 ? 'text-error' : 'text-success'"
+            :class="
+              data.summary.net < 0
+                ? 'chobo-unfavorable'
+                : data.summary.net > 0
+                  ? 'chobo-favorable'
+                  : 'text-highlighted'
+            "
           >
             {{ formatYen(data.summary.net) }}
           </p>
@@ -110,7 +116,7 @@ function move(offset: number) {
         </div>
         <p class="mt-4 text-sm text-muted">純資産</p>
         <p
-          class="mt-1 break-all text-3xl font-semibold text-primary tabular-nums"
+          class="mt-1 break-all text-3xl font-semibold text-highlighted tabular-nums"
         >
           {{ formatYen(data.balance.net) }}
         </p>
@@ -173,7 +179,7 @@ function move(offset: number) {
             <dt class="break-all">{{ categoryName(item.key) }}</dt>
             <dd
               class="shrink-0 font-semibold tabular-nums"
-              :class="item.change > 0 ? 'text-error' : 'text-success'"
+              :class="item.change > 0 ? 'chobo-unfavorable' : 'chobo-favorable'"
             >
               {{ item.change > 0 ? "+" : "" }}{{ formatYen(item.change) }}
             </dd>

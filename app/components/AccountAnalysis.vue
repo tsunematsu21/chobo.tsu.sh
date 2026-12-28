@@ -116,12 +116,7 @@ function toggle(name: string, checked: boolean) {
           v-for="(label, index) in labels"
           :key="label"
           type="button"
-          class="rounded-md px-3 py-2 text-sm font-medium"
-          :class="
-            side === index
-              ? 'bg-primary text-inverted'
-              : 'text-muted hover:text-highlighted'
-          "
+          class="chobo-segment rounded-md px-3 py-2 text-sm font-medium"
           :aria-pressed="side === index"
           @click="side = index === 0 ? 0 : 1"
         >
