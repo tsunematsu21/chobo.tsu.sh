@@ -540,7 +540,7 @@ function toggle(id: number) {
             <div class="chobo-subpage-dock">
               <nav
                 aria-label="サブページ"
-                class="chobo-subpage-nav relative flex w-full gap-1 rounded-xl border border-default bg-muted p-1 lg:w-72"
+                class="chobo-subpage-nav relative flex w-full gap-1 rounded-xl bg-transparent p-1 lg:w-72 lg:border lg:border-default lg:bg-muted"
                 :style="{ '--subpage-index': reportTab === 'overview' ? 0 : 1 }"
               >
                 <button

@@ -31,13 +31,8 @@ const draftAccounts = ref<string[]>([]);
 const options = computed(() =>
   props.cash ? props.cashAccounts : props.sources,
 );
-const balanceOpen = ref(false);
-watch(
-  () => props.balance,
-  () => {
-    balanceOpen.value = false;
-  },
-);
+const draftCutoff = ref("");
+const balanceGridKey = ref(0);
 const picker = ref<"start" | "end" | null>(null);
 const startTrigger = ref<HTMLButtonElement>();
 const endTrigger = ref<HTMLButtonElement>();
@@ -66,6 +61,8 @@ const valid = computed(
     draft.value.end <= max.value,
 );
 function open() {
+  draftCutoff.value = cutoff.value;
+  balanceGridKey.value++;
   draft.value = { ...props.active };
   draftAccounts.value = [
     ...(props.cash
@@ -92,6 +89,11 @@ function togglePicker(field: "start" | "end") {
   picker.value = picker.value === field ? null : field;
 }
 function apply() {
+  if (props.balance) {
+    cutoff.value = draftCutoff.value;
+    dialog.value?.close();
+    return;
+  }
   if (!valid.value) return;
   range.value = { ...draft.value };
   if (props.cash) selectedCash.value = [...draftAccounts.value];
@@ -106,215 +108,205 @@ function apply() {
 </script>
 <template>
   <div class="rounded-xl border border-default bg-default shadow-sm">
-    <UPopover
-      v-if="balance"
-      v-model:open="balanceOpen"
-      :content="{ align: 'start', sideOffset: 6 }"
-    >
-      <button
-        type="button"
-        class="flex w-full items-center gap-2 px-3 py-3 text-sm font-medium"
-      >
-        <UIcon name="i-lucide-calendar" class="size-4 shrink-0 text-primary" />
-        <span class="shrink-0 tabular-nums"
-          >{{ cutoff || limits.latest }} 月末</span
-        >
-        <span class="min-w-0 truncate text-xs text-muted">全口座</span>
-        <span class="ml-auto shrink-0 text-primary">基準月を変更</span>
-      </button>
-      <template #content>
-        <div class="w-[min(20rem,calc(100vw-2rem))] space-y-3 p-3">
-          <p class="text-xs font-medium text-muted">月末の残高</p>
-          <MonthGrid
-            :value="cutoff || limits.latest"
-            :months="months"
-            label="基準月を選択"
-            @select="
-              cutoff = $event;
-              balanceOpen = false;
-            "
-          />
-          <UButton
-            block
-            variant="soft"
-            @click="
-              cutoff = '';
-              balanceOpen = false;
-            "
-            >最終記録月（{{ limits.latest }}）</UButton
-          >
-        </div>
-      </template>
-    </UPopover>
     <button
-      v-else
       type="button"
       aria-haspopup="dialog"
       class="flex w-full items-center gap-2 px-3 py-3 text-sm font-medium"
       @click="open"
     >
       <UIcon name="i-lucide-calendar" class="size-4 shrink-0 text-primary" />
-      <span class="shrink-0 tabular-nums">{{ rangeLabel(active) }}</span>
+      <span class="shrink-0 tabular-nums">{{
+        balance ? `${cutoff || limits.latest} 月末` : rangeLabel(active)
+      }}</span>
       <span class="min-w-0 truncate text-xs text-muted">{{
-        detail
-          ? detail.scope || "全口座"
-          : cash
-            ? `対象口座 ${selectedCash.length}件`
-            : selectedSources === null
-              ? "全支払・入金元"
-              : `支払・入金元 ${selectedSources.length}件`
+        balance
+          ? "全口座"
+          : detail
+            ? detail.scope || "全口座"
+            : cash
+              ? `対象口座 ${selectedCash.length}件`
+              : selectedSources === null
+                ? "全支払・入金元"
+                : `支払・入金元 ${selectedSources.length}件`
       }}</span>
       <span class="ml-auto shrink-0 text-primary">絞り込み</span>
     </button>
     <dialog
-      v-if="!balance"
       ref="dialog"
       aria-labelledby="filter-title"
       class="m-auto max-h-[90dvh] w-[min(92vw,28rem)] rounded-2xl border border-default bg-default p-5 text-default shadow-xl backdrop:bg-black/40"
     >
       <form class="grid gap-4 text-sm" @submit.prevent="apply">
-        <h2 id="filter-title" class="text-lg font-semibold">集計期間</h2>
-        <div class="flex flex-wrap gap-2">
-          <UButton
-            type="button"
-            variant="soft"
-            @click="setDraft({ ...limits.all })"
-            >全期間</UButton
-          >
-          <UButton
-            type="button"
-            variant="soft"
-            @click="setDraft(singleMonth(limits.latest))"
-            >最新月</UButton
-          >
-          <select
-            aria-label="年を選択"
-            style="width: auto;"
-            :value="
-              draft.start.endsWith('-01') &&
-              draft.end === `${draft.start.slice(0, 4)}-12` &&
-              !draft.all
-                ? draft.start.slice(0, 4)
-                : ''
-            "
-            @change="
-              setDraft(yearRange(($event.target as HTMLSelectElement).value))
-            "
-          >
-            <option value="" disabled>年を選択</option>
-            <option v-for="year in years" :key="year" :value="year">
-              {{ year }}年
-            </option>
-          </select>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div class="grid gap-1">
-            <span class="text-xs text-muted">開始月</span>
-            <button
-              ref="startTrigger"
-              type="button"
-              :aria-label="`開始月 ${draft.start}`"
-              :aria-expanded="picker === 'start'"
-              class="flex min-h-11 items-center justify-between rounded-lg border border-default px-3 text-left tabular-nums hover:bg-elevated"
-              :class="picker === 'start' && 'border-primary text-primary'"
-              @click="togglePicker('start')"
-            >
-              {{ draft.start }}<UIcon name="i-lucide-calendar" class="size-4" />
-            </button>
-          </div>
-          <div class="grid gap-1">
-            <span class="text-xs text-muted">終了月</span>
-            <button
-              ref="endTrigger"
-              type="button"
-              :aria-label="`終了月 ${draft.end}`"
-              :aria-expanded="picker === 'end'"
-              class="flex min-h-11 items-center justify-between rounded-lg border border-default px-3 text-left tabular-nums hover:bg-elevated"
-              :class="picker === 'end' && 'border-primary text-primary'"
-              @click="togglePicker('end')"
-            >
-              {{ draft.end }}<UIcon name="i-lucide-calendar" class="size-4" />
-            </button>
-          </div>
-        </div>
-        <div
-          v-if="picker"
-          class="rounded-lg border border-default bg-muted/30 p-3"
-        >
-          <p class="mb-2 text-xs font-medium text-muted">
-            {{ picker === "start" ? "開始月" : "終了月" }}を選択
+        <h2 id="filter-title" class="text-lg font-semibold">
+          {{ balance ? "基準月" : "集計期間" }}
+        </h2>
+        <template v-if="balance">
+          <p class="text-xs text-muted">
+            選択した月の月末時点の残高を表示します。
           </p>
+          <UButton
+            type="button"
+            variant="soft"
+            class="justify-center"
+            @click="
+              draftCutoff = '';
+              balanceGridKey++;
+            "
+            >最終記録月（{{ limits.latest }}）</UButton
+          >
           <MonthGrid
-            :key="picker"
-            :value="draft[picker]"
+            :key="balanceGridKey"
+            :value="draftCutoff || limits.latest"
             :months="months"
-            :label="picker === 'start' ? '開始月を選択' : '終了月を選択'"
-            @select="chooseMonth"
+            label="基準月を選択"
+            @select="draftCutoff = $event"
           />
-        </div>
-        <p v-if="!valid" role="alert" class="text-error">
-          終了月は開始月以降を選んでください。
-        </p>
-        <fieldset class="min-w-0">
-          <legend class="font-medium">
-            {{ cash ? "現金・預金の対象口座" : "支払・入金元" }}
-          </legend>
-          <p class="mt-1 text-xs text-muted">
-            {{
-              cash
-                ? "同じ取引内の対象口座間の振替は入出金から除きます。対象外の資産への移動は入出金に含めます。"
-                : "選択した口座のいずれかを含む取引を、取引全体として一度だけ集計します。"
-            }}
-          </p>
-          <div
-            v-if="options.length"
-            class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted"
-          >
-            <span
-              >{{ draftAccounts.length }} / {{ options.length }} 件選択</span
+        </template>
+        <template v-else>
+          <div class="flex flex-wrap gap-2">
+            <UButton
+              type="button"
+              variant="soft"
+              @click="setDraft({ ...limits.all })"
+              >全期間</UButton
             >
-            <div class="flex gap-3 text-primary">
+            <UButton
+              type="button"
+              variant="soft"
+              @click="setDraft(singleMonth(limits.latest))"
+              >最新月</UButton
+            >
+            <select
+              v-if="years.length > 1"
+              aria-label="年を選択"
+              style="width: auto;"
+              :value="
+                draft.start.endsWith('-01') &&
+                draft.end === `${draft.start.slice(0, 4)}-12` &&
+                !draft.all
+                  ? draft.start.slice(0, 4)
+                  : ''
+              "
+              @change="
+                setDraft(yearRange(($event.target as HTMLSelectElement).value))
+              "
+            >
+              <option value="" disabled>年を選択</option>
+              <option v-for="year in years" :key="year" :value="year">
+                {{ year }}年
+              </option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div class="grid gap-1">
+              <span class="text-xs text-muted">開始月</span>
               <button
+                ref="startTrigger"
                 type="button"
-                class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
-                @click="draftAccounts = [...options]"
+                :aria-label="`開始月 ${draft.start}`"
+                :aria-expanded="picker === 'start'"
+                class="flex min-h-11 items-center justify-between rounded-lg border border-default px-3 text-left tabular-nums hover:bg-elevated"
+                :class="picker === 'start' && 'border-primary text-primary'"
+                @click="togglePicker('start')"
               >
-                {{ uiCopy.selectAll }}
+                {{ draft.start
+                }}<UIcon name="i-lucide-calendar" class="size-4" />
               </button>
+            </div>
+            <div class="grid gap-1">
+              <span class="text-xs text-muted">終了月</span>
               <button
+                ref="endTrigger"
                 type="button"
-                class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
-                @click="draftAccounts = []"
+                :aria-label="`終了月 ${draft.end}`"
+                :aria-expanded="picker === 'end'"
+                class="flex min-h-11 items-center justify-between rounded-lg border border-default px-3 text-left tabular-nums hover:bg-elevated"
+                :class="picker === 'end' && 'border-primary text-primary'"
+                @click="togglePicker('end')"
               >
-                {{ uiCopy.clearSelection }}
+                {{ draft.end }}<UIcon name="i-lucide-calendar" class="size-4" />
               </button>
             </div>
           </div>
-          <div class="max-h-60 overflow-y-auto">
-            <label
-              v-for="account in options"
-              :key="account"
-              class="flex min-h-11 cursor-pointer items-center gap-2 py-2 break-all"
-            >
-              <input
-                v-model="draftAccounts"
-                type="checkbox"
-                :value="account"
-                class="size-4 shrink-0 accent-primary"
-              >{{ account }}
-            </label>
+          <div
+            v-if="picker"
+            class="rounded-lg border border-default bg-muted/30 p-3"
+          >
+            <p class="mb-2 text-xs font-medium text-muted">
+              {{ picker === "start" ? "開始月" : "終了月" }}を選択
+            </p>
+            <MonthGrid
+              :key="picker"
+              :value="draft[picker]"
+              :months="months"
+              :label="picker === 'start' ? '開始月を選択' : '終了月を選択'"
+              @select="chooseMonth"
+            />
           </div>
-          <p v-if="!options.length" class="mt-2 text-xs text-muted">
-            {{
-              cash
-                ? "資産口座の記録がありません。"
-                : "支払・入金元の記録がありません。"
-            }}
+          <p v-if="!valid" role="alert" class="text-error">
+            終了月は開始月以降を選んでください。
           </p>
-        </fieldset>
-        <p v-if="detail" class="text-xs text-muted">
-          適用すると明細の検索条件を解除します。
-        </p>
+          <fieldset class="min-w-0">
+            <legend class="font-medium">
+              {{ cash ? "現金・預金の対象口座" : "支払・入金元" }}
+            </legend>
+            <p class="mt-1 text-xs text-muted">
+              {{
+                cash
+                  ? "同じ取引内の対象口座間の振替は入出金から除きます。対象外の資産への移動は入出金に含めます。"
+                  : "選択した口座のいずれかを含む取引を、取引全体として一度だけ集計します。"
+              }}
+            </p>
+            <div
+              v-if="options.length"
+              class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted"
+            >
+              <span
+                >{{ draftAccounts.length }} / {{ options.length }} 件選択</span
+              >
+              <div class="flex gap-3 text-primary">
+                <button
+                  type="button"
+                  class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
+                  @click="draftAccounts = [...options]"
+                >
+                  {{ uiCopy.selectAll }}
+                </button>
+                <button
+                  type="button"
+                  class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
+                  @click="draftAccounts = []"
+                >
+                  {{ uiCopy.clearSelection }}
+                </button>
+              </div>
+            </div>
+            <div class="max-h-60 overflow-y-auto">
+              <label
+                v-for="account in options"
+                :key="account"
+                class="flex min-h-11 cursor-pointer items-center gap-2 py-2 break-all"
+              >
+                <input
+                  v-model="draftAccounts"
+                  type="checkbox"
+                  :value="account"
+                  class="size-4 shrink-0 accent-primary"
+                >{{ account }}
+              </label>
+            </div>
+            <p v-if="!options.length" class="mt-2 text-xs text-muted">
+              {{
+                cash
+                  ? "資産口座の記録がありません。"
+                  : "支払・入金元の記録がありません。"
+              }}
+            </p>
+          </fieldset>
+          <p v-if="detail" class="text-xs text-muted">
+            適用すると明細の検索条件を解除します。
+          </p>
+        </template>
         <div
           class="sticky bottom-0 z-10 flex justify-end gap-2 border-t border-default bg-default pt-3"
         >
@@ -325,7 +317,9 @@ function apply() {
             @click="dialog?.close()"
             >キャンセル</UButton
           >
-          <UButton type="submit" size="lg" :disabled="!valid">適用</UButton>
+          <UButton type="submit" size="lg" :disabled="!balance && !valid"
+            >適用</UButton
+          >
         </div>
       </form>
     </dialog>
