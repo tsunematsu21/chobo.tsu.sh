@@ -30,7 +30,7 @@ defineEmits<{ drill: [item: Detail] }>();
     </p>
     <template v-else>
       <p class="text-sm text-muted">
-        対象口座の円建て増減を取引ごとに合算します。同じ取引内の対象口座間の振替と開始残高は入出金から除きます。記録の網羅性は不明です。
+        対象口座の円建て増減を取引ごとに合算します。同じ取引内の対象口座間の振替と開始残高は入出金から除きます。差引増減は入金から出金を引いた金額です。記録の網羅性は不明です。
       </p>
       <p v-if="!prior" class="text-sm text-warning">
         期間より前の対象口座の記録はありません。期間内の記録のみを集計します。
@@ -60,7 +60,7 @@ defineEmits<{ drill: [item: Detail] }>();
           />
           <MetricCard
             class="col-span-2 sm:col-span-1"
-            label="差引"
+            label="差引増減"
             :value="formatYen(report.net)"
             icon="i-lucide-wallet"
           />
@@ -112,7 +112,7 @@ defineEmits<{ drill: [item: Detail] }>();
                   <th class="text-left">月</th>
                   <th>入金</th>
                   <th>出金</th>
-                  <th>差引</th>
+                  <th>差引増減</th>
                 </tr>
               </thead>
               <tbody>

@@ -360,12 +360,15 @@ function toggle(id: number) {
               variant="outline"
               :loading="loading"
               @click="fileInput?.click()"
-              >ファイル</UButton
+              >ファイル変更</UButton
             >
           </div>
         </div>
       </header>
-      <main class="mx-auto max-w-7xl px-4 py-6 sm:px-8 sm:py-9">
+      <main
+        class="mx-auto max-w-7xl px-4 sm:px-8 sm:py-9"
+        :class="loaded ? 'py-4' : 'py-6'"
+      >
         <input
           ref="fileInput"
           class="sr-only"
@@ -404,7 +407,7 @@ function toggle(id: number) {
               <div>
                 <h3 class="text-lg font-semibold">取引JSONを読み込む</h3>
                 <p class="mt-1 text-sm text-muted">
-                  ファイルはアップロードされず、ブラウザ内だけで処理します。再読み込みやページ移動で消去されます。
+                  ファイルはアップロードされず、ブラウザ内だけで処理します。このサイトを開き直すとデータは消えます。
                 </p>
               </div>
               <UButton
@@ -424,21 +427,23 @@ function toggle(id: number) {
                   >hledger -f main.journal print -O json &gt; ledger.json</code
                 >
               </div>
-              <p class="text-xs text-muted">
-                まず見てみたい方は
-                <button
+              <div class="space-y-2 border-t border-default pt-4">
+                <p class="text-xs text-muted">
+                  ファイルがなくても画面を試せます。
+                </p>
+                <UButton
+                  size="lg"
+                  variant="outline"
+                  color="neutral"
                   type="button"
-                  class="font-semibold text-primary underline underline-offset-4"
                   @click="showDemo"
+                  >架空のサンプルデータを試す</UButton
                 >
-                  架空のサンプルデータ
-                </button>
-                をお試しください。
-              </p>
+              </div>
             </div>
           </UCard>
         </div>
-        <div v-else class="space-y-6">
+        <div v-else class="space-y-4 sm:space-y-6">
           <div
             class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-default bg-elevated/50 px-3 py-2.5 text-sm"
           >
@@ -594,13 +599,15 @@ function toggle(id: number) {
               <div
                 class="mb-4 flex flex-wrap items-baseline justify-between gap-2"
               >
-                <div>
-                  <h3 class="font-semibold">月別収支</h3>
+                <div class="w-full">
+                  <div class="flex items-center justify-between gap-2">
+                    <h3 class="font-semibold">月別収支</h3>
+                    <UBadge variant="subtle" color="neutral">円</UBadge>
+                  </div>
                   <p class="text-xs text-muted">
-                    選択した期間・支払元の取引。記録のない月は0件です。記録のある月も集計期間が不完全な場合があります。
+                    選択した期間・口座による収支。記録のない月は0件です。記録のある月も集計期間が不完全な場合があります。
                   </p>
                 </div>
-                <UBadge variant="subtle" color="neutral">円</UBadge>
               </div>
               <UChart
                 v-if="monthlyRows.length"
@@ -639,7 +646,8 @@ function toggle(id: number) {
                       <td class="py-2 text-left">
                         <button
                           type="button"
-                          class="text-primary underline underline-offset-4"
+                          class="inline-flex min-h-8 items-center text-primary underline underline-offset-4"
+                          :aria-label="`${m.month}の収支に絞り込む`"
                           @click="
                             if (range.start !== range.end) priorRange = range;
                             range = singleMonth(m.month);
@@ -731,7 +739,7 @@ function toggle(id: number) {
                 variant="outline"
                 size="sm"
                 @click="openTransactions()"
-                >絞り込み解除</UButton
+                >検索条件を解除</UButton
               >
             </div>
             <p v-if="detail" class="break-all text-sm text-muted">
@@ -896,7 +904,7 @@ function toggle(id: number) {
           <footer
             class="border-t border-default pt-4 text-xs leading-5 text-muted"
           >
-            記録された円建て取引のみを集計しています。未記録の支出や資産評価額はわかりません。複数の支払元がある取引は、該当する取引全体を表示します。データは再読み込み、ページ移動、タブを閉じると消去されます。
+            記録された円建て取引のみを集計しています。未記録の支出や資産評価額はわかりません。複数の支払元がある取引は、該当する取引全体を表示します。データはブラウザの再読み込み、別ページへの移動、タブを閉じると消去されます。chobo内の画面切替では保持されます。
           </footer>
         </div>
       </main>

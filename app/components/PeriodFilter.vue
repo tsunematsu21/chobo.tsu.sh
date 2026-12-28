@@ -199,14 +199,14 @@ function apply() {
               <div class="flex gap-3 text-primary">
                 <button
                   type="button"
-                  class="underline underline-offset-4"
+                  class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
                   @click="draftAccounts = [...options]"
                 >
                   すべて選択
                 </button>
                 <button
                   type="button"
-                  class="underline underline-offset-4"
+                  class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
                   @click="draftAccounts = []"
                 >
                   すべて解除
@@ -217,7 +217,7 @@ function apply() {
               <label
                 v-for="account in options"
                 :key="account"
-                class="flex items-center gap-2 py-2 break-all"
+                class="flex min-h-11 cursor-pointer items-center gap-2 py-2 break-all"
               >
                 <input
                   v-model="draftAccounts"
@@ -240,10 +240,16 @@ function apply() {
           </p>
         </template>
         <div class="flex justify-end gap-2">
-          <UButton type="button" variant="ghost" @click="dialog?.close()"
+          <UButton
+            type="button"
+            size="lg"
+            variant="ghost"
+            @click="dialog?.close()"
             >キャンセル</UButton
           >
-          <UButton type="submit" :disabled="!balance && !valid">適用</UButton>
+          <UButton type="submit" size="lg" :disabled="!balance && !valid"
+            >適用</UButton
+          >
         </div>
       </form>
     </dialog>

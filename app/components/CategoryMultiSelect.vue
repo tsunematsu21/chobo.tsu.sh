@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const props = defineProps<{ options: { key: string; label: string }[] }>();
+const panel = ref<HTMLDetailsElement>();
 const selected = defineModel<string[] | null>({ required: true });
 const checked = computed(
   () => new Set(selected.value ?? props.options.map((option) => option.key)),
@@ -16,6 +17,16 @@ function toggle(key: string, value: boolean) {
     .map((option) => option.key);
   selected.value = keys.length === props.options.length ? null : keys;
 }
+const selectedLabels = computed(() =>
+  props.options
+    .filter((option) => checked.value.has(option.key))
+    .map((option) => option.label),
+);
+function close() {
+  if (!panel.value) return;
+  panel.value.open = false;
+  panel.value.querySelector("summary")?.focus();
+}
 const text = computed(() => {
   if (selected.value === null) return "すべてのカテゴリ";
   if (!count.value) return "選択なし";
@@ -24,20 +35,21 @@ const text = computed(() => {
       props.options.find((option) => checked.value.has(option.key))?.label ??
       "1件選択"
     );
-  return `${count.value}件選択`;
+  return `${count.value}件選択 · ${selectedLabels.value.join("、")}`;
 });
 </script>
 <template>
   <div class="min-w-0 grid gap-1 text-xs text-muted">
     <span>カテゴリ</span>
     <details
+      ref="panel"
       class="group rounded-lg border border-default bg-default text-default"
       aria-label="カテゴリの絞り込み"
     >
       <summary
-        class="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden"
+        class="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm [&::-webkit-details-marker]:hidden"
       >
-        <span class="min-w-0 truncate">{{ text }}</span><UIcon
+        <span class="min-w-0 truncate" :title="text">{{ text }}</span><UIcon
           name="i-lucide-chevron-down"
           class="size-4 shrink-0 text-muted group-open:rotate-180"
         />
@@ -50,14 +62,14 @@ const text = computed(() => {
           <div class="flex gap-3 text-primary">
             <button
               type="button"
-              class="underline underline-offset-4"
+              class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
               @click="selected = null"
             >
               すべて選択
             </button>
             <button
               type="button"
-              class="underline underline-offset-4"
+              class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
               @click="selected = []"
             >
               すべて解除
@@ -68,7 +80,7 @@ const text = computed(() => {
           <label
             v-for="option in options"
             :key="option.key"
-            class="flex cursor-pointer items-center gap-2 py-2 text-sm"
+            class="flex min-h-11 cursor-pointer items-center gap-2 py-2 text-sm"
           >
             <input
               type="checkbox"
@@ -83,6 +95,19 @@ const text = computed(() => {
           <p v-if="!options.length" class="py-2 text-xs text-muted">
             カテゴリはありません。
           </p>
+        </div>
+        <div
+          class="mt-2 flex items-center justify-between gap-2 border-t border-default pt-2 text-xs text-muted"
+        >
+          <span>選択はすぐに反映されます。</span
+          ><UButton
+            size="sm"
+            variant="soft"
+            type="button"
+            class="min-h-10"
+            @click="close"
+            >選択を閉じる</UButton
+          >
         </div>
       </div>
     </details>

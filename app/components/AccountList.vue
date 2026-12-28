@@ -93,19 +93,24 @@ const scale = computed(() => {
         :key="entry.name"
         class="flex items-start gap-2"
       >
-        <input
+        <label
           v-if="hidden"
-          type="checkbox"
-          :aria-label="`${entry.name || '配分不可'}のグラフ表示`"
-          class="mt-3.5 size-4 shrink-0 accent-primary"
-          :checked="!hidden.has(entry.name)"
-          @change="
-            emit(
-              'toggle',
-              entry.name,
-              ($event.target as HTMLInputElement).checked,
-            )
-          "
+          class="grid size-9 shrink-0 cursor-pointer place-items-center self-start mt-1"
+          ><span class="sr-only"
+            >{{ entry.name || "配分不可" }}のグラフ表示</span
+          ><input
+            type="checkbox"
+            :aria-label="`${entry.name || '配分不可'}のグラフ表示`"
+            class="size-4 shrink-0 accent-primary"
+            :checked="!hidden.has(entry.name)"
+            @change="
+              emit(
+                'toggle',
+                entry.name,
+                ($event.target as HTMLInputElement).checked,
+              )
+            "
+          ></label
         >
         <details class="group min-w-0 flex-1 py-3 text-sm">
           <summary
@@ -165,7 +170,7 @@ const scale = computed(() => {
               </h4>
               <button
                 type="button"
-                class="text-xs font-medium text-primary underline underline-offset-4"
+                class="inline-flex min-h-9 items-center rounded px-1 text-xs font-medium text-primary underline underline-offset-4 hover:bg-muted/40"
                 @click="drill(entry)"
               >
                 取引一覧を表示

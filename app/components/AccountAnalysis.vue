@@ -23,6 +23,7 @@ const labels = computed(() =>
 const currentLabel = computed(() => labels.value[side.value] ?? "");
 const entries = computed(() => props.groups[side.value]);
 const hidden = ref(new Set<string>());
+const chartPanel = ref<HTMLElement>();
 const series = computed(() =>
   entries.value.map((entry, index) => ({
     name: entry.name,
@@ -137,77 +138,94 @@ function toggle(name: string, checked: boolean) {
             : "選択した対象口座の相手科目別の入出金。記録がない月は0円です。"
         }}
       </p>
-      <p class="mt-4 text-xs font-medium text-muted">
-        表示中の{{ amountLabel }}
-      </p>
-      <p class="mt-1 text-lg font-semibold tabular-nums">
-        {{ formatYen(displayed) }}
-        <span
-          v-if="visible.length !== series.length"
-          class="text-xs font-normal text-muted"
-          >／ {{ formatYen(total) }}（全体）</span
-        >
-      </p>
-      <UChart
-        v-if="visible.length && data.length"
-        type="bar"
-        stacked
-        :data="data"
-        index="label"
-        :categories="chartCategories"
-        :height="260"
-        :format="compactYen"
-        :legend="false"
-        :transition="false"
-        :aria-label="`${currentLabel}の勘定科目別推移`"
-      />
-      <p v-else class="py-8 text-center text-sm text-muted">
-        {{
-          entries.length
-            ? "表示する科目を選択してください。"
-            : "該当する科目はありません。"
-        }}
-      </p>
-      <p v-if="kind === 'balance'" class="mt-1 text-xs text-muted">
-        負の残高は0円より下に表示します。
-      </p>
       <div
-        v-if="entries.length"
-        class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-default pt-3 text-xs text-muted"
+        class="mt-4 grid gap-3 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] xl:gap-5"
       >
-        <span>{{ visible.length }}/{{ entries.length }}件表示</span>
-        <div class="flex gap-3 text-primary">
-          <button
-            type="button"
-            class="underline underline-offset-4"
-            @click="hidden = new Set()"
+        <div ref="chartPanel" class="min-w-0 scroll-mt-20">
+          <p class="text-xs font-medium text-muted">
+            表示中の{{ amountLabel }}
+          </p>
+          <p class="mt-1 text-lg font-semibold tabular-nums">
+            {{ formatYen(displayed) }}
+            <span
+              v-if="visible.length !== series.length"
+              class="text-xs font-normal text-muted"
+              >／ {{ formatYen(total) }}（全体）</span
+            >
+          </p>
+          <UChart
+            v-if="visible.length && data.length"
+            type="bar"
+            stacked
+            :data="data"
+            index="label"
+            :categories="chartCategories"
+            :height="260"
+            :format="compactYen"
+            :legend="false"
+            :transition="false"
+            :aria-label="`${currentLabel}の勘定科目別推移`"
+          />
+          <p v-else class="py-8 text-center text-sm text-muted">
+            {{
+              entries.length
+                ? "表示する科目を選択してください。"
+                : "該当する科目はありません。"
+            }}
+          </p>
+          <p v-if="kind === 'balance'" class="mt-1 text-xs text-muted">
+            負の残高は0円より下に表示します。
+          </p>
+        </div>
+        <div
+          class="min-w-0 border-t border-default pt-3 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-5"
+        >
+          <div
+            v-if="entries.length"
+            class="flex flex-wrap items-center justify-between gap-2 text-xs text-muted"
           >
-            すべて表示
-          </button>
-          <button
-            type="button"
-            class="underline underline-offset-4"
-            @click="hidden = new Set(entries.map((entry) => entry.name))"
-          >
-            すべて非表示
-          </button>
+            <span>{{ visible.length }}/{{ entries.length }}件表示</span>
+            <div class="flex flex-wrap gap-2 text-primary">
+              <button
+                type="button"
+                class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 xl:hidden"
+                @click="chartPanel?.scrollIntoView({ block: 'start' })"
+              >
+                グラフへ
+              </button>
+              <button
+                type="button"
+                class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
+                @click="hidden = new Set()"
+              >
+                すべて表示
+              </button>
+              <button
+                type="button"
+                class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
+                @click="hidden = new Set(entries.map((entry) => entry.name))"
+              >
+                すべて非表示
+              </button>
+            </div>
+          </div>
+          <AccountList
+            :title="`${currentLabel}の${kind === 'balance' ? '勘定科目' : '相手科目'}`"
+            :entries="entries"
+            :rows="rows"
+            :kind="kind"
+            :selected="selected"
+            :expense="side === 1"
+            :hidden="hidden"
+            :colors="colors"
+            bars
+            composition
+            embedded
+            @toggle="toggle"
+            @drill="emit('drill', $event)"
+          />
         </div>
       </div>
-      <AccountList
-        :title="`${currentLabel}の${kind === 'balance' ? '勘定科目' : '相手科目'}`"
-        :entries="entries"
-        :rows="rows"
-        :kind="kind"
-        :selected="selected"
-        :expense="side === 1"
-        :hidden="hidden"
-        :colors="colors"
-        bars
-        composition
-        embedded
-        @toggle="toggle"
-        @drill="emit('drill', $event)"
-      />
     </UCard>
   </div>
 </template>

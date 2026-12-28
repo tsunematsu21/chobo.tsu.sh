@@ -36,6 +36,7 @@ const flowLabel = computed(() => (flow.value === "expense" ? "支出" : "収入"
 const selectedCategories = ref<string[] | null>(null);
 const search = ref("");
 const hidden = ref(new Set<string>());
+const chartPanel = ref<HTMLElement>();
 const groups = computed(
   () => statementTrend(props.rows, props.range, flow.value, "category").series,
 );
@@ -168,20 +169,20 @@ function setMatching(checked: boolean) {
         </button>
       </fieldset>
     </div>
-    <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <div>
+    <div>
+      <div class="flex items-center justify-between gap-2">
         <h3 class="font-semibold">
           {{ byMerchant ? "取引先別の月別推移" : "カテゴリの月別推移" }}
         </h3>
-        <p class="mt-1 text-xs text-muted">
-          {{
-            byMerchant
-              ? "内訳のチェックを切り替えると、グラフの取引先を絞り込めます。"
-              : `選択した期間のカテゴリ別${flowLabel}。`
-          }}
-        </p>
+        <UBadge color="neutral" variant="subtle">円</UBadge>
       </div>
-      <UBadge color="neutral" variant="subtle">円</UBadge>
+      <p class="mt-1 text-xs text-muted">
+        {{
+          byMerchant
+            ? "内訳のチェックを切り替えると、グラフの取引先を絞り込めます。"
+            : `選択した期間のカテゴリ別${flowLabel}。`
+        }}
+      </p>
     </div>
     <div v-if="byMerchant" class="mt-3 grid items-start gap-3 sm:grid-cols-2">
       <CategoryMultiSelect v-model="selectedCategories" :options="groups" />
@@ -196,59 +197,74 @@ function setMatching(checked: boolean) {
         />
       </label>
     </div>
-    <div v-if="trend.series.length" class="mt-4">
-      <p class="text-xs font-medium text-muted">
-        表示中の{{ flow === "expense" ? "純支出" : "純収入" }}
-      </p>
-      <p class="mt-1 text-lg font-semibold tabular-nums">
-        {{ formatYen(displayedTotal) }}
-        <span v-if="partial" class="text-xs font-normal text-muted"
-          >／ {{ formatYen(total) }}（全体）</span
-        >
-      </p>
-      <UChart
-        v-if="visible.length && data.length"
-        type="bar"
-        stacked
-        :data="data"
-        index="label"
-        :categories="chartCategories"
-        :height="260"
-        :format="compactYen"
-        :legend="false"
-        :transition="false"
-        :aria-label="`${byMerchant ? '取引先別' : '大分類別'}の月別${flowLabel}`"
-      />
-      <p v-else class="py-12 text-center text-sm text-muted">
-        {{
-          matching.length
-            ? "表示する項目を選択してください。"
-            : "対象の取引先がありません。"
-        }}
-      </p>
-      <p v-if="hasNegative" class="mt-1 text-xs text-muted">
-        {{ flow === "expense" ? "返金" : "取消・減額" }}などで純{{
-          flowLabel
-        }}がマイナスの項目は0円より下に表示します。
-      </p>
-      <div v-if="matching.length" class="mt-3 border-t border-default pt-3">
+    <div
+      v-if="trend.series.length"
+      class="mt-4 grid gap-3 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] xl:gap-5"
+    >
+      <div ref="chartPanel" class="min-w-0 scroll-mt-20">
+        <p class="text-xs font-medium text-muted">
+          表示中の{{ flow === "expense" ? "純支出" : "純収入" }}
+        </p>
+        <p class="mt-1 text-lg font-semibold tabular-nums">
+          {{ formatYen(displayedTotal) }}
+          <span v-if="partial" class="text-xs font-normal text-muted"
+            >／ {{ formatYen(total) }}（全体）</span
+          >
+        </p>
+        <UChart
+          v-if="visible.length && data.length"
+          type="bar"
+          stacked
+          :data="data"
+          index="label"
+          :categories="chartCategories"
+          :height="260"
+          :format="compactYen"
+          :legend="false"
+          :transition="false"
+          :aria-label="`${byMerchant ? '取引先別' : '大分類別'}の月別${flowLabel}`"
+        />
+        <p v-else class="py-12 text-center text-sm text-muted">
+          {{
+            matching.length
+              ? "表示する項目を選択してください。"
+              : "対象の取引先がありません。"
+          }}
+        </p>
+        <p v-if="hasNegative" class="mt-1 text-xs text-muted">
+          {{ flow === "expense" ? "返金" : "取消・減額" }}などで純{{
+            flowLabel
+          }}がマイナスの項目は0円より下に表示します。
+        </p>
+      </div>
+      <div
+        v-if="matching.length"
+        class="min-w-0 border-t border-default pt-3 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-5"
+      >
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h4 class="text-xs font-medium text-muted">
             {{ byMerchant ? "取引先別内訳" : "カテゴリ別内訳" }}（{{
               visible.length
             }}/{{ matching.length }}件表示）
           </h4>
-          <div class="flex gap-3 text-xs">
+          <div class="flex flex-wrap gap-2 text-xs">
             <button
               type="button"
-              class="text-primary underline underline-offset-4"
+              class="inline-flex min-h-9 items-center rounded px-1 text-primary underline underline-offset-4 xl:hidden"
+              @click="chartPanel?.scrollIntoView({ block: 'start' })"
+            >
+              グラフへ
+            </button>
+            <button
+              type="button"
+              class="inline-flex min-h-9 items-center rounded px-1 text-primary underline underline-offset-4 hover:bg-muted/40"
               @click="setMatching(true)"
             >
               すべて表示
             </button>
             <button
               type="button"
-              class="text-primary underline underline-offset-4"
+              class="inline-flex min-h-9 items-center rounded px-1 text-primary underline underline-offset-4 hover:bg-muted/40"
               @click="setMatching(false)"
             >
               すべて非表示
@@ -256,7 +272,7 @@ function setMatching(checked: boolean) {
           </div>
         </div>
         <p v-if="proportions" class="mb-1 text-xs text-muted">
-          構成比は選択期間・対象カテゴリ内の全体に対する割合です。
+          構成比は非表示の項目も含めた、選択期間・対象カテゴリの全体に対する割合です。
         </p>
         <p v-else class="mb-1 text-xs text-muted">
           合計が0円以下、または負の項目があるため構成比は表示できません。
@@ -301,7 +317,7 @@ function setMatching(checked: boolean) {
             </label>
             <button
               type="button"
-              class="shrink-0 rounded-md px-2 py-2 text-primary underline underline-offset-4 hover:bg-elevated"
+              class="flex min-h-11 shrink-0 items-center rounded-md px-2 py-2 text-primary underline underline-offset-4 hover:bg-elevated"
               :aria-label="`${entry.label}の明細を見る`"
               @click="
                 emit('drill', {
