@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { accountLabel, accountLabels } from "./utils/account-label";
+import {
+  accountLabel,
+  accountLabels,
+  accountPaths,
+  flowPrefix,
+  indexCategories,
+} from "./utils/account-label";
+import { restoreAliases } from "./utils/aliases";
 import { demoLedger } from "./utils/demo";
 import {
   classifyImports,
@@ -222,9 +229,10 @@ const visibleTransactions = computed(() =>
     .slice((page.value - 1) * pageSize, page.value * pageSize)
     .map((t) => ({
       ...t,
-      flowLabels: transactionCategoryOptions([t]).map(
-        (option) => flowNames.value.get(option.key) ?? option.label,
-      ),
+      flowLabels: transactionCategoryOptions([t]).map((option) => ({
+        key: option.key,
+        label: flowNames.value.get(option.key) ?? option.label,
+      })),
       shown: selectedCategoryAmounts(t, categorySelection.value),
       full: selectedCategoryAmounts(t, null),
     })),
@@ -338,6 +346,18 @@ function showDemo() {
   setData(demoLedger(), "架空サンプル", true);
 }
 const journals = shallowRef<Journal[]>([]);
+restoreAliases();
+function pathsFor(data: Transaction[]) {
+  return accountPaths(
+    data.flatMap((row) => row.postings.map((p) => p.account)),
+  );
+}
+watch(rows, (data) => indexCategories(pathsFor(data)));
+const loadedPaths = computed(() =>
+  journals.value.length
+    ? pathsFor(journals.value.flatMap((j) => j.rows))
+    : pathsFor(rows.value),
+);
 const active = ref<number[]>([]);
 const chosen = ref<number[]>([]);
 const selectedJournals = computed(() =>
@@ -570,10 +590,10 @@ function navigateReport(next: "overview" | "analysis") {
 function drill(item: Detail) {
   const scope =
     view.value === "cash"
-      ? selectedCash.value.map(sourceLabel.value).join(" / ")
+      ? selectedCash.value
       : view.value === "overview"
-        ? (selectedSources.value?.map(sourceLabel.value).join(" / ") ?? "")
-        : "";
+        ? selectedSources.value
+        : null;
   const period =
     view.value === "balance"
       ? { start: limits.value.all.start, end: end.value }
@@ -582,7 +602,15 @@ function drill(item: Detail) {
         : range.value;
   openTransactions();
   drillRange.value = period;
-  detail.value = { ...item, scope };
+  detail.value = {
+    ...item,
+    get name() {
+      return item.name;
+    },
+    get scope() {
+      return scope?.map(sourceLabel.value).join(" / ") ?? "";
+    },
+  };
   categoryFilter.value = item.categoryKeys ?? null;
 }
 function resetFilters(
@@ -674,6 +702,7 @@ function toggle(id: number) {
           <div
             class="flex shrink-0 items-center gap-1 sm:gap-2 lg:justify-self-end"
           >
+            <AliasSettings :paths="loadedPaths" />
             <ColorSchemePicker />
             <UPopover
               v-model:open="themeMenuOpen"
@@ -1263,6 +1292,7 @@ function toggle(id: number) {
                           :key="source"
                           ><span v-if="index"> / </span><AccountCaption
                             secondary
+                            :account="source"
                             :label="sourceLabel(source)"
                           /></template
                         >
@@ -1322,14 +1352,15 @@ function toggle(id: number) {
                         :class="t.uncategorized ? 'text-warning' : 'text-muted'"
                       >
                         <template
-                          v-for="(label, index) in t.flowLabels"
-                          :key="label"
+                          v-for="({ key, label }, index) in t.flowLabels"
+                          :key="key"
                           ><span v-if="index">・</span
                           ><span v-if="t.uncategorized">{{
                             label
                           }}</span><AccountCaption
                             v-else
                             secondary
+                            :prefix="flowPrefix(key)"
                             :label="label"
                           /></template
                         >
@@ -1355,6 +1386,7 @@ function toggle(id: number) {
                     >
                       <span class="min-w-0 break-all"
                         ><AccountCaption
+                          :account="p.account"
                           :label="accountLabel(p.account)"
                         /><span
                           v-if="accountLabel(p.account) !== p.account"

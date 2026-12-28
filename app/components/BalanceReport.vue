@@ -9,7 +9,15 @@ const props = defineProps<{
   first?: string;
   detailed?: boolean;
 }>();
-defineEmits<{ drill: [item: Detail] }>();
+const emit = defineEmits<{ drill: [item: Detail] }>();
+function drill(item: Detail) {
+  emit("drill", {
+    ...item,
+    get name() {
+      return `${item.name} · ${props.end} 月末まで`;
+    },
+  });
+}
 const difference = computed(
   () => props.report.net - props.report.equity - props.report.result,
 );
@@ -42,12 +50,7 @@ const months = computed(() => props.report.history.map((m) => m.month));
           report.groups[0]?.entries ?? [],
           report.groups[1]?.entries ?? [],
         ]"
-        @drill="
-          $emit('drill', {
-            ...$event,
-            name: `${$event.name} · ${end} 月末まで`,
-          })
-        "
+        @drill="drill"
       />
       <template v-else>
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -113,12 +116,7 @@ const months = computed(() => props.report.history.map((m) => m.month));
             :expense="index === 1"
             bars
             composition
-            @drill="
-              $emit('drill', {
-                ...$event,
-                name: `${$event.name} · ${end} 月末まで`,
-              })
-            "
+            @drill="drill"
           />
         </div>
         <UCard as="section" aria-label="純資産の内訳">
@@ -154,12 +152,7 @@ const months = computed(() => props.report.history.map((m) => m.month));
                 kind="balance"
                 :omit-root="index === 0"
                 embedded
-                @drill="
-                  $emit('drill', {
-                    ...$event,
-                    name: `${$event.name} · ${end} 月末まで`,
-                  })
-                "
+                @drill="drill"
               />
               <p v-else class="mt-2 text-xs text-muted">
                 該当する科目はありません。
@@ -197,12 +190,7 @@ const months = computed(() => props.report.history.map((m) => m.month));
           :entries="group.entries"
           :rows="rows"
           kind="balance"
-          @drill="
-            $emit('drill', {
-              ...$event,
-              name: `${$event.name} · ${end} 月末まで`,
-            })
-          "
+          @drill="drill"
         />
       </template>
     </template>

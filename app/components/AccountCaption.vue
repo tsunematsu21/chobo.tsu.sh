@@ -1,10 +1,17 @@
 <script setup lang="ts">
-const props = defineProps<{ label: string; secondary?: boolean }>();
-// Split the display string only. The original account stays with the caller.
-const start = computed(() => {
-  const index = props.label.lastIndexOf(" · ");
-  return index < 0 ? 0 : index + 3;
-});
+import { accountPrefix } from "../utils/account-label";
+
+const props = defineProps<{
+  label: string;
+  secondary?: boolean;
+  account?: string;
+  omitRoot?: boolean;
+  prefix?: string;
+}>();
+const start = computed(
+  () =>
+    (props.prefix ?? accountPrefix(props.account ?? "", props.omitRoot)).length,
+);
 </script>
 
 <template>

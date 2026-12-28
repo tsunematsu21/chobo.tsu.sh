@@ -63,13 +63,17 @@ function groupDrill(group: AccountGroup, merchant?: CategoryMerchant) {
     emit("category", { category: group.key, merchant: merchant?.key });
   else
     emit("drill", {
-      name: `${props.title} · ${label(group)}${merchant ? ` · ${merchant.name}` : ""} · ${formatYen(merchant?.amount ?? group.amount)}`,
+      get name() {
+        return `${props.title} · ${label(group)}${merchant ? ` · ${merchant.name}` : ""} · ${formatYen(merchant?.amount ?? group.amount)}`;
+      },
       ids: merchant?.ids ?? group.ids,
     });
 }
 function accountDrill(entry: Account) {
   emit("drill", {
-    name: `${props.title} · ${accountLabel.value(entry.name)} · ${formatYen(entry.amount)}`,
+    get name() {
+      return `${props.title} · ${accountLabel.value(entry.name)} · ${formatYen(entry.amount)}`;
+    },
     ids: entry.ids,
   });
 }
@@ -150,6 +154,43 @@ function hasDetails(group: AccountGroup) {
           </span>
         </summary>
         <div class="mt-3 rounded-lg bg-muted/40 p-3">
+          <p
+            v-if="group.accounts.length === 1"
+            class="mb-2 break-all text-xs text-muted"
+          >
+            {{ group.accounts[0]?.name }}
+          </p>
+          <details v-if="hasDetails(group)" class="mb-2 text-xs text-muted">
+            <summary class="cursor-pointer">勘定科目の内訳</summary>
+            <button
+              v-for="entry in group.accounts"
+              :key="entry.name"
+              type="button"
+              class="flex w-full items-center justify-between gap-2 py-2 text-left hover:bg-muted/40"
+              :aria-label="`${accountLabel(entry.name)} ${entry.name}の${uiCopy.viewDetails}`"
+              @click="accountDrill(entry)"
+            >
+              <span class="min-w-0 break-all"
+                ><AccountCaption
+                  :account="entry.name"
+                  omit-root
+                  :label="accountLabel(entry.name)"
+                /><span
+                  v-if="
+                    group.accounts.length > 1 &&
+                    entry.name !== accountLabel(entry.name)
+                  "
+                  class="block text-xs text-muted"
+                  >{{
+                    entry.name
+                  }}</span
+                ></span
+              >
+              <span class="shrink-0 tabular-nums">{{
+                formatYen(entry.amount)
+              }}</span>
+            </button>
+          </details>
           <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h4 class="text-xs font-medium text-muted">
               取引先別 · {{ group.ids.length }}件の取引
@@ -186,36 +227,6 @@ function hasDetails(group: AccountGroup) {
               />
             </button>
           </div>
-          <p
-            v-if="!hasDetails(group)"
-            class="mt-2 break-all text-xs text-muted"
-          >
-            {{ group.accounts[0]?.name }}
-          </p>
-          <details v-else class="mt-2 text-xs text-muted">
-            <summary class="cursor-pointer">勘定科目の内訳</summary>
-            <button
-              v-for="entry in group.accounts"
-              :key="entry.name"
-              type="button"
-              class="flex w-full items-center justify-between gap-2 py-2 text-left hover:bg-muted/40"
-              :aria-label="`${accountLabel(entry.name)} ${entry.name}の${uiCopy.viewDetails}`"
-              @click="accountDrill(entry)"
-            >
-              <span class="min-w-0 break-all"
-                ><AccountCaption :label="accountLabel(entry.name)" /><span
-                  v-if="entry.name !== accountLabel(entry.name)"
-                  class="block text-xs text-muted"
-                  >{{
-                    entry.name
-                  }}</span
-                ></span
-              >
-              <span class="shrink-0 tabular-nums">{{
-                formatYen(entry.amount)
-              }}</span>
-            </button>
-          </details>
         </div>
       </details>
     </div>
