@@ -9,7 +9,7 @@ const chosen = defineModel<number[]>({ required: true });
 <template>
   <div v-if="journals.length" class="space-y-2 text-left text-xs">
     <p v-if="journals.length > 1" class="text-muted">
-      帳簿は個別に表示します。連結するファイルだけにチェックしてください。
+      追加分は表示中の帳簿に連結します。組み合わせはチェックで変更できます。
     </p>
     <div
       v-for="j in journals"

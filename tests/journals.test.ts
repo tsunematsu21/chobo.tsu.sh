@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import {
-  afterRemoval,
+  defaultSelection,
   joinJournals,
   joinWarnings,
   readJournal,
@@ -46,10 +46,10 @@ it("orders files and entries, preserves repeated purchases and separates local I
   });
   expect(totals(within(rows, singleMonth("2027-01"))).net).toBe(-40);
   expect(b.rows[0]?.id).toBe(0);
-  const restored = afterRemoval([a, b], [2, 3]);
+  const restored = defaultSelection([a, b], [2, 3], [])[0];
   expect(restored).toBe(b);
   expect(balances(restored?.rows ?? [], "2027-01", []).net).toBe(-40);
-  expect(afterRemoval([], [1])).toBeUndefined();
+  expect(defaultSelection([], [1], [])).toEqual([]);
 });
 it("joins quarterly exports with equity adjustments, secondary dates and unbalanced entries", async () => {
   const q1 = await read(
@@ -103,4 +103,18 @@ it.each(["", "[]", "{", "{}"])("isolates invalid input %s", async (text) => {
   const bad = await readJournal(new File([text], "bad.json"), 1);
   expect(bad.error).toBeTruthy();
   expect(bad.rows).toEqual([]);
+});
+
+it("defaults to valid imports and adds only to the displayed selection", async () => {
+  const a = await read(1, opening);
+  const b = await read(2, salary);
+  const c = await read(3, food);
+  const bad = await read(4);
+  expect(defaultSelection([], [], [a, bad, b])).toEqual([a, b]);
+  expect(defaultSelection([a, b], [b.id], [c, bad])).toEqual([b, c]);
+  expect(defaultSelection([a], [a.id], [b, c], true)).toEqual([b, c]);
+  expect(defaultSelection([a], [a.id], [bad], true)).toEqual([a]);
+  const remaining = defaultSelection([a, c], [1, 2, 3], []);
+  expect(totals(joinJournals(remaining)).net).toBe(-20);
+  expect(joinWarnings(defaultSelection([a, b], [1, 2], [b]))).toHaveLength(1);
 });

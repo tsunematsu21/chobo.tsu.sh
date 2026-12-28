@@ -75,10 +75,14 @@ export function joinJournals(selected: Journal[]) {
     .map((row, id) => ({ ...row, id }));
 }
 
-// A removal can break continuity, so restore one surviving journal.
-export function afterRemoval(remaining: Journal[], active: number[]) {
-  return (
-    remaining.find((j) => active.includes(j.id)) ??
-    remaining.find((j) => j.rows.length)
-  );
+// Only the displayed journals participate in an addition or a removal.
+export function defaultSelection(
+  previous: Journal[],
+  active: number[],
+  batch: Journal[],
+  replace = false,
+) {
+  const added = batch.filter((j) => j.rows.length && !j.error);
+  const displayed = previous.filter((j) => active.includes(j.id));
+  return replace && added.length ? added : [...displayed, ...added];
 }

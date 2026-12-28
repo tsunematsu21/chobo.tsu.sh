@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { demoLedger } from "./utils/demo";
 import {
-  afterRemoval,
+  defaultSelection,
   type Journal,
   joinJournals,
   joinWarnings,
@@ -338,16 +338,21 @@ const confirmed = ref(false);
 const warning = ref("");
 let nextId = 1;
 let replace = false;
-watch(chosen, () => {
-  confirmed.value = false;
-  warning.value = "";
-});
+watch(
+  chosen,
+  () => {
+    confirmed.value = false;
+    warning.value = "";
+  },
+  { flush: "sync" },
+);
 function pick(change = false) {
   replace = change;
   fileInput.value?.click();
 }
 function single(j: Journal) {
   active.value = [j.id];
+  chosen.value = [j.id];
   setData(j.rows, j.name, false);
   warning.value = "";
   confirmed.value = false;
@@ -361,18 +366,42 @@ function combine() {
     active.value = selected.map((j) => j.id);
     setData(data, `${selected.length} ファイルを連結`, false);
     range.value = limits.value.all;
+    view.value = "overview";
     fileMenuOpen.value = false;
     confirmed.value = false;
     warning.value = "";
+    return true;
   } catch (e) {
     warning.value = e instanceof Error ? e.message : "連結できません。";
   }
+}
+function displaySelection(selection: Journal[], keepCurrent: boolean) {
+  const first = selection[0];
+  if (!first) return;
+  if (selection.length === 1) {
+    single(first);
+    return true;
+  }
+  chosen.value = selection.map((j) => j.id);
+  confirmed.value = false;
+  if (combine()) return true;
+  if (!keepCurrent) {
+    active.value = [first.id];
+    setData(first.rows, first.name, false);
+  }
+  fileMenuOpen.value = true;
+  return false;
 }
 function removeJournal(id: number) {
   journals.value = journals.value.filter((j) => j.id !== id);
   chosen.value = chosen.value.filter((key) => key !== id);
   if (!active.value.includes(id)) return;
-  const fallback = afterRemoval(journals.value, active.value);
+  const remaining = defaultSelection(journals.value, active.value, []);
+  if (remaining.length) {
+    displaySelection(remaining, false);
+    return;
+  }
+  const fallback = journals.value.find((j) => j.rows.length);
   if (fallback) single(fallback);
   else {
     const errors = journals.value;
@@ -407,16 +436,12 @@ async function loadFile(event: Event) {
     journals.value = [...previous, ...batch];
   }
   loading.value = false;
-  const first = batch.find((j) => j.rows.length);
-  if (first && (!active.value.length || changing)) {
-    if (changing && loaded.value) {
-      journals.value = batch;
-      chosen.value = [];
-    }
-    single(first);
+  if (batch.some((j) => j.rows.length)) {
+    const selection = defaultSelection(previous, active.value, batch, changing);
+    const displayed = displaySelection(selection, active.value.length > 0);
+    if (changing && displayed) journals.value = batch;
   }
-  if (loaded.value && (journals.value.length > 1 || !first))
-    fileMenuOpen.value = true;
+  if (loaded.value && batch.some((j) => j.error)) fileMenuOpen.value = true;
 }
 function navigate(next: View) {
   if (view.value === next) return;
@@ -731,6 +756,9 @@ function toggle(id: number) {
                 @click="pick()"
                 >JSONを選択（複数可）</UButton
               >
+              <p class="text-xs text-muted">
+                複数選ぶと自動で連結します。読み込み後に単独表示もできます。
+              </p>
               <JournalList
                 :journals="journals"
                 :active="active"
