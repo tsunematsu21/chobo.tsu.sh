@@ -1,0 +1,12 @@
+Chobo adapts palette colors from the following projects for dashboard surfaces,
+text, controls, and chart series. Some colors are adjusted for contrast.
+
+Kanagawa — Dragon and Lotus
+https://github.com/rebelot/kanagawa.nvim
+Copyright (c) 2021 Tommaso Laurenzi
+MIT License (kanagawa.txt)
+
+Tokyo Night — Night and Day
+https://github.com/folke/tokyonight.nvim
+By Folke Lemaitre and contributors
+Apache License, Version 2.0 (tokyonight.txt)

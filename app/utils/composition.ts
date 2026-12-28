@@ -18,8 +18,10 @@ const palette = [
   "#9b638f",
   "#626f9a",
 ];
-export const compositionColor = (index: number) =>
-  palette[index] ?? `hsl(${(index * 137.508) % 360} 40% 50%)`;
+export function compositionColor(index: number) {
+  const fallback = palette[index] ?? `hsl(${(index * 137.508) % 360} 40% 50%)`;
+  return `var(--chobo-series-${index + 1}, color-mix(in srgb, ${fallback}, var(--chobo-series-ink, transparent) var(--chobo-series-mix, 0%)))`;
+}
 export function compositionGradient(entries: { amount: number }[]) {
   const slices = pieSlices(entries);
   return slices

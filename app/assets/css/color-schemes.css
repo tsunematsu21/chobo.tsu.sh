@@ -1,0 +1,181 @@
+/* Retain the indigo palette, adjusting only the series below 3:1 on the card. */
+:root:not([data-chobo-scheme]),
+:root[data-chobo-scheme="ai"] {
+  --chobo-series-4: #af8231;
+  --chobo-series-12: #b2826d;
+  --chobo-series-14: #ac883c;
+}
+:root.dark:not([data-chobo-scheme]),
+:root.dark[data-chobo-scheme="ai"] {
+  --chobo-series-1: #568a7d;
+  --chobo-series-3: #5884a8;
+  --chobo-series-4: #bf933e;
+  --chobo-series-7: #b36f8c;
+  --chobo-series-9: #ad7341;
+  --chobo-series-10: #7589a2;
+  --chobo-series-12: #bd907d;
+  --chobo-series-14: #c4a35a;
+  --chobo-series-15: #a8709c;
+  --chobo-series-16: #7482ae;
+}
+
+/* Adapted from Kanagawa and Tokyo Night. See /licenses/palettes.txt. */
+:root[data-chobo-scheme]:not([data-chobo-scheme="ai"]) {
+  --ui-info: var(--ui-primary);
+  --ui-success: var(--chobo-favorable);
+  --ui-error: var(--chobo-unfavorable);
+  --ui-text-highlighted: var(--ui-text);
+  --ui-text-toned: var(--ui-text);
+  --ui-text-dimmed: var(--ui-text-muted);
+  --ui-text-inverted: var(--ui-bg);
+  --ui-bg-inverted: var(--ui-text);
+  --ui-border-inverted: var(--ui-text);
+  --ui-bg-muted: color-mix(in srgb, var(--ui-bg), var(--ui-text) 3%);
+  --ui-bg-elevated: color-mix(in srgb, var(--ui-bg), var(--ui-text) 6%);
+  --ui-bg-accented: color-mix(in srgb, var(--ui-bg), var(--ui-text) 10%);
+  --ui-border-muted: color-mix(in srgb, var(--ui-bg), var(--ui-text) 12%);
+  --ui-border: color-mix(in srgb, var(--ui-bg), var(--ui-text) 19%);
+  --ui-border-accented: color-mix(in srgb, var(--ui-bg), var(--ui-text) 38%);
+  --chobo-series-1: var(--chobo-income);
+  --chobo-series-2: var(--chobo-expense);
+  --chobo-series-3: var(--ui-primary);
+  --chobo-series-4: var(--ui-warning);
+  --chobo-series-ink: var(--ui-text);
+  --chobo-series-mix: 38%;
+}
+
+:root[data-chobo-scheme="sumi"] {
+  --chobo-paper: #efeeeb;
+  --ui-bg: #faf9f7;
+  --ui-text: #242424;
+  --ui-text-muted: #555555;
+  --ui-primary: #414141;
+  --ui-warning: #84551e;
+  --chobo-income: #397567;
+  --chobo-expense: #ac5344;
+  --chobo-favorable: #256354;
+  --chobo-unfavorable: #963b30;
+  --chobo-series-5: #746582;
+}
+:root.dark[data-chobo-scheme="sumi"] {
+  --chobo-paper: #181818;
+  --ui-bg: #242424;
+  --ui-text: #f2f2f2;
+  --ui-text-muted: #bdbdbd;
+  --ui-primary: #d4d4d4;
+  --ui-warning: #e0b77c;
+  --chobo-income: #83b9a9;
+  --chobo-expense: #df9786;
+  --chobo-favorable: #97d1bd;
+  --chobo-unfavorable: #f1aa9b;
+  --chobo-series-5: #baabcc;
+}
+
+:root[data-chobo-scheme="forest"] {
+  --chobo-paper: #eee9d9;
+  --ui-bg: #fcf9ef;
+  --ui-text: #243b30;
+  --ui-text-muted: #536458;
+  --ui-primary: #285d42;
+  --ui-warning: #84581f;
+  --chobo-income: #44805a;
+  --chobo-expense: #b3593c;
+  --chobo-favorable: #23613e;
+  --chobo-unfavorable: #963c28;
+  --chobo-series-5: #77658b;
+}
+:root.dark[data-chobo-scheme="forest"] {
+  --chobo-paper: #12271e;
+  --ui-bg: #1c3429;
+  --ui-text: #f5efdc;
+  --ui-text-muted: #bbcbbb;
+  --ui-primary: #a4d6ae;
+  --ui-warning: #e7c18b;
+  --chobo-income: #82c5a4;
+  --chobo-expense: #e49a79;
+  --chobo-favorable: #a1dbad;
+  --chobo-unfavorable: #ffb396;
+  --chobo-series-5: #bda7d2;
+}
+
+:root[data-chobo-scheme="kanagawa"] {
+  --chobo-paper: #e5ddb0;
+  --ui-bg: #f2ecbc;
+  --ui-text: #43436c;
+  --ui-text-muted: #545464;
+  --ui-primary: #3c5887;
+  --ui-warning: #74551f;
+  --chobo-income: #597b75;
+  --chobo-expense: #b03949;
+  --chobo-favorable: #3c6549;
+  --chobo-unfavorable: #a42c40;
+  --chobo-series-5: #624c83;
+}
+:root.dark[data-chobo-scheme="kanagawa"] {
+  --chobo-paper: #181616;
+  --ui-bg: #1d1c19;
+  --ui-text: #c5c9c5;
+  --ui-text-muted: #a6a69c;
+  --ui-primary: #8ba4b0;
+  --ui-warning: #c4b28a;
+  --chobo-income: #87a987;
+  --chobo-expense: #c4746e;
+  --chobo-favorable: #a5c79b;
+  --chobo-unfavorable: #e5968e;
+  --chobo-series-5: #a292a3;
+}
+
+:root[data-chobo-scheme="tokyo-night"] {
+  --chobo-paper: #e1e2e7;
+  --ui-bg: #f4f5fb;
+  --ui-text: #303958;
+  --ui-text-muted: #505b7c;
+  --ui-primary: #3760bf;
+  --ui-warning: #795521;
+  --chobo-income: #587539;
+  --chobo-expense: #be2753;
+  --chobo-favorable: #38612f;
+  --chobo-unfavorable: #a41f49;
+  --chobo-series-5: #7542bb;
+}
+:root.dark[data-chobo-scheme="tokyo-night"] {
+  --chobo-paper: #1a1b26;
+  --ui-bg: #24283b;
+  --ui-text: #c0caf5;
+  --ui-text-muted: #a9b1d6;
+  --ui-primary: #7aa2f7;
+  --ui-warning: #e0af68;
+  --chobo-income: #9ece6a;
+  --chobo-expense: #f7768e;
+  --chobo-favorable: #a9df7b;
+  --chobo-unfavorable: #ff899d;
+  --chobo-series-5: #bb9af7;
+}
+
+.chobo-scheme-swatch {
+  width: 2rem;
+  height: 1rem;
+  border: 1px solid var(--ui-border-accented);
+  border-radius: 0.25rem;
+  background: linear-gradient(90deg, var(--paper) 50%, var(--accent) 50%);
+}
+[data-chobo-swatch="ai"] {
+  --paper: #f5f1e9;
+  --accent: #36566d;
+}
+[data-chobo-swatch="sumi"] {
+  --paper: #efeeeb;
+  --accent: #242424;
+}
+[data-chobo-swatch="forest"] {
+  --paper: #eee9d9;
+  --accent: #285d42;
+}
+[data-chobo-swatch="kanagawa"] {
+  --paper: #f2ecbc;
+  --accent: #8ba4b0;
+}
+[data-chobo-swatch="tokyo-night"] {
+  --paper: #1a1b26;
+  --accent: #7aa2f7;
+}

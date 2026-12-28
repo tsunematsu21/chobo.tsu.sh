@@ -464,19 +464,22 @@ function toggle(id: number) {
           <div
             class="flex shrink-0 items-center gap-1 sm:gap-2 lg:justify-self-end"
           >
+            <ColorSchemePicker />
             <UPopover
               v-model:open="themeMenuOpen"
               :content="{ align: 'end', sideOffset: 8 }"
             >
               <UButton
                 :icon="selectedTheme.icon"
-                :aria-label="`テーマを変更（${selectedTheme.label}）`"
+                :aria-label="`表示モードを変更（${selectedTheme.label}）`"
                 color="neutral"
                 variant="ghost"
               />
               <template #content>
-                <fieldset class="w-52 space-y-1 p-2" aria-label="表示テーマ">
-                  <p class="px-2 py-1 text-xs font-medium text-muted">テーマ</p>
+                <fieldset class="w-52 space-y-1 p-2" aria-label="表示モード">
+                  <p class="px-2 py-1 text-xs font-medium text-muted">
+                    表示モード
+                  </p>
                   <button
                     v-for="theme in themes"
                     :key="theme.value"
