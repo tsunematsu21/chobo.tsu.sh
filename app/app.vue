@@ -77,8 +77,23 @@ const limits = computed(() => defaults(rows.value));
 const range = ref<Range>(limits.value.range);
 const priorRange = ref<Range>();
 const cutoff = ref("");
+function markDetail() {
+  // Reuse a dormant entry reached via Forward or reload.
+  const method = history.state?.choboDetail ? "replaceState" : "pushState";
+  const marker = crypto.randomUUID?.();
+  if (!marker) return;
+  try {
+    history[method]({ choboDetail: marker }, "");
+    history.scrollRestoration = "manual";
+    return marker;
+  } catch {
+    // The in-page button still works if the browser limits history writes.
+    return;
+  }
+}
 function captureReport() {
   return {
+    marker: markDetail(),
     view: view.value,
     title: reportTitle.value,
     scrollY: window.scrollY,
@@ -230,6 +245,28 @@ function windowTop() {
   window.scrollTo(0, 0);
 }
 watch(view, windowTop, { flush: "post" });
+const returning = ref(false);
+function leaveDetail(discard = false) {
+  const marker = origin.value?.marker;
+  if (discard) origin.value = undefined;
+  if (returning.value) return;
+  if (!marker || history.state?.choboDetail !== marker) {
+    if (!discard) void returnToReport();
+    return;
+  }
+  returning.value = true;
+  history.back();
+}
+function discardOrigin() {
+  leaveDetail(true);
+}
+function onHistoryChange(event: PopStateEvent) {
+  returning.value = false;
+  if (origin.value && event.state?.choboDetail !== origin.value.marker)
+    void returnToReport();
+}
+onMounted(() => window.addEventListener("popstate", onHistoryChange));
+onBeforeUnmount(() => window.removeEventListener("popstate", onHistoryChange));
 async function returnToReport() {
   const saved = origin.value;
   if (!saved) return;
@@ -263,7 +300,7 @@ onBeforeUnmount(() =>
 );
 function setData(data: Transaction[], name: string, isDemo: boolean) {
   rows.value = data;
-  origin.value = undefined;
+  discardOrigin();
   selectedCash.value = cashAccounts.value.filter(defaultCash);
   detail.value = undefined;
   drillRange.value = undefined;
@@ -287,7 +324,7 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   reportTab.value = "overview";
 }
 function clear() {
-  origin.value = undefined;
+  discardOrigin();
   fileMenuOpen.value = false;
   loadVersion += 1;
   loading.value = false;
@@ -337,7 +374,7 @@ async function loadFile(event: Event) {
 }
 function navigate(next: View) {
   if (view.value === next) return;
-  origin.value = undefined;
+  discardOrigin();
   resetFilters();
   view.value = next;
   reportTab.value = "overview";
@@ -655,12 +692,23 @@ function toggle(id: number) {
               {{ reportTitle }}
             </h2>
           </div>
-          <h2
+          <div
             v-else-if="view === 'transactions'"
-            class="text-2xl font-semibold tracking-tight"
+            class="flex flex-wrap items-center justify-between gap-2"
           >
-            取引一覧
-          </h2>
+            <h2 class="text-2xl font-semibold tracking-tight">取引一覧</h2>
+            <UButton
+              v-if="origin"
+              variant="soft"
+              size="sm"
+              class="min-h-11"
+              icon="i-lucide-arrow-left"
+              :disabled="returning"
+              @click="leaveDetail()"
+            >
+              {{ origin.title }}に戻る
+            </UButton>
+          </div>
           <HomeDashboard
             v-if="view === 'home'"
             v-model:month="homeMonth"
@@ -669,15 +717,6 @@ function toggle(id: number) {
             :cash-accounts="cashAccounts"
             @open="openReport"
           />
-          <div v-if="origin" class="chobo-return-dock">
-            <UButton
-              class="min-h-11 max-w-full justify-center rounded-full px-4 text-center"
-              icon="i-lucide-arrow-left"
-              @click="returnToReport"
-            >
-              {{ origin.title }}に戻る
-            </UButton>
-          </div>
           <PeriodFilter
             v-if="view !== 'home' && limits.latest"
             v-model:range="range"
