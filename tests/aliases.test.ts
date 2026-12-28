@@ -5,7 +5,9 @@ import {
   accountPaths,
   accountPrefix,
   categoryName,
+  hasStandardAncestor,
   indexCategories,
+  standardName,
 } from "../app/utils/account-label";
 import {
   aliases,
@@ -108,3 +110,14 @@ it.each(["{", '{"version":1,"enabled":true,"names":[["x",2]]}', null])(
     expect(aliases.names.size).toBe(0);
   },
 );
+
+it("distinguishes exact standard names from translated ancestors regardless of overrides", () => {
+  const path = "assets:bank:demo:cash";
+  aliases.names.set(path, "現金");
+  aliases.enabled = false;
+  expect(standardName("assets:bank")).toBe("預金");
+  expect(standardName(path)).toBeUndefined();
+  expect(hasStandardAncestor(path)).toBe(true);
+  expect(hasStandardAncestor("custom:bank:cash")).toBe(false);
+  expect(standardName("custom:bank:cash")).toBeUndefined();
+});

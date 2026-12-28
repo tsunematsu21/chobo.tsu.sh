@@ -53,6 +53,15 @@ export function standardName(path: string) {
   return labels.get(path);
 }
 
+export function hasStandardAncestor(path: string) {
+  let end = path.lastIndexOf(":");
+  while (end > 0) {
+    if (labels.has(path.slice(0, end))) return true;
+    end = path.lastIndexOf(":", end - 1);
+  }
+  return false;
+}
+
 export function accountPaths(accounts: Iterable<string>) {
   const paths = new Set<string>();
   for (const account of accounts) {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { standardName } from "../utils/account-label";
+import { hasStandardAncestor, standardName } from "../utils/account-label";
 import { aliases, persistAliases, resetAliases } from "../utils/aliases";
 import { uiCopy } from "../utils/ui-copy";
 
@@ -93,16 +93,32 @@ function reset() {
           :key="path"
           class="border-t border-default pt-3 text-sm break-all"
         >
-          <div class="flex items-center gap-2">
-            <div class="min-w-0 flex-1">
-              <p class="font-medium">{{ path }}</p>
-              <p class="text-muted text-xs">
-                {{ paths.has(path) ? "" : "未読込 · " }}標準名
-                {{ standardName(path) ?? "なし" }}
+          <div class="flex flex-wrap items-center justify-end gap-2">
+            <div class="w-full min-w-0 space-y-1 sm:flex-1">
+              <p class="font-medium">
+                {{ path }}
+                <span v-if="!paths.has(path)" class="text-xs text-muted"
+                  >（未読込）</span
+                >
+              </p>
+              <p
+                v-if="standardName(path) !== undefined"
+                class="flex items-center gap-2"
+              >
+                <UBadge size="sm" variant="subtle" class="shrink-0"
+                  >標準名あり</UBadge
+                >
+                <span>{{ standardName(path) }}</span>
+              </p>
+              <p v-else class="text-xs text-muted">
+                標準名なし<span v-if="hasStandardAncestor(path)"
+                  >（上位科目のみ標準名あり）</span
+                >
               </p>
               <p v-if="aliases.names.has(path)" class="text-primary">
                 個別名 {{ aliases.names.get(path) }}
               </p>
+              <p v-else class="text-xs text-muted">個別名 未設定</p>
             </div>
             <UButton
               v-if="editing !== path"
