@@ -1,12 +1,8 @@
 <script setup lang="ts">
 import { compositionColor as color } from "../utils/composition";
-import {
-  compactYen,
-  formatYen,
-  normalizeMerchant,
-  type Transaction,
-} from "../utils/ledger";
+import { compactYen, formatYen, type Transaction } from "../utils/ledger";
 import type { Range } from "../utils/period";
+import { matchesSearchTerms } from "../utils/search";
 import {
   type Dimension,
   type Flow,
@@ -35,7 +31,7 @@ const dimensionOptions = [
 const byMerchant = computed(() => dimension.value === "merchant");
 const flowLabel = computed(() => (flow.value === "expense" ? "支出" : "収入"));
 const selectedCategories = ref<string[] | null>(null);
-const search = ref("");
+const searchTerms = ref<string[]>([]);
 const hidden = ref(new Set<string>());
 const chartPanel = ref<HTMLElement>();
 const groups = computed(
@@ -50,10 +46,11 @@ const trend = computed(() =>
     byMerchant.value ? selectedCategories.value : null,
   ),
 );
-const matching = computed(() => {
-  const q = normalizeMerchant(search.value);
-  return trend.value.series.filter((entry) => !q || entry.key.includes(q));
-});
+const matching = computed(() =>
+  trend.value.series.filter((entry) =>
+    matchesSearchTerms(entry.key, searchTerms.value, "any"),
+  ),
+);
 const visible = computed(() =>
   matching.value.filter((entry) => !hidden.value.has(entry.id)),
 );
@@ -100,7 +97,7 @@ watch([() => props.rows, () => props.range], () => {
 });
 watch([flow, dimension], () => {
   selectedCategories.value = null;
-  search.value = "";
+  searchTerms.value = [];
   hidden.value = new Set();
 });
 watch(selectedCategories, () => {
@@ -177,16 +174,14 @@ function setMatching(checked: boolean) {
     </div>
     <div v-if="byMerchant" class="mt-3 grid items-start gap-3 sm:grid-cols-2">
       <CategoryMultiSelect v-model="selectedCategories" :options="groups" />
-      <label for="merchant-trend-search" class="grid gap-1 text-xs text-muted">
-        取引先を検索
-        <UInput
-          id="merchant-trend-search"
-          v-model="search"
-          icon="i-lucide-search"
-          placeholder="取引先名"
-          aria-label="取引先を検索"
-        />
-      </label>
+      <SearchTerms
+        :key="flow"
+        id="merchant-trend-search"
+        v-model="searchTerms"
+        label="取引先を検索"
+        placeholder="取引先名"
+        mode="any"
+      />
     </div>
     <div
       v-if="trend.series.length"
@@ -219,7 +214,7 @@ function setMatching(checked: boolean) {
           {{
             matching.length
               ? uiCopy.chooseVisible
-              : "対象の取引先がありません。"
+              : "検索条件に一致する取引先がありません。"
           }}
         </p>
         <p v-if="hasNegative" class="mt-1 text-xs text-muted">

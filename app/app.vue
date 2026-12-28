@@ -5,7 +5,6 @@ import {
   compactYen,
   formatYen,
   matchesTransactionCategories,
-  normalizeMerchant,
   parseLedgerText,
   selectedCategoryAmounts,
   type Transaction,
@@ -23,6 +22,7 @@ import {
   within,
 } from "./utils/period";
 
+import { matchesSearchTerms } from "./utils/search";
 import {
   balances,
   cashFlow,
@@ -85,7 +85,8 @@ const categoryFilter = ref<string[] | null>(null);
 const categorySelection = computed(() =>
   categoryFilter.value === null ? null : new Set(categoryFilter.value),
 );
-const search = ref("");
+const searchTerms = ref<string[]>([]);
+const searchReset = ref(0);
 const selectedMerchant = ref("");
 const unclassified = ref(false);
 const page = ref(1);
@@ -144,7 +145,6 @@ const transactionCategories = computed(() =>
   ),
 );
 const filteredTransactions = computed(() => {
-  const q = normalizeMerchant(search.value);
   const base = periodRows.value;
   return base
     .filter(
@@ -153,8 +153,8 @@ const filteredTransactions = computed(() => {
         (!selectedMerchant.value || t.merchant === selectedMerchant.value) &&
         matchesTransactionCategories(t, categorySelection.value) &&
         (!unclassified.value || t.uncategorized) &&
-        (!q ||
-          normalizeMerchant(
+        (!searchTerms.value.length ||
+          matchesSearchTerms(
             [
               t.date,
               t.description,
@@ -163,7 +163,9 @@ const filteredTransactions = computed(() => {
               t.expense,
               ...t.postings.map((p) => p.amount),
             ].join(" "),
-          ).includes(q)),
+            searchTerms.value,
+            "all",
+          )),
     )
     .slice()
     .reverse();
@@ -186,7 +188,7 @@ watch(
     activeRange,
     selectedSources,
     categoryFilter,
-    search,
+    searchTerms,
     selectedMerchant,
     unclassified,
   ],
@@ -229,7 +231,8 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   selectedSources.value = null;
   categoryFilter.value = null;
   selectedMerchant.value = "";
-  search.value = "";
+  searchTerms.value = [];
+  searchReset.value++;
   unclassified.value = false;
   page.value = 1;
   expanded.value = [];
@@ -333,7 +336,8 @@ function resetFilters(
   selectedMerchant.value = opts.merchant ?? "";
   categoryFilter.value = opts.category ? [`expense:${opts.category}`] : null;
   unclassified.value = opts.unclassified ?? false;
-  search.value = "";
+  searchTerms.value = [];
+  searchReset.value++;
   page.value = 1;
   expanded.value = [];
 }
@@ -839,7 +843,7 @@ function toggle(id: number) {
                   selectedMerchant ||
                   categoryFilter !== null ||
                   unclassified ||
-                  search
+                  searchTerms.length
                 "
                 color="neutral"
                 variant="outline"
@@ -861,18 +865,14 @@ function toggle(id: number) {
               }}
             </div>
             <div class="grid items-start gap-3 sm:grid-cols-2">
-              <label
-                for="transaction-search"
-                class="grid gap-1 text-xs text-muted"
-                >取引を検索
-                <UInput
-                  id="transaction-search"
-                  v-model="search"
-                  icon="i-lucide-search"
-                  placeholder="取引先・日付・勘定科目・金額で検索"
-                  aria-label="取引検索"
-                />
-              </label>
+              <SearchTerms
+                :key="searchReset"
+                id="transaction-search"
+                v-model="searchTerms"
+                label="取引を検索"
+                placeholder="取引先・日付・勘定科目・金額"
+                mode="all"
+              />
               <CategoryMultiSelect
                 v-model="categoryFilter"
                 :options="transactionCategories"

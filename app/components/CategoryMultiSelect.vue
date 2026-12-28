@@ -49,7 +49,7 @@ watch(open, (next) => {
         type="button"
         :aria-label="`カテゴリの絞り込み ${text}`"
         :title="text"
-        class="flex min-h-11 w-full items-center justify-between gap-2 rounded-lg border border-default bg-default px-3 py-2 text-left text-sm text-default hover:bg-elevated"
+        class="flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-default bg-default px-3 py-2 text-left text-sm text-default hover:bg-elevated"
       >
         <span class="min-w-0 truncate">{{ text }}</span>
         <UIcon
