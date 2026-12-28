@@ -260,10 +260,10 @@ export function cashFlow(rows: Transaction[], selected: string[]) {
       ids: number[];
     }
   >();
-  const opening: Account = { name: "開始残高", amount: 0, ids: [] };
+  const opening: Account = { name: "期首残高", amount: 0, ids: [] };
   const zero: Detail = { name: "差引ゼロの混合取引", ids: [] };
   const transfers: Detail = { name: "対象内の振替", ids: [] };
-  const mixed: Detail = { name: "開始残高を含む混合取引（分離不可）", ids: [] };
+  const mixed: Detail = { name: "期首残高を含む混合取引（分離不可）", ids: [] };
   let mixedChange = 0;
   for (const t of rows) {
     const cash = t.postings.filter((p) => scope.has(p.account));

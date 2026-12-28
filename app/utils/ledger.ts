@@ -1,3 +1,4 @@
+import { categoryName, distinctLabels } from "./account-label";
 export type Posting = { account: string; amount: number };
 export type Transaction = {
   id: number;
@@ -19,21 +20,6 @@ export type Merchant = {
   refunds: number;
   count: number;
 };
-export const categoryNames: Record<string, string> = {
-  food: "食費",
-  housing: "住居",
-  utilities: "水道・光熱",
-  communications: "通信",
-  household: "日用品",
-  transport: "交通",
-  car: "車",
-  health: "医療",
-  entertainment: "娯楽",
-  "clothing-beauty": "衣服・美容",
-  "insurance-taxes": "保険・税金",
-  other: "その他",
-  uncategorized: "未分類",
-};
 const yen = new Intl.NumberFormat("ja-JP", {
   style: "currency",
   currency: "JPY",
@@ -51,8 +37,6 @@ export const isSource = (account: string) =>
   ["assets", "asset", "liabilities", "liability"].includes(root(account) ?? "");
 export const category = (account: string) =>
   account.split(":")[1]?.toLowerCase() ?? "uncategorized";
-export const categoryName = (key: string) =>
-  Object.hasOwn(categoryNames, key) ? (categoryNames[key] ?? key) : key;
 export const normalizeMerchant = (s: string) =>
   s.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
 function fail(index: number, reason: string): never {
@@ -212,8 +196,15 @@ export function categories(rows: Transaction[]) {
       const key = category(p.account);
       values.set(key, (values.get(key) ?? 0) + p.amount);
     }
+  const label = distinctLabels(values.keys(), (key) =>
+    categoryName(key, "expense"),
+  );
   return [...values]
-    .map(([key, amount]) => ({ key, name: categoryName(key), amount }))
+    .map(([key, amount]) => ({
+      key,
+      name: label(key),
+      amount,
+    }))
     .sort((a, b) => b.amount - a.amount);
 }
 export function merchants(rows: Transaction[]): Merchant[] {
@@ -292,12 +283,17 @@ export function transactionCategoryOptions(rows: Transaction[]) {
       options.set(
         key,
         isExpense(posting.account)
-          ? `支出 · ${categoryName(group)}`
-          : `収入 · ${group}`,
+          ? `支出 · ${categoryName(group, "expense")}`
+          : `収入 · ${categoryName(group, "income")}`,
       );
     }
-  return [...options]
-    .map(([key, label]) => ({ key, label }))
+  const label = distinctLabels(
+    options.keys(),
+    (key) => options.get(key) ?? key,
+    (key) => key.split(":")[1] ?? key,
+  );
+  return [...options.keys()]
+    .map((key) => ({ key, label: label(key) }))
     .sort((a, b) => a.key.localeCompare(b.key));
 }
 export function matchesTransactionCategories(

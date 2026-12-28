@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { categoryName, distinctLabels } from "../utils/account-label";
 import { homeSummary } from "../utils/home";
-import { categoryName, formatYen, type Transaction } from "../utils/ledger";
+import { formatYen, type Transaction } from "../utils/ledger";
 
 const props = defineProps<{
   rows: Transaction[];
@@ -11,6 +12,12 @@ const month = defineModel<string>("month", { required: true });
 const emit = defineEmits<{ open: [report: "overview" | "balance" | "cash"] }>();
 const data = computed(() =>
   homeSummary(props.rows, month.value, props.cashAccounts),
+);
+const changeLabel = computed(() =>
+  distinctLabels(
+    data.value.changes.map((item) => item.key),
+    (key) => categoryName(key, "expense"),
+  ),
 );
 const monthOpen = ref(false);
 const index = computed(() => props.months.indexOf(month.value));
@@ -153,7 +160,7 @@ function move(offset: number) {
           </div>
         </dl>
         <p v-if="!data.balance.opening" class="mt-3 text-xs text-warning">
-          開始残高の仕訳を確認できません。
+          期首残高の仕訳を確認できません。
         </p>
       </UCard>
       <UCard>
@@ -166,7 +173,7 @@ function move(offset: number) {
             >資金の流れを見る</UButton
           >
         </div>
-        <p class="mt-3 text-sm text-muted">銀行・現金口座（開始残高を含む）</p>
+        <p class="mt-3 text-sm text-muted">預金・現金口座（期首残高を含む）</p>
         <p
           v-if="data.cashChange !== null"
           class="mt-1 break-all text-2xl font-semibold tabular-nums"
@@ -194,7 +201,7 @@ function move(offset: number) {
             :key="item.key"
             class="flex justify-between gap-3"
           >
-            <dt class="break-all">{{ categoryName(item.key) }}</dt>
+            <dt class="break-all">{{ changeLabel(item.key) }}</dt>
             <dd
               class="shrink-0 font-semibold tabular-nums"
               :class="item.change > 0 ? 'chobo-unfavorable' : 'chobo-favorable'"

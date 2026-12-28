@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  accountLabel,
+  accountLabels,
+  categoryName,
+} from "../app/utils/account-label";
+import {
   categories,
   categoryExpense,
-  categoryName,
   filterPeriod,
   merchants,
   monthly,
@@ -55,7 +59,7 @@ describe("hledger print JSON compatibility (synthetic 2.0.2 output)", () => {
     expect(categories(rows)).toEqual([
       { key: "food", name: "食費", amount: 1300 },
       { key: "uncategorized", name: "未分類", amount: 500 },
-      { key: "household", name: "日用品", amount: 100 },
+      { key: "household", name: "日用品費", amount: 100 },
     ]);
     expect(monthly(rows, "2026", "food")[1]?.categoryAmount).toBe(200);
     const split = rows.find((t) => t.categories.includes("household"));
@@ -97,9 +101,9 @@ describe("hledger print JSON compatibility (synthetic 2.0.2 output)", () => {
     expect(monthly(multiYear, "", "food", "01")).toHaveLength(2);
   });
   it("handles unknown category names including inherited object keys", () => {
-    expect(categoryName("education")).toBe("education");
-    expect(categoryName("constructor")).toBe("constructor");
-    expect(categoryName("__proto__")).toBe("__proto__");
+    expect(categoryName("education", "expense")).toBe("教育費");
+    expect(categoryName("constructor", "expense")).toBe("constructor");
+    expect(categoryName("__proto__", "expense")).toBe("__proto__");
   });
   it("distinguishes refunds and unclassified bank movements from expense", () => {
     const refund = rows[3];
@@ -192,6 +196,9 @@ it("supports distinct income and expense categories and selected posting amounts
       { account: "assets:cash", amount: 50 },
     ],
   };
+  expect(
+    transactionCategoryOptions([tx]).map((option) => option.label),
+  ).toEqual(["支出 · 食費", "支出 · その他", "収入 · その他"]);
   expect(transactionCategoryOptions([tx]).map((option) => option.key)).toEqual([
     "expense:food",
     "expense:other",
@@ -230,4 +237,41 @@ it("supports distinct income and expense categories and selected posting amounts
     hasExpense: false,
     hasIncome: true,
   });
+});
+
+it("resolves labels by full path and preserves arbitrary suffixes", () => {
+  expect(accountLabel("assets:cash")).toBe("資産 · 現金");
+  expect(accountLabel("expenses:cash")).toBe("支出 · 現金支出");
+  expect(categoryName("cash", "income")).toBe("cash");
+  expect(accountLabel("custom:cash")).toBe("custom:cash");
+  expect(accountLabel("assets:bank:Demo:food")).toBe(
+    "資産 · 預金 · Demo · food",
+  );
+  expect(accountLabel("assets:salary")).toBe("資産 · salary");
+});
+
+it("shortens labels only in scoped views and qualifies collisions locally", () => {
+  const names = [
+    "assets:bank:sample-bank",
+    "assets:investments:example:funds",
+    "assets:預金:sample-bank",
+    "custom:bank:demo",
+  ];
+  const display = accountLabels(names, true);
+  expect(display("assets:investments:example:funds")).toBe(
+    "投資資産 · example · funds",
+  );
+  expect(display("custom:bank:demo")).toBe("custom:bank:demo");
+  expect(display("assets:預金:sample-bank")).toBe("預金 · sample-bank");
+  expect(display("assets:bank:sample-bank")).toBe("預金 · sample-bank（bank）");
+  expect(new Set(names.map(display)).size).toBe(4);
+  expect(
+    accountLabels(names.slice(0, 1), true)("assets:bank:sample-bank"),
+  ).toBe("預金 · sample-bank");
+  expect(accountLabel("liabilities:cards:sample-card", true)).toBe(
+    "クレジットカード · sample-card",
+  );
+  expect(accountLabel("assets:bank:sample-bank")).toBe(
+    "資産 · 預金 · sample-bank",
+  );
 });

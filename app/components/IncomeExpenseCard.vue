@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import {
+  accountLabels,
+  categoryName,
+  distinctLabels,
+} from "../utils/account-label";
+import {
   compositionColor as color,
   compositionGradient,
 } from "../utils/composition";
-import { categoryName, formatYen, type Transaction } from "../utils/ledger";
+import { formatYen, type Transaction } from "../utils/ledger";
 import {
   type Account,
   type AccountGroup,
@@ -25,6 +30,12 @@ const emit = defineEmits<{
   drill: [item: Detail];
   category: [scope: { category: string; merchant?: string }];
 }>();
+const accountLabel = computed(() =>
+  accountLabels(
+    props.entries.map((entry) => entry.name),
+    true,
+  ),
+);
 const merchants = computed(() =>
   categoryMerchants(props.rows, !!props.expense),
 );
@@ -38,8 +49,14 @@ const scale = computed(() =>
   groups.value.reduce((max, g) => Math.max(max, Math.abs(g.amount)), 1),
 );
 const signed = computed(() => groups.value.some((g) => g.amount < 0));
+const groupLabel = computed(() =>
+  distinctLabels(
+    groups.value.map((group) => group.key),
+    (key) => categoryName(key, props.expense ? "expense" : "income"),
+  ),
+);
 function label(group: AccountGroup) {
-  return props.expense ? categoryName(group.key) : group.key;
+  return groupLabel.value(group.key);
 }
 function groupDrill(group: AccountGroup, merchant?: CategoryMerchant) {
   if (props.expense)
@@ -52,7 +69,7 @@ function groupDrill(group: AccountGroup, merchant?: CategoryMerchant) {
 }
 function accountDrill(entry: Account) {
   emit("drill", {
-    name: `${props.title} · ${entry.name} · ${formatYen(entry.amount)}`,
+    name: `${props.title} · ${accountLabel.value(entry.name)} · ${formatYen(entry.amount)}`,
     ids: entry.ids,
   });
 }
@@ -169,17 +186,31 @@ function hasDetails(group: AccountGroup) {
               />
             </button>
           </div>
-          <details v-if="hasDetails(group)" class="mt-2 text-xs text-muted">
+          <p
+            v-if="!hasDetails(group)"
+            class="mt-2 break-all text-xs text-muted"
+          >
+            {{ group.accounts[0]?.name }}
+          </p>
+          <details v-else class="mt-2 text-xs text-muted">
             <summary class="cursor-pointer">勘定科目の内訳</summary>
             <button
               v-for="entry in group.accounts"
               :key="entry.name"
               type="button"
               class="flex w-full items-center justify-between gap-2 py-2 text-left hover:bg-muted/40"
-              :aria-label="`${entry.name}の${uiCopy.viewDetails}`"
+              :aria-label="`${accountLabel(entry.name)} ${entry.name}の${uiCopy.viewDetails}`"
               @click="accountDrill(entry)"
             >
-              <span class="min-w-0 break-all">{{ entry.name }}</span>
+              <span class="min-w-0 break-all"
+                ><AccountCaption :label="accountLabel(entry.name)" /><span
+                  v-if="entry.name !== accountLabel(entry.name)"
+                  class="block text-xs text-muted"
+                  >{{
+                    entry.name
+                  }}</span
+                ></span
+              >
               <span class="shrink-0 tabular-nums">{{
                 formatYen(entry.amount)
               }}</span>

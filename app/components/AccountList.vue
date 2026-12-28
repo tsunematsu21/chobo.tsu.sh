@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { UCard } from "#components";
+import { accountLabels } from "../utils/account-label";
 import { compositionColor, compositionGradient } from "../utils/composition";
 import { formatYen, type Transaction } from "../utils/ledger";
 import {
@@ -13,6 +14,7 @@ import { uiCopy } from "../utils/ui-copy";
 
 const props = defineProps<{
   title: string;
+  omitRoot?: boolean;
   entries: Account[];
   rows: Transaction[];
   kind: "balance" | "cash";
@@ -34,6 +36,12 @@ const rowIndex = computed(
   () => new Map(props.rows.map((row) => [row.id, row])),
 );
 const scope = computed(() => new Set(props.selected ?? []));
+const accountLabel = computed(() =>
+  accountLabels(
+    props.entries.map((entry) => entry.name),
+    props.omitRoot,
+  ),
+);
 const merchants = computed(
   () =>
     new Map(
@@ -45,7 +53,7 @@ const merchants = computed(
 );
 function drill(entry: Account, merchant?: CategoryMerchant) {
   emit("drill", {
-    name: `${props.title} · ${entry.name || uiCopy.unallocated}${merchant ? ` · ${merchant.name}` : ""} · ${formatYen(merchant?.amount ?? entry.amount)}`,
+    name: `${props.title} · ${accountLabel.value(entry.name) || uiCopy.unallocated}${merchant ? ` · ${merchant.name}` : ""} · ${formatYen(merchant?.amount ?? entry.amount)}`,
     ids: merchant?.ids ?? entry.ids,
   });
 }
@@ -98,10 +106,10 @@ const scale = computed(() => {
           v-if="hidden"
           class="grid size-9 shrink-0 cursor-pointer place-items-center self-start mt-1"
           ><span class="sr-only"
-            >{{ entry.name || "配分不可" }}のグラフ表示</span
+            >{{ accountLabel(entry.name) || "配分不可" }}のグラフ表示</span
           ><input
             type="checkbox"
-            :aria-label="`${entry.name || '配分不可'}のグラフ表示`"
+            :aria-label="`${accountLabel(entry.name) || '配分不可'}のグラフ表示`"
             class="size-4 shrink-0 accent-primary"
             :checked="!hidden.has(entry.name)"
             @change="
@@ -127,13 +135,20 @@ const scale = computed(() => {
                     colors?.get(entry.name) ?? compositionColor(index),
                 }"
               />
-              <span class="min-w-0 flex-1 break-all">{{
-                entry.name || uiCopy.unallocated
-              }}</span>
+              <span class="min-w-0 flex-1 break-words [overflow-wrap:anywhere]"
+                ><AccountCaption
+                  :label="accountLabel(entry.name) || uiCopy.unallocated"
+                /></span
+              >
               <span v-if="percentages" class="text-xs text-muted"
                 >{{ percentages[index] }}%</span
               >
-              <span class="tabular-nums">{{ formatYen(entry.amount) }}</span>
+              <span
+                class="shrink-0 font-semibold tabular-nums text-highlighted"
+                >{{
+                  formatYen(entry.amount)
+                }}</span
+              >
               <UIcon
                 name="i-lucide-chevron-down"
                 class="size-4 shrink-0 text-muted group-open:rotate-180"
@@ -165,6 +180,9 @@ const scale = computed(() => {
             </span>
           </summary>
           <div class="mt-3 rounded-lg bg-muted/40 p-3">
+            <p v-if="entry.name" class="mb-2 break-all text-xs text-muted">
+              {{ entry.name }}
+            </p>
             <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h4 class="text-xs font-medium text-muted">
                 取引先別 · {{ entry.ids.length }}件の取引
