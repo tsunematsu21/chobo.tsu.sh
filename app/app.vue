@@ -41,8 +41,19 @@ const views: { id: View; label: string; icon: string }[] = [
   { id: "transactions", label: "取引一覧", icon: "i-lucide-list" },
 ];
 const colorMode = useColorMode();
-function toggleTheme() {
-  colorMode.preference = colorMode.value === "dark" ? "light" : "dark";
+const themeMenuOpen = ref(false);
+const themes = [
+  { value: "light", label: "ライト", icon: "i-lucide-sun" },
+  { value: "dark", label: "ダーク", icon: "i-lucide-moon" },
+  { value: "system", label: "システム設定に従う", icon: "i-lucide-monitor" },
+] as const;
+const selectedTheme = computed(
+  () =>
+    themes.find((theme) => theme.value === colorMode.preference) ?? themes[2],
+);
+function selectTheme(value: (typeof themes)[number]["value"]) {
+  colorMode.preference = value;
+  themeMenuOpen.value = false;
 }
 const rows = shallowRef<Transaction[]>([]);
 const loaded = ref(false);
@@ -381,19 +392,38 @@ function toggle(id: number) {
             </button>
           </nav>
           <div class="flex shrink-0 items-center gap-1 sm:gap-2">
-            <UButton
-              :icon="
-                colorMode.value === 'dark' ? 'i-lucide-sun' : 'i-lucide-moon'
-              "
-              :aria-label="
-                colorMode.value === 'dark'
-                  ? 'ライトモードに切り替える'
-                  : 'ダークモードに切り替える'
-              "
-              color="neutral"
-              variant="ghost"
-              @click="toggleTheme"
-            />
+            <UPopover
+              v-model:open="themeMenuOpen"
+              :content="{ align: 'end', sideOffset: 8 }"
+            >
+              <UButton
+                :icon="selectedTheme.icon"
+                :aria-label="`テーマを変更（${selectedTheme.label}）`"
+                color="neutral"
+                variant="ghost"
+              />
+              <template #content>
+                <fieldset class="w-52 space-y-1 p-2" aria-label="表示テーマ">
+                  <p class="px-2 py-1 text-xs font-medium text-muted">テーマ</p>
+                  <button
+                    v-for="theme in themes"
+                    :key="theme.value"
+                    type="button"
+                    class="chobo-segment flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left text-sm"
+                    :aria-pressed="selectedTheme.value === theme.value"
+                    @click="selectTheme(theme.value)"
+                  >
+                    <UIcon :name="theme.icon" class="size-4 shrink-0" />
+                    <span class="flex-1">{{ theme.label }}</span>
+                    <UIcon
+                      v-if="selectedTheme.value === theme.value"
+                      name="i-lucide-check"
+                      class="size-4 shrink-0 text-primary"
+                    />
+                  </button>
+                </fieldset>
+              </template>
+            </UPopover>
             <UPopover
               v-if="loaded"
               v-model:open="fileMenuOpen"
@@ -565,6 +595,12 @@ function toggle(id: number) {
               {{ reportTitle }}
             </h2>
           </div>
+          <h2
+            v-else-if="view === 'transactions'"
+            class="text-2xl font-semibold tracking-tight"
+          >
+            取引一覧
+          </h2>
           <HomeDashboard
             v-if="view === 'home'"
             v-model:month="homeMonth"
@@ -787,12 +823,9 @@ function toggle(id: number) {
             aria-label="取引一覧"
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 class="text-2xl font-semibold tracking-tight">取引一覧</h2>
-                <p class="mt-1 text-xs text-muted">
-                  {{ filteredTransactions.length }}件 · 選択して仕訳を展開
-                </p>
-              </div>
+              <p class="text-xs text-muted">
+                {{ filteredTransactions.length }}件 · 選択して仕訳を展開
+              </p>
               <UButton
                 v-if="
                   detail ||
