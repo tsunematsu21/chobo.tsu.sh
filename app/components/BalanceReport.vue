@@ -13,6 +13,7 @@ defineEmits<{ drill: [item: Detail] }>();
 const difference = computed(
   () => props.report.net - props.report.equity - props.report.result,
 );
+const months = computed(() => props.report.history.map((m) => m.month));
 </script>
 <template>
   <section class="space-y-4" aria-label="資産・負債">
@@ -36,7 +37,7 @@ const difference = computed(
         v-if="detailed"
         kind="balance"
         :rows="rows"
-        :months="report.history.map((m) => m.month)"
+        :months="months"
         :groups="[
           report.groups[0]?.entries ?? [],
           report.groups[1]?.entries ?? [],

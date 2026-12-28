@@ -4,7 +4,7 @@ import { monthKeys, type Range } from "../utils/period";
 import type { cashFlow, Detail } from "../utils/statements";
 import { uiCopy } from "../utils/ui-copy";
 
-defineProps<{
+const props = defineProps<{
   report: ReturnType<typeof cashFlow>;
   rows: Transaction[];
   accounts: string[];
@@ -14,6 +14,7 @@ defineProps<{
   detailed?: boolean;
 }>();
 defineEmits<{ drill: [item: Detail] }>();
+const months = computed(() => monthKeys(props.range));
 </script>
 <template>
   <section class="space-y-4" aria-label="資金の流れ">
@@ -37,7 +38,7 @@ defineEmits<{ drill: [item: Detail] }>();
         v-if="detailed"
         kind="cash"
         :rows="rows"
-        :months="monthKeys(range)"
+        :months="months"
         :groups="[report.inflows, report.outflows]"
         :selected="selected"
         @drill="$emit('drill', $event)"
