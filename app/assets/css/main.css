@@ -139,10 +139,20 @@
   color: var(--chobo-unfavorable);
 }
 
+/* Reserve the space of a traditional scrollbar, including on short pages. */
+html {
+  scrollbar-gutter: stable;
+}
+@supports not (scrollbar-gutter: stable) {
+  html {
+    overflow-y: scroll;
+  }
+}
+
 /* Keep the two mobile navigation levels adjacent and leave the final
    content and keyboard-focus targets above the dock and safe area. */
 :root {
-  --chobo-main-dock: 4.25rem;
+  --chobo-main-dock: 0px;
   --chobo-sub-dock: 3.75rem;
   --chobo-dock-clearance: calc(
     var(--chobo-main-dock) +
@@ -150,14 +160,36 @@
     1rem
   );
 }
+html:has(.chobo-subpage-dock, .chobo-return-dock) {
+  --chobo-dock-clearance: calc(
+    var(--chobo-main-dock) +
+    var(--chobo-sub-dock) +
+    env(safe-area-inset-bottom, 0px) +
+    1rem
+  );
+}
+html:has(.chobo-return-dock) {
+  scroll-padding-bottom: var(--chobo-dock-clearance);
+}
+.chobo-return-dock {
+  position: fixed;
+  margin: 0;
+  z-index: 20;
+  inset-inline: 0;
+  bottom: calc(var(--chobo-main-dock) + env(safe-area-inset-bottom, 0px));
+  height: var(--chobo-sub-dock);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  background: var(--ui-bg);
+  border-top: 1px solid var(--ui-border);
+  box-shadow: 0 -4px 16px rgb(0 0 0 / 7%);
+}
 @media (width < 64rem) {
-  html:has(.chobo-subpage-dock) {
-    --chobo-dock-clearance: calc(
-      var(--chobo-main-dock) +
-      var(--chobo-sub-dock) +
-      env(safe-area-inset-bottom, 0px) +
-      1rem
-    );
+  :root {
+    --chobo-main-dock: 4.25rem;
   }
   .chobo-page-nav {
     height: calc(var(--chobo-main-dock) + env(safe-area-inset-bottom, 0px));
@@ -165,7 +197,7 @@
   .chobo-page-nav::before {
     bottom: calc(4px + env(safe-area-inset-bottom, 0px));
   }
-  html:has(.chobo-subpage-dock) .chobo-page-nav {
+  html:has(.chobo-subpage-dock, .chobo-return-dock) .chobo-page-nav {
     box-shadow: none;
   }
   .chobo-subpage-dock {
@@ -192,15 +224,8 @@
   .chobo-loaded-content {
     padding-bottom: 1.25rem;
   }
-}
-
-/* Reserve the space of a traditional scrollbar, including on short pages. */
-html {
-  scrollbar-gutter: stable;
-}
-@supports not (scrollbar-gutter: stable) {
-  html {
-    overflow-y: scroll;
+  .chobo-loaded-content:has(.chobo-return-dock) {
+    padding-bottom: var(--chobo-dock-clearance);
   }
 }
 

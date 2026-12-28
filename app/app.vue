@@ -669,14 +669,15 @@ function toggle(id: number) {
             :cash-accounts="cashAccounts"
             @open="openReport"
           />
-          <UButton
-            v-if="origin"
-            variant="soft"
-            icon="i-lucide-arrow-left"
-            @click="returnToReport"
-          >
-            {{ origin.title }}に戻る
-          </UButton>
+          <div v-if="origin" class="chobo-return-dock">
+            <UButton
+              class="min-h-11 max-w-full justify-center rounded-full px-4 text-center"
+              icon="i-lucide-arrow-left"
+              @click="returnToReport"
+            >
+              {{ origin.title }}に戻る
+            </UButton>
+          </div>
           <PeriodFilter
             v-if="view !== 'home' && limits.latest"
             v-model:range="range"
