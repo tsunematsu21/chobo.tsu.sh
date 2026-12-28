@@ -14,7 +14,6 @@
   --chobo-expense: #b66f59;
   --chobo-favorable: #366b5d;
   --chobo-unfavorable: #a05037;
-  --chobo-subpage-selected: #e2e9ec;
   --ui-primary: #36566d;
   --ui-success: #366b5d;
   --ui-error: #a34d3e;
@@ -45,7 +44,6 @@
   --chobo-expense: #d69b83;
   --chobo-favorable: #96c9b4;
   --chobo-unfavorable: #e2ac92;
-  --chobo-subpage-selected: #354951;
   --ui-primary: #abc6d5;
   --ui-success: #96c9b4;
   --ui-error: #e8aa93;
@@ -83,15 +81,45 @@
   background-color: var(--ui-bg-elevated);
 }
 .chobo-page[aria-current="page"] {
-  background-color: var(--ui-primary);
+  background-color: transparent;
   color: var(--ui-text-inverted);
   font-weight: 700;
 }
 .chobo-subpage[aria-pressed="true"] {
-  background-color: var(--chobo-subpage-selected);
+  background-color: transparent;
   color: var(--ui-primary);
-  border-color: var(--ui-primary);
   font-weight: 700;
+}
+/* The two navigation levels use distinct moving indicators.
+   Content and financial charts remain still. */
+.chobo-page-nav::before,
+.chobo-subpage-nav::before {
+  position: absolute;
+  content: "";
+  pointer-events: none;
+  background-color: var(--ui-primary);
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.chobo-page-nav::before {
+  inset-block: 4px;
+  left: 2px;
+  width: calc(20% - 4px);
+  border-radius: 0.5rem;
+  transform: translateX(calc(var(--page-index) * (100% + 4px)));
+}
+.chobo-subpage-nav::before {
+  bottom: 0;
+  left: 8px;
+  width: calc(50% - 10px);
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  transform: translateX(calc(var(--subpage-index) * (100% + 4px)));
+}
+@media (prefers-reduced-motion: reduce) {
+  .chobo-page-nav::before,
+  .chobo-subpage-nav::before {
+    transition: none;
+  }
 }
 .chobo-segment[aria-pressed="true"] {
   background-color: var(--ui-bg);

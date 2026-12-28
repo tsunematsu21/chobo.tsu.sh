@@ -145,7 +145,7 @@ function toggle(name: string, checked: boolean) {
             表示中の{{ amountLabel }}
           </p>
           <p class="mt-1 text-lg font-semibold tabular-nums">
-            {{ formatYen(displayed) }}
+            <AnimatedYen :value="displayed" />
             <span
               v-if="visible.length !== series.length"
               class="text-xs font-normal text-muted"
@@ -162,7 +162,7 @@ function toggle(name: string, checked: boolean) {
             :height="260"
             :format="compactYen"
             :legend="false"
-            :transition="false"
+            :transition="true"
             :aria-label="`${currentLabel}の${kind === 'balance' ? '月末残高推移（勘定科目別）' : '月別推移（相手勘定科目別）'}`"
           />
           <p v-else class="py-8 text-center text-sm text-muted">

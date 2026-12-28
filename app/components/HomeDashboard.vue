@@ -85,19 +85,19 @@ function move(offset: number) {
                   : 'text-highlighted'
             "
           >
-            {{ formatYen(data.summary.net) }}
+            <AnimatedYen :value="data.summary.net" />
           </p>
           <dl class="mt-5 grid grid-cols-2 gap-3 border-t border-default pt-4">
             <div>
               <dt class="text-sm text-muted">収入</dt>
               <dd class="break-all text-xl font-semibold tabular-nums">
-                {{ formatYen(data.summary.income) }}
+                <AnimatedYen :value="data.summary.income" />
               </dd>
             </div>
             <div>
               <dt class="text-sm text-muted">支出</dt>
               <dd class="break-all text-xl font-semibold tabular-nums">
-                {{ formatYen(data.summary.expense) }}
+                <AnimatedYen :value="data.summary.expense" />
               </dd>
             </div>
           </dl>
@@ -118,19 +118,19 @@ function move(offset: number) {
         <p
           class="mt-1 break-all text-3xl font-semibold text-highlighted tabular-nums"
         >
-          {{ formatYen(data.balance.net) }}
+          <AnimatedYen :value="data.balance.net" />
         </p>
         <dl class="mt-5 grid grid-cols-2 gap-3 border-t border-default pt-4">
           <div>
             <dt class="text-sm text-muted">資産</dt>
             <dd class="break-all text-xl font-semibold tabular-nums">
-              {{ formatYen(data.balance.assets) }}
+              <AnimatedYen :value="data.balance.assets" />
             </dd>
           </div>
           <div>
             <dt class="text-sm text-muted">負債</dt>
             <dd class="break-all text-xl font-semibold tabular-nums">
-              {{ formatYen(data.balance.liabilities) }}
+              <AnimatedYen :value="data.balance.liabilities" />
             </dd>
           </div>
         </dl>
@@ -153,7 +153,7 @@ function move(offset: number) {
           v-if="data.cashChange !== null"
           class="mt-1 break-all text-2xl font-semibold tabular-nums"
         >
-          {{ formatYen(data.cashChange) }}
+          <AnimatedYen :value="data.cashChange" />
         </p>
         <p v-else class="mt-2 text-muted">
           {{

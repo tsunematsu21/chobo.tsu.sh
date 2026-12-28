@@ -197,7 +197,7 @@ function setMatching(checked: boolean) {
           表示中の{{ flow === "expense" ? "純支出" : "純収入" }}
         </p>
         <p class="mt-1 text-lg font-semibold tabular-nums">
-          {{ formatYen(displayedTotal) }}
+          <AnimatedYen :value="displayedTotal" />
           <span v-if="partial" class="text-xs font-normal text-muted"
             >／ {{ formatYen(total) }}（全体）</span
           >
@@ -212,7 +212,7 @@ function setMatching(checked: boolean) {
           :height="260"
           :format="compactYen"
           :legend="false"
-          :transition="false"
+          :transition="true"
           :aria-label="`${byMerchant ? '取引先別' : 'カテゴリ別'}の月別${flowLabel}`"
         />
         <p v-else class="py-12 text-center text-sm text-muted">

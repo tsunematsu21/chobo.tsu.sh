@@ -49,18 +49,18 @@ defineEmits<{ drill: [item: Detail] }>();
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <MetricCard
             label="入金"
-            :value="formatYen(report.inflow)"
+            :value="report.inflow"
             icon="i-lucide-banknote-arrow-down"
           />
           <MetricCard
             label="出金"
-            :value="formatYen(report.outflow)"
+            :value="report.outflow"
             icon="i-lucide-banknote-arrow-up"
           />
           <MetricCard
             class="col-span-2 sm:col-span-1"
             label="差引増減"
-            :value="formatYen(report.net)"
+            :value="report.net"
             icon="i-lucide-wallet"
           />
         </div>

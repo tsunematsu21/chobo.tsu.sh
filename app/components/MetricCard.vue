@@ -1,7 +1,7 @@
 <script setup lang="ts">
 defineProps<{
   label: string;
-  value: string;
+  value: number;
   icon: string;
   tone?: "positive" | "negative" | "neutral";
 }>();
@@ -33,7 +33,7 @@ defineProps<{
             : 'text-highlighted'
       "
     >
-      {{ value }}
+      <AnimatedYen :value="value" />
     </p>
   </UCard>
 </template>

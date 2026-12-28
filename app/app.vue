@@ -51,7 +51,11 @@ const fileName = ref("");
 const loading = ref(false);
 const error = ref("");
 const fileInput = ref<HTMLInputElement>();
+const fileMenuOpen = ref(false);
 const view = ref<View>("home");
+const pageIndex = computed(() =>
+  views.findIndex((tab) => tab.id === view.value),
+);
 const homeMonth = ref("");
 const reportTab = ref<"overview" | "analysis">("overview");
 const limits = computed(() => defaults(rows.value));
@@ -220,6 +224,7 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   reportTab.value = "overview";
 }
 function clear() {
+  fileMenuOpen.value = false;
   loadVersion += 1;
   loading.value = false;
   priorRange.value = undefined;
@@ -233,6 +238,7 @@ function clear() {
   demo.value = false;
   error.value = "";
   if (fileInput.value) fileInput.value.value = "";
+  void nextTick(() => document.getElementById("ledger-upload-button")?.focus());
 }
 function showDemo() {
   loadVersion += 1;
@@ -266,6 +272,7 @@ async function loadFile(event: Event) {
   }
 }
 function navigate(next: View) {
+  if (view.value === next) return;
   resetFilters();
   view.value = next;
   reportTab.value = "overview";
@@ -280,6 +287,7 @@ function openReport(next: "overview" | "balance" | "cash") {
   navigate(next);
 }
 function navigateReport(next: "overview" | "analysis") {
+  if (reportTab.value === next) return;
   resetFilters();
   reportTab.value = next;
   windowTop();
@@ -332,22 +340,24 @@ function toggle(id: number) {
     <div class="min-h-dvh bg-[var(--chobo-paper)] text-default">
       <header class="border-b border-default bg-default">
         <div
-          class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-8"
+          class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-8 sm:py-4"
         >
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2 sm:gap-3">
             <div
-              class="grid size-10 place-items-center rounded-xl bg-primary/10 text-primary"
+              class="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary sm:size-10 sm:rounded-xl"
             >
-              <UIcon name="i-lucide-book-open" class="size-6" />
+              <UIcon name="i-lucide-book-open" class="size-5 sm:size-6" />
             </div>
             <div>
               <h1 class="text-xl font-bold tracking-tight">
                 chobo<span class="text-primary">.</span>
               </h1>
-              <p class="text-xs text-muted">帳簿を、見やすく。</p>
+              <p class="hidden text-xs text-muted sm:block">
+                帳簿を、見やすく。
+              </p>
             </div>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1 sm:gap-2">
             <UButton
               :icon="
                 colorMode.value === 'dark' ? 'i-lucide-sun' : 'i-lucide-moon'
@@ -361,25 +371,72 @@ function toggle(id: number) {
               variant="ghost"
               @click="toggleTheme"
             />
-            <UBadge color="neutral" variant="subtle"
-              ><UIcon name="i-lucide-shield-check" class="size-4" />
-              端末内処理</UBadge
-            >
-            <UButton
+            <UBadge color="neutral" variant="subtle" title="端末内処理">
+              <UIcon name="i-lucide-shield-check" class="size-4" />
+              <span class="sr-only sm:not-sr-only">端末内処理</span>
+            </UBadge>
+            <UPopover
               v-if="loaded"
-              icon="i-lucide-upload"
-              color="neutral"
-              variant="outline"
-              :loading="loading"
-              @click="fileInput?.click()"
-              >ファイル変更</UButton
+              v-model:open="fileMenuOpen"
+              :content="{ align: 'end', sideOffset: 8 }"
             >
+              <UButton
+                icon="i-lucide-file-check"
+                trailing-icon="i-lucide-chevron-down"
+                color="neutral"
+                variant="outline"
+                :loading="loading"
+                >{{
+                  demo ? "架空データ" : "ファイル"
+                }}</UButton
+              >
+              <template #content>
+                <div class="w-[min(20rem,calc(100vw-2rem))] space-y-3 p-4">
+                  <div class="space-y-1">
+                    <p class="text-xs text-muted">読み込み中のファイル</p>
+                    <p class="break-all text-sm font-semibold">
+                      {{ fileName }}
+                    </p>
+                    <div class="flex items-center gap-2 text-xs text-muted">
+                      <span>{{ rows.length }} 件</span>
+                      <UBadge v-if="demo" color="warning" variant="subtle"
+                        >架空データ</UBadge
+                      >
+                    </div>
+                  </div>
+                  <p class="text-xs leading-5 text-muted">
+                    端末内だけで処理しています。再読み込みするとデータは消えます。
+                  </p>
+                  <div
+                    class="flex flex-wrap items-center justify-between gap-2 border-t border-default pt-3"
+                  >
+                    <UButton
+                      color="neutral"
+                      variant="outline"
+                      icon="i-lucide-upload"
+                      @click="
+                        fileMenuOpen = false;
+                        fileInput?.click();
+                      "
+                      >ファイル変更</UButton
+                    >
+                    <UButton
+                      color="neutral"
+                      variant="ghost"
+                      icon="i-lucide-x"
+                      @click="clear"
+                      >ファイルを閉じる</UButton
+                    >
+                  </div>
+                </div>
+              </template>
+            </UPopover>
           </div>
         </div>
       </header>
       <main
-        class="mx-auto max-w-7xl px-4 sm:px-8 sm:py-9"
-        :class="loaded ? 'py-4' : 'py-6'"
+        class="mx-auto max-w-7xl px-4 sm:px-8"
+        :class="loaded ? 'py-3 sm:py-5' : 'py-6 sm:py-9'"
       >
         <input
           ref="fileInput"
@@ -423,6 +480,7 @@ function toggle(id: number) {
                 </p>
               </div>
               <UButton
+                id="ledger-upload-button"
                 size="xl"
                 icon="i-lucide-upload"
                 :loading="loading"
@@ -455,46 +513,18 @@ function toggle(id: number) {
             </div>
           </UCard>
         </div>
-        <div v-else class="space-y-4 sm:space-y-6">
-          <div
-            class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-default bg-elevated/50 px-3 py-2.5 text-sm"
-          >
-            <div class="flex min-w-0 items-center gap-2">
-              <UIcon
-                name="i-lucide-file-check"
-                class="size-5 shrink-0 text-primary"
-              /><span class="truncate font-medium">{{ fileName }}</span
-              ><UBadge v-if="demo" color="warning" variant="subtle"
-                >架空データ</UBadge
-              ><span class="shrink-0 text-xs text-muted"
-                >{{ rows.length }} 件</span
-              >
-            </div>
-            <UButton
-              color="neutral"
-              variant="ghost"
-              size="sm"
-              icon="i-lucide-x"
-              @click="clear"
-              >閉じる</UButton
-            >
-          </div>
-          <p v-if="!demo" class="flex items-center gap-2 text-xs text-muted">
-            <UIcon name="i-lucide-info" class="size-4 shrink-0" />
-            再読み込みするとデータが消えます。必要な場合はファイルを開き直してください。
-          </p>
-          <div
-            class="overflow-hidden rounded-xl border border-default bg-muted/40"
-          >
+        <div v-else class="space-y-3 sm:space-y-5">
+          <div class="rounded-xl border border-default bg-muted/40">
             <nav
               aria-label="ダッシュボード画面"
-              class="grid grid-cols-5 gap-1 p-1"
+              class="chobo-page-nav relative grid grid-cols-5"
+              :style="{ '--page-index': pageIndex }"
             >
               <button
                 v-for="tab in views"
                 :key="tab.id"
                 type="button"
-                class="chobo-page flex flex-col items-center justify-center gap-1 rounded-lg px-0.5 py-2.5 text-[10px] font-medium min-[380px]:text-xs sm:flex-row sm:text-sm"
+                class="chobo-page relative z-10 mx-0.5 my-1 flex flex-col items-center justify-center gap-1 whitespace-nowrap rounded-lg py-2.5 text-[10px] font-medium min-[380px]:text-[11px] sm:flex-row sm:text-sm"
                 :aria-current="view === tab.id ? 'page' : undefined"
                 @click="navigate(tab.id)"
               >
@@ -504,11 +534,12 @@ function toggle(id: number) {
             <nav
               v-if="view !== 'transactions' && view !== 'home'"
               aria-label="サブページ"
-              class="flex gap-1 border-t border-default bg-default p-1"
+              class="chobo-subpage-nav relative flex gap-1 rounded-b-xl border-t border-default bg-default px-2"
+              :style="{ '--subpage-index': reportTab === 'overview' ? 0 : 1 }"
             >
               <button
                 type="button"
-                class="chobo-subpage flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium"
+                class="chobo-subpage relative z-10 flex flex-1 items-center justify-center rounded-md px-3 py-2.5 text-sm font-medium"
                 :aria-pressed="reportTab === 'overview'"
                 @click="navigateReport('overview')"
               >
@@ -516,11 +547,11 @@ function toggle(id: number) {
               </button>
               <button
                 type="button"
-                class="chobo-subpage flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium"
+                class="chobo-subpage relative z-10 flex flex-1 items-center justify-center rounded-md px-3 py-2.5 text-sm font-medium"
                 :aria-pressed="reportTab === 'analysis'"
                 @click="navigateReport('analysis')"
               >
-                <UIcon name="i-lucide-chart-column" class="size-4" />詳細分析
+                詳細分析
               </button>
             </nav>
           </div>
@@ -577,18 +608,18 @@ function toggle(id: number) {
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <MetricCard
                 label="収入"
-                :value="formatYen(summary.income)"
+                :value="summary.income"
                 icon="i-lucide-banknote-arrow-down"
               />
               <MetricCard
                 label="支出"
-                :value="formatYen(summary.expense)"
+                :value="summary.expense"
                 icon="i-lucide-banknote-arrow-up"
               />
               <MetricCard
                 class="col-span-2 sm:col-span-1"
                 label="収支"
-                :value="formatYen(summary.net)"
+                :value="summary.net"
                 icon="i-lucide-wallet"
                 :tone="
                   summary.net > 0
@@ -643,7 +674,7 @@ function toggle(id: number) {
                 :colors="['var(--chobo-income)', 'var(--chobo-expense)']"
                 :height="260"
                 :format="compactYen"
-                :transition="false"
+                :transition="true"
                 aria-label="月別の収入と支出"
               />
               <p v-else class="py-8 text-center text-sm text-muted">

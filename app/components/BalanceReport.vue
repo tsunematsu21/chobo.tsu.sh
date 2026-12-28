@@ -55,18 +55,18 @@ const difference = computed(
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <MetricCard
             label="資産"
-            :value="formatYen(report.assets)"
+            :value="report.assets"
             icon="i-lucide-wallet"
           />
           <MetricCard
             label="負債"
-            :value="formatYen(report.liabilities)"
+            :value="report.liabilities"
             icon="i-lucide-credit-card"
           />
           <MetricCard
             class="col-span-2 sm:col-span-1"
             label="帳簿上の純資産"
-            :value="formatYen(report.net)"
+            :value="report.net"
             icon="i-lucide-scale"
           />
         </div>
