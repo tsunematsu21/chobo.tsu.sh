@@ -58,6 +58,10 @@ const pageIndex = computed(() =>
 );
 const homeMonth = ref("");
 const reportTab = ref<"overview" | "analysis">("overview");
+const reportTitle = computed(
+  () =>
+    `${views.find((tab) => tab.id === view.value)?.label ?? ""}の${reportTab.value === "overview" ? "概要" : "詳細分析"}`,
+);
 const limits = computed(() => defaults(rows.value));
 const range = ref<Range>(limits.value.range);
 const priorRange = ref<Range>();
@@ -338,11 +342,13 @@ function toggle(id: number) {
 <template>
   <UApp>
     <div class="min-h-dvh bg-[var(--chobo-paper)] text-default">
-      <header class="border-b border-default bg-default">
+      <header
+        class="border-b border-default bg-default lg:sticky lg:top-0 lg:z-30 lg:h-[4.5rem]"
+      >
         <div
-          class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-8 sm:py-4"
+          class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-8 sm:py-4 lg:h-full lg:flex-nowrap lg:py-0"
         >
-          <div class="flex items-center gap-2 sm:gap-3">
+          <div class="flex shrink-0 items-center gap-2 sm:gap-3">
             <div
               class="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary sm:size-10 sm:rounded-xl"
             >
@@ -357,7 +363,24 @@ function toggle(id: number) {
               </p>
             </div>
           </div>
-          <div class="flex items-center gap-1 sm:gap-2">
+          <nav
+            v-if="loaded"
+            aria-label="ダッシュボード画面"
+            class="chobo-page-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-default bg-default pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.07)] lg:relative lg:inset-auto lg:z-auto lg:min-w-0 lg:flex-1 lg:max-w-[39rem] lg:rounded-xl lg:border lg:bg-muted/40 lg:pb-0 lg:shadow-none"
+            :style="{ '--page-index': pageIndex }"
+          >
+            <button
+              v-for="tab in views"
+              :key="tab.id"
+              type="button"
+              class="chobo-page relative z-10 mx-0.5 my-1 flex flex-col items-center justify-center gap-1 whitespace-nowrap rounded-lg py-2.5 text-[10px] font-medium min-[380px]:text-[11px] lg:flex-row lg:text-xs xl:text-sm"
+              :aria-current="view === tab.id ? 'page' : undefined"
+              @click="navigate(tab.id)"
+            >
+              <UIcon :name="tab.icon" class="size-4" /> {{ tab.label }}
+            </button>
+          </nav>
+          <div class="flex shrink-0 items-center gap-1 sm:gap-2">
             <UButton
               :icon="
                 colorMode.value === 'dark' ? 'i-lucide-sun' : 'i-lucide-moon'
@@ -436,7 +459,7 @@ function toggle(id: number) {
       </header>
       <main
         class="mx-auto max-w-7xl px-4 sm:px-8"
-        :class="loaded ? 'py-3 sm:py-5' : 'py-6 sm:py-9'"
+        :class="loaded ? 'chobo-loaded-content pt-3 sm:pt-5' : 'py-6 sm:py-9'"
       >
         <input
           ref="fileInput"
@@ -514,27 +537,24 @@ function toggle(id: number) {
           </UCard>
         </div>
         <div v-else class="space-y-3 sm:space-y-5">
-          <div class="rounded-xl border border-default bg-muted/40">
-            <nav
-              aria-label="ダッシュボード画面"
-              class="chobo-page-nav relative grid grid-cols-5"
-              :style="{ '--page-index': pageIndex }"
-            >
-              <button
-                v-for="tab in views"
-                :key="tab.id"
-                type="button"
-                class="chobo-page relative z-10 mx-0.5 my-1 flex flex-col items-center justify-center gap-1 whitespace-nowrap rounded-lg py-2.5 text-[10px] font-medium min-[380px]:text-[11px] sm:flex-row sm:text-sm"
-                :aria-current="view === tab.id ? 'page' : undefined"
-                @click="navigate(tab.id)"
+          <div
+            v-if="view !== 'transactions' && view !== 'home'"
+            class="flex flex-wrap items-end gap-x-8 gap-y-2"
+          >
+            <div>
+              <h2 class="text-2xl font-semibold tracking-tight">
+                {{ reportTitle }}
+              </h2>
+              <p
+                v-if="view === 'overview' && reportTab === 'overview'"
+                class="mt-1 text-xs text-muted"
               >
-                <UIcon :name="tab.icon" class="size-4" /> {{ tab.label }}
-              </button>
-            </nav>
+                {{ summary.count }} 件の取引
+              </p>
+            </div>
             <nav
-              v-if="view !== 'transactions' && view !== 'home'"
               aria-label="サブページ"
-              class="chobo-subpage-nav relative flex gap-1 rounded-b-xl border-t border-default bg-default px-2"
+              class="chobo-subpage-nav relative flex w-full gap-1 border-b border-default px-2 sm:w-60"
               :style="{ '--subpage-index': reportTab === 'overview' ? 0 : 1 }"
             >
               <button
@@ -601,10 +621,6 @@ function toggle(id: number) {
             class="space-y-5"
             aria-label="収支の概要"
           >
-            <div class="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 class="text-2xl font-semibold tracking-tight">収支の概要</h2>
-              <p class="text-xs text-muted">{{ summary.count }} 件の取引</p>
-            </div>
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <MetricCard
                 label="収入"
@@ -750,14 +766,9 @@ function toggle(id: number) {
             class="space-y-5"
             aria-label="収支の詳細分析"
           >
-            <div>
-              <h2 class="text-2xl font-semibold tracking-tight">
-                収支の詳細分析
-              </h2>
-              <p class="mt-1 text-sm text-muted">
-                収入・支出をカテゴリ別または取引先別に比較。期間内の構成比と月別推移を確認します。
-              </p>
-            </div>
+            <p class="text-sm text-muted">
+              収入・支出をカテゴリ別または取引先別に比較。期間内の構成比と月別推移を確認します。
+            </p>
             <StatementTrend :rows="periodRows" :range="range" @drill="drill" />
           </section>
           <BalanceReport

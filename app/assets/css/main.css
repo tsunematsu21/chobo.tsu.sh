@@ -137,3 +137,21 @@
 .chobo-unfavorable {
   color: var(--chobo-unfavorable);
 }
+
+/* Reserve room for the fixed mobile primary navigation and device safe area. */
+.chobo-loaded-content {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+}
+@media (width < 64rem) {
+  .chobo-page-nav::before {
+    bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+  }
+  html:has(.chobo-loaded-content) {
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (width >= 64rem) {
+  .chobo-loaded-content {
+    padding-bottom: 1.25rem;
+  }
+}

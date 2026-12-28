@@ -140,7 +140,7 @@ function toggle(name: string, checked: boolean) {
       <div
         class="mt-4 grid gap-3 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] xl:gap-5"
       >
-        <div ref="chartPanel" class="min-w-0 scroll-mt-20">
+        <div ref="chartPanel" class="min-w-0 scroll-mt-20 lg:scroll-mt-36">
           <p class="text-xs font-medium text-muted">
             表示中の{{ amountLabel }}
           </p>

@@ -106,7 +106,7 @@ function apply() {
 </script>
 <template>
   <div
-    class="sticky top-0 z-20 rounded-xl border border-default bg-default shadow-sm"
+    class="sticky top-0 z-20 lg:top-[4.5rem] rounded-xl border border-default bg-default shadow-sm"
   >
     <UPopover
       v-if="balance"

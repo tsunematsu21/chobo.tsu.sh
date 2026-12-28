@@ -16,9 +16,6 @@ const difference = computed(
 </script>
 <template>
   <section class="space-y-4" aria-label="資産・負債">
-    <h2 class="text-2xl font-semibold">
-      資産・負債{{ detailed ? "の詳細分析" : "の概要" }}
-    </h2>
     <p v-if="!report.count" class="text-muted">
       この時点までの取引はありません。
     </p>

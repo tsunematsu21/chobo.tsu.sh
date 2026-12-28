@@ -17,9 +17,6 @@ defineEmits<{ drill: [item: Detail] }>();
 </script>
 <template>
   <section class="space-y-4" aria-label="資金の流れ">
-    <h2 class="text-2xl font-semibold">
-      資金の流れ{{ detailed ? "の詳細分析" : "の概要" }}
-    </h2>
     <p v-if="!accounts.length" class="text-muted">
       資産口座の記録がありません。
     </p>
