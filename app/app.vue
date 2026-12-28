@@ -156,6 +156,7 @@ const visibleTransactions = computed(() =>
     .map((t) => ({
       ...t,
       shown: selectedCategoryAmounts(t, categorySelection.value),
+      full: selectedCategoryAmounts(t, null),
     })),
 );
 const expanded = ref<number[]>([]);
@@ -795,7 +796,7 @@ function toggle(id: number) {
                     </div>
                     <div class="max-w-[48%] shrink-0 break-all text-right">
                       <p
-                        v-if="t.shown.income !== 0"
+                        v-if="t.shown.hasIncome"
                         class="text-sm font-semibold text-success tabular-nums"
                       >
                         {{ t.shown.hasExpense ? "収入 " : "" }}{{
@@ -806,7 +807,7 @@ function toggle(id: number) {
                         v-if="t.shown.hasExpense"
                         class="text-sm font-semibold tabular-nums"
                       >
-                        {{ t.shown.income !== 0 ? "支出 " : "" }}{{
+                        {{ t.shown.hasIncome ? "支出 " : "" }}{{
                           formatYen(t.shown.expense)
                         }}
                       </p>
@@ -814,20 +815,22 @@ function toggle(id: number) {
                         v-if="
                           categoryFilter !== null &&
                           (t.shown.expense !== t.expense ||
-                            t.shown.income !== t.income)
+                            t.shown.income !== t.income ||
+                            t.shown.hasIncome !== t.full.hasIncome ||
+                            t.shown.hasExpense !== t.full.hasExpense)
                         "
                         class="text-xs text-muted"
                       >
-                        取引合計<span v-if="t.income !== 0">
+                        取引合計<span v-if="t.full.hasIncome">
                           収入 {{ formatYen(t.income) }}</span
-                        ><span v-if="t.expense !== 0">
-                          {{ t.income !== 0 ? "支出 " : "" }}{{
+                        ><span v-if="t.full.hasExpense">
+                          {{ t.full.hasIncome ? "支出 " : "" }}{{
                             formatYen(t.expense)
                           }}</span
                         >
                       </p>
                       <p
-                        v-if="t.income === 0 && !t.categories.length"
+                        v-if="!t.full.hasIncome && !t.full.hasExpense"
                         class="text-xs text-muted"
                       >
                         収支対象外

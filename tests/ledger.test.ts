@@ -205,10 +205,29 @@ it("supports distinct income and expense categories and selected posting amounts
     income: 100,
     expense: 20,
     hasExpense: true,
+    hasIncome: true,
   });
   expect(selectedCategoryAmounts(tx, null)).toEqual({
     income: 100,
     expense: 50,
     hasExpense: true,
+    hasIncome: true,
+  });
+  const cancellation = {
+    ...tx,
+    postings: [
+      { account: "income:salary", amount: -1000 },
+      { account: "income:other", amount: 1000 },
+      { account: "expenses:food", amount: 500 },
+      { account: "assets:cash", amount: -500 },
+    ],
+  };
+  const incomeOnly = new Set(["income:salary", "income:other"]);
+  expect(matchesTransactionCategories(cancellation, incomeOnly)).toBe(true);
+  expect(selectedCategoryAmounts(cancellation, incomeOnly)).toEqual({
+    income: 0,
+    expense: 0,
+    hasExpense: false,
+    hasIncome: true,
   });
 });

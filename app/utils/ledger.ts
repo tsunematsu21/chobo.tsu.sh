@@ -316,16 +316,20 @@ export function selectedCategoryAmounts(
 ) {
   let income = 0,
     expense = 0,
-    hasExpense = false;
+    hasExpense = false,
+    hasIncome = false;
   for (const p of t.postings) {
     const key = postingCategoryKey(p.account);
     if (!key || (selected !== null && !selected.has(key))) continue;
     if (isExpense(p.account)) {
       expense += p.amount;
       hasExpense = true;
-    } else income -= p.amount;
+    } else {
+      income -= p.amount;
+      hasIncome = true;
+    }
   }
-  return { income, expense, hasExpense };
+  return { income, expense, hasExpense, hasIncome };
 }
 export function categoryExpense(t: Transaction, key: string) {
   return t.postings
@@ -333,9 +337,10 @@ export function categoryExpense(t: Transaction, key: string) {
     .reduce((total, p) => total + p.amount, 0);
 }
 export function transactionKind(t: Transaction) {
-  if (t.income !== 0 && t.postings.some((p) => isExpense(p.account)))
+  const hasIncome = t.postings.some((p) => isIncome(p.account));
+  if (hasIncome && t.postings.some((p) => isExpense(p.account)))
     return "収入・支出";
-  if (t.income !== 0) return "収入";
+  if (hasIncome) return "収入";
   if (t.postings.some((p) => isExpense(p.account)))
     return t.expense < 0 ? "返金" : "支出";
   if (t.uncategorized) return "未分類";
