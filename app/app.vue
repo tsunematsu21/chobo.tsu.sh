@@ -358,6 +358,11 @@ function toggle(id: number) {
       >
         <div
           class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-8 sm:py-4 lg:h-full lg:flex-nowrap lg:py-0"
+          :class="
+            loaded
+              ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,3.5fr)_minmax(0,1fr)]'
+              : ''
+          "
         >
           <div class="flex shrink-0 items-center gap-2 sm:gap-3">
             <div
@@ -377,7 +382,7 @@ function toggle(id: number) {
           <nav
             v-if="loaded"
             aria-label="ダッシュボード画面"
-            class="chobo-page-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-default bg-default pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.07)] lg:relative lg:inset-auto lg:z-auto lg:min-w-0 lg:flex-1 lg:max-w-[39rem] lg:rounded-xl lg:border-0 lg:bg-transparent lg:pb-0 lg:shadow-none"
+            class="chobo-page-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-default bg-default pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.07)] lg:relative lg:inset-auto lg:z-auto lg:min-w-0 lg:flex-1 lg:w-full lg:max-w-[39rem] lg:justify-self-center lg:rounded-xl lg:border-0 lg:bg-transparent lg:pb-0 lg:shadow-none"
             :style="{ '--page-index': pageIndex }"
           >
             <button
@@ -391,7 +396,9 @@ function toggle(id: number) {
               <UIcon :name="tab.icon" class="size-4" /> {{ tab.label }}
             </button>
           </nav>
-          <div class="flex shrink-0 items-center gap-1 sm:gap-2">
+          <div
+            class="flex shrink-0 items-center gap-1 sm:gap-2 lg:justify-self-end"
+          >
             <UPopover
               v-model:open="themeMenuOpen"
               :content="{ align: 'end', sideOffset: 8 }"
@@ -570,7 +577,7 @@ function toggle(id: number) {
             <div class="chobo-subpage-dock">
               <nav
                 aria-label="サブページ"
-                class="chobo-subpage-nav relative flex w-full gap-1 rounded-xl bg-transparent p-1 lg:w-72 lg:border lg:border-default lg:bg-muted"
+                class="chobo-subpage-nav relative flex w-full gap-1 rounded-xl bg-transparent p-1 lg:mx-auto lg:w-72 lg:border lg:border-default lg:bg-muted"
                 :style="{ '--subpage-index': reportTab === 'overview' ? 0 : 1 }"
               >
                 <button

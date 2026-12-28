@@ -107,29 +107,37 @@ function apply() {
 }
 </script>
 <template>
-  <div class="rounded-xl border border-default bg-default shadow-sm">
+  <div>
     <button
       type="button"
       aria-haspopup="dialog"
-      class="flex w-full items-center gap-2 px-3 py-3 text-sm font-medium"
+      class="flex w-full items-center gap-3 rounded-xl border border-default bg-default px-3 py-3 text-left text-sm shadow-sm transition-colors hover:border-primary hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       @click="open"
     >
-      <UIcon name="i-lucide-calendar" class="size-4 shrink-0 text-primary" />
-      <span class="shrink-0 tabular-nums">{{
-        balance ? `${cutoff || limits.latest} 月末` : rangeLabel(active)
-      }}</span>
-      <span class="min-w-0 truncate text-xs text-muted">{{
-        balance
-          ? "全口座"
-          : detail
-            ? detail.scope || "全口座"
-            : cash
-              ? `対象口座 ${selectedCash.length}件`
-              : selectedSources === null
-                ? "全支払・入金元"
-                : `支払・入金元 ${selectedSources.length}件`
-      }}</span>
-      <span class="ml-auto shrink-0 text-primary">絞り込み</span>
+      <UIcon
+        name="i-lucide-sliders-horizontal"
+        class="size-5 shrink-0 text-primary"
+      />
+      <span class="min-w-0 flex-1">
+        <span class="block text-xs font-semibold text-primary">絞り込み</span>
+        <span class="mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span class="shrink-0 font-medium tabular-nums">{{
+            balance ? `${cutoff || limits.latest} 月末` : rangeLabel(active)
+          }}</span>
+          <span class="min-w-0 break-words text-xs text-muted">{{
+            balance
+              ? "全口座"
+              : detail
+                ? detail.scope || "全口座"
+                : cash
+                  ? `対象口座 ${selectedCash.length}件`
+                  : selectedSources === null
+                    ? "全支払・入金元"
+                    : `支払・入金元 ${selectedSources.length}件`
+          }}</span>
+        </span>
+      </span>
+      <UIcon name="i-lucide-chevron-right" class="size-4 shrink-0 text-muted" />
     </button>
     <dialog
       ref="dialog"

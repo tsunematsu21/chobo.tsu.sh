@@ -193,3 +193,46 @@
     padding-bottom: 1.25rem;
   }
 }
+
+/* Reserve the space of a traditional scrollbar, including on short pages. */
+html {
+  scrollbar-gutter: stable;
+}
+@supports not (scrollbar-gutter: stable) {
+  html {
+    overflow-y: scroll;
+  }
+}
+
+/* Safari uses the default arrow for native buttons unless explicitly styled. */
+:where(
+  button:not(:disabled):not([aria-disabled="true"]),
+  a[href],
+  summary,
+  select:not(:disabled),
+  input:is([type="checkbox"], [type="radio"]):not(:disabled),
+  label:has(input:is([type="checkbox"], [type="radio"]):not(:disabled)),
+  [role="button"]:not([aria-disabled="true"]):not(:disabled)
+) {
+  cursor: pointer;
+}
+:where(button:disabled, button[aria-disabled="true"], select:disabled) {
+  cursor: not-allowed;
+}
+
+/* Emphasize the hovered series with a visible row highlight, not just
+   a slightly darker label. Keep the other values legible in both themes. */
+[data-slot="tooltipRow"] {
+  border: 1px solid transparent;
+  border-radius: 0.375rem;
+  padding: 0.25rem 0.375rem;
+}
+[data-slot="tooltipRow"][data-active="true"] {
+  background-color: color-mix(in srgb, var(--ui-primary) 16%, var(--ui-bg));
+  border-color: var(--ui-primary);
+  color: var(--ui-text-highlighted);
+  font-weight: 700;
+}
+[data-slot="tooltipRow"][data-active="true"] [data-slot="tooltipValue"] {
+  font-weight: 700;
+}
