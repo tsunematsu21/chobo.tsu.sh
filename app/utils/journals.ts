@@ -6,6 +6,8 @@ export type Journal = {
   name: string;
   rows: Transaction[];
   error?: string;
+  // SHA-256 when available, otherwise exact bytes for non-secure local previews.
+  identity?: Uint8Array;
 };
 
 export async function readJournal(file: File, id: number): Promise<Journal> {
@@ -13,9 +15,17 @@ export async function readJournal(file: File, id: number): Promise<Journal> {
   try {
     if (file.size > 50 * 1024 * 1024)
       throw new Error("50 MB以下のJSONを選んでください。");
-    const text = await file.text();
+    const bytes = await file.arrayBuffer();
+    const text = new TextDecoder().decode(bytes);
     if (!text.trim()) throw new Error("空のファイルです。");
-    journal.rows = parseLedgerText(text);
+    const rows = parseLedgerText(text);
+    if (rows.length)
+      journal.identity = new Uint8Array(
+        globalThis.crypto?.subtle
+          ? await crypto.subtle.digest("SHA-256", bytes)
+          : bytes,
+      );
+    journal.rows = rows;
     if (!journal.rows.length) journal.error = "取引がありません。";
   } catch (e) {
     journal.error =
@@ -85,4 +95,56 @@ export function defaultSelection(
   const added = batch.filter((j) => j.rows.length && !j.error);
   const displayed = previous.filter((j) => active.includes(j.id));
   return replace && added.length ? added : [...displayed, ...added];
+}
+
+export function classifyImports(previous: Journal[], batch: Journal[]) {
+  const known = previous.filter((j) => j.rows.length);
+  const accepted: Journal[] = [];
+  const conflicts: Journal[] = [];
+  let skipped = 0;
+  let keepPrevious = false;
+  for (const journal of batch) {
+    if (!journal.rows.length || journal.error) {
+      keepPrevious = true;
+      accepted.push(journal);
+      continue;
+    }
+    const key = journal.identity;
+    const duplicate =
+      key &&
+      known.find(
+        (j) =>
+          j.identity?.length === key.length &&
+          key.every((v, i) => j.identity?.[i] === v),
+      );
+    if (duplicate) {
+      if (previous.includes(duplicate)) keepPrevious = true;
+      skipped++;
+      continue;
+    }
+    const match = known.find((j) => j.name === journal.name);
+    if (match) {
+      if (previous.includes(match)) keepPrevious = true;
+      conflicts.push(journal);
+    } else accepted.push(journal);
+    known.push(journal);
+  }
+  return { accepted, conflicts, skipped, keepPrevious };
+}
+
+// Preserve the target ID so both displayed and checked selections survive.
+export function replaceJournal(
+  current: Journal[],
+  id: number,
+  incoming: Journal,
+) {
+  if (
+    !incoming.rows.length ||
+    incoming.error ||
+    !current.some(
+      (j) => j.id === id && j.rows.length && j.name === incoming.name,
+    )
+  )
+    throw new Error("置き換えるファイルを確認してください。");
+  return current.map((j) => (j.id === id ? { ...incoming, id } : j));
 }

@@ -1,9 +1,11 @@
 import { expect, it } from "vitest";
 import {
+  classifyImports,
   defaultSelection,
   joinJournals,
   joinWarnings,
   readJournal,
+  replaceJournal,
 } from "../app/utils/journals";
 import { totals } from "../app/utils/ledger";
 import { singleMonth, within } from "../app/utils/period";
@@ -117,4 +119,65 @@ it("defaults to valid imports and adds only to the displayed selection", async (
   const remaining = defaultSelection([a, c], [1, 2, 3], []);
   expect(totals(joinJournals(remaining)).net).toBe(-20);
   expect(joinWarnings(defaultSelection([a, b], [1, 2], [b]))).toHaveLength(1);
+});
+
+it("skips identical bytes within a batch and across imports regardless of name", async () => {
+  const a = await read(1, food, food);
+  const copy = await read(2, food, food);
+  const renamed = { ...copy, name: "renamed.json" };
+  const batch = classifyImports([], [a, copy, renamed]);
+  expect(batch.accepted).toEqual([a]);
+  expect(batch.accepted[0]?.rows).toHaveLength(2);
+  expect(batch.skipped).toBe(2);
+  expect(batch.keepPrevious).toBe(false);
+  expect(classifyImports([a], [renamed])).toEqual({
+    accepted: [],
+    conflicts: [],
+    skipped: 1,
+    keepPrevious: true,
+  });
+});
+it("offers same-name changes in order, distinguishing byte changes from identical transactions", async () => {
+  const a = await read(1, salary);
+  const formatted = await readJournal(
+    new File([JSON.stringify([salary], null, 2)], a.name),
+    2,
+  );
+  const update = await read(3, salary, food);
+  const invalid = await read(4);
+  const result = classifyImports([], [a, formatted, update, invalid]);
+  expect(result.accepted).toEqual([a, invalid]);
+  expect(result.conflicts).toEqual([formatted, update]);
+  expect(result.skipped).toBe(0);
+  expect(classifyImports([a], [formatted, update])).toEqual({
+    ...result,
+    accepted: [],
+  });
+  expect(() => replaceJournal([a], a.id, invalid)).toThrow();
+  expect(a.rows).toHaveLength(1);
+});
+it("replaces only the selected same-name journal, preserving IDs and rechecking periods", async () => {
+  const a = await read(1, salary);
+  const b = await read(2, food);
+  const updated = await read(3, food, food);
+  const original = [a, b];
+  const next = replaceJournal(original, b.id, updated);
+  expect(next.map((j) => j.id)).toEqual([1, 2]);
+  expect(next[0]).toBe(a);
+  expect(totals(joinJournals(next)).net).toBe(10);
+  expect(totals(joinJournals(original)).net).toBe(30);
+  expect(classifyImports(next, [updated]).skipped).toBe(1);
+  expect(classifyImports(next, [b]).conflicts).toEqual([b]);
+  expect(
+    joinWarnings(replaceJournal(original, b.id, await read(4, salary, food))),
+  ).toHaveLength(1);
+  expect(
+    joinWarnings(
+      replaceJournal(
+        original,
+        b.id,
+        await read(5, { ...opening, tdate: food.tdate }),
+      ),
+    ),
+  ).toHaveLength(1);
 });

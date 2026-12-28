@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { demoLedger } from "./utils/demo";
 import {
+  classifyImports,
   defaultSelection,
   type Journal,
   joinJournals,
   joinWarnings,
   readJournal,
+  replaceJournal,
 } from "./utils/journals";
 import {
   categoryName,
@@ -293,6 +295,8 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   reportTab.value = "overview";
 }
 function clear() {
+  conflicts.value = [];
+  skipped.value = 0;
   journals.value = [];
   active.value = [];
   chosen.value = [];
@@ -314,6 +318,8 @@ function clear() {
   void nextTick(() => document.getElementById("ledger-upload-button")?.focus());
 }
 function showDemo() {
+  conflicts.value = [];
+  skipped.value = 0;
   chosen.value = [];
   journals.value = [];
   active.value = [];
@@ -358,15 +364,17 @@ function single(j: Journal) {
   confirmed.value = false;
   fileMenuOpen.value = false;
 }
+function showJoined(selected: Journal[]) {
+  const data = joinJournals(selected);
+  active.value = selected.map((j) => j.id);
+  setData(data, `${selected.length} ファイルを連結`, false);
+  range.value = limits.value.all;
+  view.value = "overview";
+}
 function combine() {
   if (!canJoin.value) return;
   try {
-    const selected = selectedJournals.value;
-    const data = joinJournals(selected);
-    active.value = selected.map((j) => j.id);
-    setData(data, `${selected.length} ファイルを連結`, false);
-    range.value = limits.value.all;
-    view.value = "overview";
+    showJoined(selectedJournals.value);
     fileMenuOpen.value = false;
     confirmed.value = false;
     warning.value = "";
@@ -409,6 +417,74 @@ function removeJournal(id: number) {
     journals.value = errors;
   }
 }
+const conflicts = shallowRef<Journal[]>([]);
+// Keep all additions from this batch checked, even if a warning has
+// deferred the join. Earlier manual choices must not expand the batch.
+let batchSelection: number[] = [];
+const skipped = ref(0);
+const incoming = computed(() => conflicts.value[0]);
+const matches = computed(() =>
+  journals.value.filter(
+    (j) => j.rows.length && j.name === incoming.value?.name,
+  ),
+);
+const target = ref<number>();
+const replacementError = ref("");
+const approved = ref(false);
+const targetId = computed(() =>
+  matches.value.length === 1 ? matches.value[0]?.id : target.value,
+);
+const replacementSelection = computed(() => {
+  const id = targetId.value;
+  if (!incoming.value || id === undefined || !active.value.includes(id))
+    return [];
+  return replaceJournal(journals.value, id, incoming.value).filter((j) =>
+    active.value.includes(j.id),
+  );
+});
+const replacementWarnings = computed(() =>
+  joinWarnings(replacementSelection.value),
+);
+watch(target, () => {
+  replacementError.value = "";
+  approved.value = false;
+});
+function resolveConflict(action: "replace" | "add" | "cancel") {
+  const file = incoming.value;
+  if (!file) return;
+  if (action === "replace") {
+    const id = targetId.value;
+    if (
+      id === undefined ||
+      (replacementWarnings.value.length && !approved.value)
+    )
+      return;
+    try {
+      const next = replaceJournal(journals.value, id, file);
+      const selected = replacementSelection.value;
+      // Validate the prospective total before committing any change.
+      if (selected.length > 1) showJoined(selected);
+      else if (selected.length) setData(file.rows, file.name, false);
+      journals.value = next;
+      warning.value = "";
+      confirmed.value = false;
+    } catch (e) {
+      replacementError.value =
+        e instanceof Error ? e.message : "置き換えられません。";
+      return;
+    }
+  } else if (action === "add") {
+    const selection = defaultSelection(journals.value, batchSelection, [file]);
+    journals.value = [...journals.value, file];
+    displaySelection(selection, true);
+    batchSelection = chosen.value;
+  }
+  conflicts.value = conflicts.value.slice(1);
+  approved.value = false;
+  target.value = undefined;
+  replacementError.value = "";
+  fileMenuOpen.value = !conflicts.value.length;
+}
 async function loadFile(event: Event) {
   const input = event.target as HTMLInputElement;
   const files = Array.from(input.files ?? []);
@@ -423,6 +499,7 @@ async function loadFile(event: Event) {
     rows: [],
   }));
   loading.value = true;
+  skipped.value = 0;
 
   warning.value = "";
   confirmed.value = false;
@@ -436,12 +513,27 @@ async function loadFile(event: Event) {
     journals.value = [...previous, ...batch];
   }
   loading.value = false;
-  if (batch.some((j) => j.rows.length)) {
-    const selection = defaultSelection(previous, active.value, batch, changing);
+  const result = classifyImports(previous, batch);
+  const { accepted } = result;
+  journals.value = [...previous, ...accepted];
+  skipped.value = result.skipped;
+  batchSelection = active.value;
+  if (accepted.some((j) => j.rows.length)) {
+    const change = changing && !result.keepPrevious;
+    const selection = defaultSelection(
+      previous,
+      active.value,
+      accepted,
+      change,
+    );
     const displayed = displaySelection(selection, active.value.length > 0);
-    if (changing && displayed) journals.value = batch;
+    batchSelection = chosen.value;
+    if (change && displayed) journals.value = accepted;
   }
-  if (loaded.value && batch.some((j) => j.error)) fileMenuOpen.value = true;
+  conflicts.value = result.conflicts;
+  if (conflicts.value.length) fileMenuOpen.value = false;
+  else if (loaded.value && (result.skipped || accepted.some((j) => j.error)))
+    fileMenuOpen.value = true;
 }
 function navigate(next: View) {
   if (view.value === next) return;
@@ -655,6 +747,13 @@ function toggle(id: number) {
                       >
                     </div>
                   </div>
+                  <p
+                    v-if="skipped"
+                    role="status"
+                    class="rounded-lg bg-muted p-3 text-sm"
+                  >
+                    {{ skipped }} ファイルはすでに読み込み済みです。
+                  </p>
                   <JournalList
                     :journals="journals"
                     :active="active"
@@ -671,19 +770,7 @@ function toggle(id: number) {
                       全取引をそのまま集計します。帳簿の内容は hledger
                       で確認してください。
                     </p>
-                    <div v-if="notices.length" class="space-y-1">
-                      <p role="alert" class="text-warning">
-                        {{ notices.join("") }}二重計上にご注意ください。
-                      </p>
-                      <label
-                        class="flex min-h-11 items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-muted/40"
-                        ><input
-                          v-model="confirmed"
-                          type="checkbox"
-                          class="size-4 shrink-0 accent-primary"
-                        >それでも連結する</label
-                      >
-                    </div>
+                    <JoinNotice v-model="confirmed" :notices="notices" />
                     <UButton size="sm" :disabled="!canJoin" @click="combine"
                       >選択した {{ chosen.length }} 件を連結</UButton
                     >
@@ -724,6 +811,20 @@ function toggle(id: number) {
           </div>
         </div>
       </header>
+      <JournalConflict
+        v-if="incoming"
+        :key="incoming.id"
+        :incoming="incoming"
+        :matches="matches"
+        :active="active"
+        :remaining="conflicts.length"
+        :target="targetId"
+        :notices="replacementWarnings"
+        :error="replacementError"
+        v-model:approved="approved"
+        @target="target = $event"
+        @resolve="resolveConflict"
+      />
       <main
         class="mx-auto max-w-7xl px-4 sm:px-8"
         :class="loaded ? 'chobo-loaded-content pt-3 sm:pt-5' : 'py-6 sm:py-9'"
