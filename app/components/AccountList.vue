@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { UCard } from "#components";
+import { compositionColor, compositionGradient } from "../utils/composition";
 import { formatYen, type Transaction } from "../utils/ledger";
 import {
   type Account,
@@ -16,6 +17,8 @@ const props = defineProps<{
   kind: "balance" | "cash";
   selected?: string[];
   composition?: boolean;
+  donutLabel?: string;
+  subtitle?: string;
   bars?: boolean;
   expense?: boolean;
   embedded?: boolean;
@@ -48,6 +51,12 @@ function drill(entry: Account, merchant?: CategoryMerchant) {
 const percentages = computed(() =>
   props.composition ? shares(props.entries) : null,
 );
+const total = computed(() =>
+  props.entries.reduce((sum, entry) => sum + entry.amount, 0),
+);
+const pie = computed(() =>
+  props.donutLabel ? compositionGradient(props.entries) : null,
+);
 const scale = computed(() => {
   let max = 0;
   let signed = false;
@@ -65,6 +74,16 @@ const scale = computed(() => {
     class="min-w-0"
   >
     <h3 v-if="!embedded" class="font-semibold">{{ title }}</h3>
+    <p v-if="subtitle" class="mb-4 text-xs text-muted">{{ subtitle }}</p>
+    <CompositionDonut
+      v-if="pie && donutLabel"
+      :gradient="pie"
+      :label="donutLabel"
+      :total="total"
+    />
+    <p v-else-if="donutLabel && entries.length" class="mb-4 text-xs text-muted">
+      合計が0円以下、または負の科目があるため構成比は表示できません。
+    </p>
     <p v-if="!entries.length" class="mt-3 text-sm text-muted">
       該当する科目はありません。
     </p>
@@ -94,10 +113,13 @@ const scale = computed(() => {
           >
             <span class="flex items-center gap-2">
               <span
-                v-if="colors"
+                v-if="colors || pie"
                 aria-hidden="true"
                 class="size-3 shrink-0 rounded-sm"
-                :style="{ background: colors.get(entry.name) }"
+                :style="{
+                  background:
+                    colors?.get(entry.name) ?? compositionColor(index),
+                }"
               />
               <span class="min-w-0 flex-1 break-all">{{
                 entry.name || "配分不可（取引全体）"
@@ -123,12 +145,13 @@ const scale = computed(() => {
               <span
                 class="absolute h-full rounded-full"
                 :class="
-                  entry.amount < 0 || expense
+                  !pie && (entry.amount < 0 || expense)
                     ? 'bg-[var(--chobo-expense)]'
                     : 'bg-[var(--chobo-income)]'
                 "
                 :style="{
-                  width: `${(Math.abs(entry.amount) / scale.max) * (scale.signed ? 50 : 100)}%`,
+                  background: pie ? compositionColor(index) : undefined,
+                  width: `${pie ? (entry.amount / total) * 100 : (Math.abs(entry.amount) / scale.max) * (scale.signed ? 50 : 100)}%`,
                   right: entry.amount < 0 ? '50%' : undefined,
                   left: entry.amount >= 0 && scale.signed ? '50%' : undefined,
                 }"

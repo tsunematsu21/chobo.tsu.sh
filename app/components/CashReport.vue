@@ -17,7 +17,7 @@ defineEmits<{ drill: [item: Detail] }>();
 <template>
   <section class="space-y-4" aria-label="資金の流れ">
     <h2 class="text-2xl font-semibold">
-      資金の流れ{{ detailed ? "の詳細分析" : "" }}
+      資金の流れ{{ detailed ? "の詳細分析" : "の概要" }}
     </h2>
     <UCard>
       <details :open="!selected.length">
@@ -175,6 +175,33 @@ defineEmits<{ drill: [item: Detail] }>();
             </table>
           </div>
         </UCard>
+        <div class="grid items-start gap-4 lg:grid-cols-2">
+          <AccountList
+            title="入金の内訳"
+            donut-label="入金合計"
+            subtitle="選択した期間・相手勘定科目別"
+            :entries="report.inflows"
+            :rows="rows"
+            :selected="selected"
+            kind="cash"
+            bars
+            composition
+            @drill="$emit('drill', $event)"
+          />
+          <AccountList
+            title="出金の内訳"
+            donut-label="出金合計"
+            subtitle="選択した期間・相手勘定科目別"
+            :entries="report.outflows"
+            :rows="rows"
+            :selected="selected"
+            kind="cash"
+            expense
+            bars
+            composition
+            @drill="$emit('drill', $event)"
+          />
+        </div>
       </template>
     </template>
   </section>

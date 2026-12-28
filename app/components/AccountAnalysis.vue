@@ -4,6 +4,7 @@ import {
   monthlyBalanceAccounts,
   monthlyCashAccounts,
 } from "../utils/account-trend";
+import { compositionColor } from "../utils/composition";
 import { compactYen, formatYen, type Transaction } from "../utils/ledger";
 import type { Account, Detail } from "../utils/statements";
 
@@ -22,29 +23,13 @@ const labels = computed(() =>
 const currentLabel = computed(() => labels.value[side.value] ?? "");
 const entries = computed(() => props.groups[side.value]);
 const hidden = ref(new Set<string>());
-const palette = [
-  "#528478",
-  "#b66f59",
-  "#537da1",
-  "#bf933e",
-  "#90759f",
-  "#839352",
-  "#a15d7a",
-  "#648eab",
-  "#a56a3a",
-  "#53657c",
-  "#bd907d",
-  "#66866b",
-  "#c4a35a",
-  "#626f9a",
-];
 const series = computed(() =>
   entries.value.map((entry, index) => ({
     name: entry.name,
     amount: entry.amount,
     key: `series${index}`,
     label: entry.name || "配分不可（取引全体）",
-    color: palette[index] ?? `hsl(${(index * 137.508) % 360} 45% 49%)`,
+    color: compositionColor(index),
   })),
 );
 const visible = computed(() =>

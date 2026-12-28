@@ -453,26 +453,51 @@ function toggle(id: number) {
             <UIcon name="i-lucide-info" class="size-4 shrink-0" />
             再読み込みするとデータが消えます。必要な場合はファイルを開き直してください。
           </p>
-          <nav
-            aria-label="ダッシュボード画面"
-            class="grid grid-cols-4 gap-1 rounded-xl border border-default bg-muted/40 p-1"
+          <div
+            class="overflow-hidden rounded-xl border border-default bg-muted/40"
           >
-            <button
-              v-for="tab in views"
-              :key="tab.id"
-              type="button"
-              class="flex flex-col items-center justify-center gap-1 rounded-lg py-2.5 text-[11px] font-semibold transition sm:flex-row sm:text-sm"
-              :class="
-                view === tab.id
-                  ? 'bg-primary text-inverted shadow-sm'
-                  : 'text-muted hover:text-highlighted'
-              "
-              :aria-current="view === tab.id ? 'page' : undefined"
-              @click="navigate(tab.id)"
+            <nav
+              aria-label="ダッシュボード画面"
+              class="grid grid-cols-4 gap-1 p-1"
             >
-              <UIcon :name="tab.icon" class="size-4" /> {{ tab.label }}
-            </button>
-          </nav>
+              <button
+                v-for="tab in views"
+                :key="tab.id"
+                type="button"
+                class="flex flex-col items-center justify-center gap-1 rounded-lg py-2.5 text-[11px] font-semibold transition sm:flex-row sm:text-sm"
+                :class="
+                  view === tab.id
+                    ? 'bg-primary text-inverted shadow-sm'
+                    : 'text-muted hover:text-highlighted'
+                "
+                :aria-current="view === tab.id ? 'page' : undefined"
+                @click="navigate(tab.id)"
+              >
+                <UIcon :name="tab.icon" class="size-4" /> {{ tab.label }}
+              </button>
+            </nav>
+            <nav
+              v-if="view !== 'transactions'"
+              aria-label="サブページ"
+              class="flex gap-1 border-t border-default bg-default p-1"
+            >
+              <UButton
+                class="flex-1 justify-center"
+                :variant="reportTab === 'overview' ? 'soft' : 'ghost'"
+                :aria-pressed="reportTab === 'overview'"
+                @click="navigateReport('overview')"
+                >概要</UButton
+              >
+              <UButton
+                class="flex-1 justify-center"
+                :variant="reportTab === 'analysis' ? 'soft' : 'ghost'"
+                :aria-pressed="reportTab === 'analysis'"
+                icon="i-lucide-chart-column"
+                @click="navigateReport('analysis')"
+                >詳細分析</UButton
+              >
+            </nav>
+          </div>
           <PeriodFilter
             v-if="limits.latest"
             v-model:range="range"
@@ -504,32 +529,13 @@ function toggle(id: number) {
           >
             {{ rangeLabel(priorRange) }} に戻る
           </UButton>
-          <div v-if="view !== 'transactions'" class="flex gap-2">
-            <UButton
-              :variant="reportTab === 'overview' ? 'soft' : 'ghost'"
-              :aria-pressed="reportTab === 'overview'"
-              @click="navigateReport('overview')"
-              >{{
-                view === "overview" ? "収支概要" : "概要"
-              }}</UButton
-            >
-            <UButton
-              :variant="reportTab === 'analysis' ? 'soft' : 'ghost'"
-              :aria-pressed="reportTab === 'analysis'"
-              icon="i-lucide-chart-column"
-              @click="navigateReport('analysis')"
-              >詳細分析</UButton
-            >
-          </div>
           <section
             v-if="view === 'overview' && reportTab === 'overview'"
             class="space-y-5"
-            aria-label="収支ダッシュボード"
+            aria-label="収支の概要"
           >
             <div class="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 class="text-2xl font-semibold tracking-tight">
-                収支ダッシュボード
-              </h2>
+              <h2 class="text-2xl font-semibold tracking-tight">収支の概要</h2>
               <p class="text-xs text-muted">{{ summary.count }} 件の取引</p>
             </div>
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -660,10 +666,12 @@ function toggle(id: number) {
           <section
             v-else-if="view === 'overview'"
             class="space-y-5"
-            aria-label="詳細分析"
+            aria-label="収支の詳細分析"
           >
             <div>
-              <h2 class="text-2xl font-semibold tracking-tight">詳細分析</h2>
+              <h2 class="text-2xl font-semibold tracking-tight">
+                収支の詳細分析
+              </h2>
               <p class="mt-1 text-sm text-muted">
                 収入・支出をカテゴリ別または取引先別に比較。期間内の構成比と月別推移を確認します。
               </p>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { compositionColor as color } from "../utils/composition";
 import {
   compactYen,
   formatYen,
@@ -47,25 +48,6 @@ const trend = computed(() =>
     byMerchant.value ? selectedCategory.value : "",
   ),
 );
-const palette = [
-  "#528478",
-  "#b66f59",
-  "#537da1",
-  "#bf933e",
-  "#90759f",
-  "#839352",
-  "#a15d7a",
-  "#648eab",
-  "#a56a3a",
-  "#53657c",
-  "#bd907d",
-  "#66866b",
-  "#c4a35a",
-  "#626f9a",
-];
-function color(index: number) {
-  return palette[index] ?? `hsl(${(index * 137.508) % 360} 45% 49%)`;
-}
 const matching = computed(() => {
   const q = normalizeMerchant(search.value);
   return trend.value.series.filter((entry) => !q || entry.key.includes(q));

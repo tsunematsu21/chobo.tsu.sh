@@ -1,4 +1,8 @@
 import { expect, it } from "vitest";
+import {
+  compositionColor,
+  compositionGradient,
+} from "../app/utils/composition";
 import { demoLedger } from "../app/utils/demo";
 import { parseLedger } from "../app/utils/ledger";
 import {
@@ -92,4 +96,13 @@ it("builds full-period pie slices without rounding gaps and rejects negative or 
   expect(pieSlices([{ amount: 10 }, { amount: -1 }])).toBeNull();
   expect(pieSlices([{ amount: 0 }])).toBeNull();
   expect(pieSlices([])).toBeNull();
+});
+
+it("uses the shared composition palette and refuses misleading signed or zero donuts", () => {
+  expect(compositionGradient([{ amount: 1 }, { amount: 3 }])).toBe(
+    `conic-gradient(${compositionColor(0)} 0% 25%, ${compositionColor(1)} 25% 100%)`,
+  );
+  expect(compositionGradient([{ amount: 100 }, { amount: -1 }])).toBeNull();
+  expect(compositionGradient([{ amount: 0 }])).toBeNull();
+  expect(compositionGradient([])).toBeNull();
 });

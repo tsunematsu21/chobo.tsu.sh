@@ -17,7 +17,7 @@ const difference = computed(
 <template>
   <section class="space-y-4" aria-label="資産・負債">
     <h2 class="text-2xl font-semibold">
-      資産・負債{{ detailed ? "の詳細分析" : "" }}
+      資産・負債{{ detailed ? "の詳細分析" : "の概要" }}
     </h2>
     <p v-if="!report.count" class="text-muted">
       この時点までの取引はありません。
@@ -101,6 +101,27 @@ const difference = computed(
             </table>
           </div>
         </UCard>
+        <div class="grid items-start gap-4 lg:grid-cols-2">
+          <AccountList
+            v-for="(group, index) in report.groups.slice(0, 2)"
+            :key="group.name"
+            :title="`${group.name}の内訳`"
+            :donut-label="`${group.name}合計`"
+            :subtitle="`${end} 月末の記帳残高`"
+            :entries="group.entries"
+            :rows="rows"
+            kind="balance"
+            :expense="index === 1"
+            bars
+            composition
+            @drill="
+              $emit('drill', {
+                ...$event,
+                name: `${$event.name} · ${end} 月末まで`,
+              })
+            "
+          />
+        </div>
         <UCard as="section" aria-label="純資産の内訳">
           <h3 class="font-semibold">純資産の内訳</h3>
           <p class="mt-1 text-xs text-muted">
