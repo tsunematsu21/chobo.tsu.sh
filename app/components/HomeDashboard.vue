@@ -12,6 +12,7 @@ const emit = defineEmits<{ open: [report: "overview" | "balance" | "cash"] }>();
 const data = computed(() =>
   homeSummary(props.rows, month.value, props.cashAccounts),
 );
+const monthOpen = ref(false);
 const index = computed(() => props.months.indexOf(month.value));
 function move(offset: number) {
   const next = props.months[index.value + offset];
@@ -37,15 +38,32 @@ function move(offset: number) {
           :disabled="index <= 0"
           @click="move(-1)"
         />
-        <select
-          v-model="month"
-          aria-label="表示月"
-          class="rounded-lg border border-default bg-default px-3 py-2 text-lg font-semibold tabular-nums"
+        <UPopover
+          v-model:open="monthOpen"
+          :content="{ align: 'center', sideOffset: 6 }"
         >
-          <option v-for="key in months" :key="key" :value="key">
-            {{ key.replace("-", "年") }}月
-          </option>
-        </select>
+          <UButton
+            :aria-label="`表示月 ${month}`"
+            trailing-icon="i-lucide-chevron-down"
+            color="neutral"
+            variant="outline"
+            class="min-h-11 text-lg font-semibold tabular-nums"
+            >{{ month.replace("-", "年") }}月</UButton
+          >
+          <template #content>
+            <div class="w-[min(19rem,calc(100vw-2rem))] p-3">
+              <MonthGrid
+                :value="month"
+                :months="months"
+                label="表示月を選択"
+                @select="
+                  month = $event;
+                  monthOpen = false;
+                "
+              />
+            </div>
+          </template>
+        </UPopover>
         <UButton
           icon="i-lucide-chevron-right"
           aria-label="次の月"
