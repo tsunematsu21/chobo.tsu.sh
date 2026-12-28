@@ -32,7 +32,7 @@ import {
   incomeAccounts,
 } from "./utils/statements";
 
-type View = "balance" | "cash" | "overview" | "analysis" | "transactions";
+type View = "balance" | "cash" | "overview" | "transactions";
 const views: { id: View; label: string; icon: string }[] = [
   { id: "overview", label: "収支", icon: "i-lucide-chart-no-axes-combined" },
   { id: "balance", label: "資産・負債", icon: "i-lucide-scale" },
@@ -51,6 +51,7 @@ const loading = ref(false);
 const error = ref("");
 const fileInput = ref<HTMLInputElement>();
 const view = ref<View>("overview");
+const reportTab = ref<"overview" | "analysis">("overview");
 const limits = computed(() => defaults(rows.value));
 const range = ref<Range>(limits.value.range);
 const priorRange = ref<Range>();
@@ -201,6 +202,7 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   expanded.value = [];
   error.value = "";
   view.value = "overview";
+  reportTab.value = "overview";
 }
 function clear() {
   loadVersion += 1;
@@ -251,12 +253,18 @@ async function loadFile(event: Event) {
 function navigate(next: View) {
   resetFilters();
   view.value = next;
+  reportTab.value = "overview";
+}
+function navigateReport(next: "overview" | "analysis") {
+  resetFilters();
+  reportTab.value = next;
+  windowTop();
 }
 function drill(item: Detail) {
   const scope =
     view.value === "cash"
       ? selectedCash.value.join(" · ")
-      : view.value === "overview" || view.value === "analysis"
+      : view.value === "overview"
         ? source.value
         : "";
   const period =
@@ -455,15 +463,11 @@ function toggle(id: number) {
               type="button"
               class="flex flex-col items-center justify-center gap-1 rounded-lg py-2.5 text-[11px] font-semibold transition sm:flex-row sm:text-sm"
               :class="
-                (view === 'analysis' ? 'overview' : view) === tab.id
+                view === tab.id
                   ? 'bg-primary text-inverted shadow-sm'
                   : 'text-muted hover:text-highlighted'
               "
-              :aria-current="
-                (view === 'analysis' ? 'overview' : view) === tab.id
-                  ? 'page'
-                  : undefined
-              "
+              :aria-current="view === tab.id ? 'page' : undefined"
               @click="navigate(tab.id)"
             >
               <UIcon :name="tab.icon" class="size-4" /> {{ tab.label }}
@@ -500,24 +504,25 @@ function toggle(id: number) {
           >
             {{ rangeLabel(priorRange) }} に戻る
           </UButton>
-          <div
-            v-if="view === 'overview' || view === 'analysis'"
-            class="flex gap-2"
-          >
+          <div v-if="view !== 'transactions'" class="flex gap-2">
             <UButton
-              :variant="view === 'overview' ? 'soft' : 'ghost'"
-              @click="navigate('overview')"
-              >収支概要</UButton
+              :variant="reportTab === 'overview' ? 'soft' : 'ghost'"
+              :aria-pressed="reportTab === 'overview'"
+              @click="navigateReport('overview')"
+              >{{
+                view === "overview" ? "収支概要" : "概要"
+              }}</UButton
             >
             <UButton
-              :variant="view === 'analysis' ? 'soft' : 'ghost'"
+              :variant="reportTab === 'analysis' ? 'soft' : 'ghost'"
+              :aria-pressed="reportTab === 'analysis'"
               icon="i-lucide-chart-column"
-              @click="navigate('analysis')"
+              @click="navigateReport('analysis')"
               >詳細分析</UButton
             >
           </div>
           <section
-            v-if="view === 'overview'"
+            v-if="view === 'overview' && reportTab === 'overview'"
             class="space-y-5"
             aria-label="収支ダッシュボード"
           >
@@ -653,7 +658,7 @@ function toggle(id: number) {
             </div>
           </section>
           <section
-            v-else-if="view === 'analysis'"
+            v-else-if="view === 'overview'"
             class="space-y-5"
             aria-label="詳細分析"
           >
@@ -671,6 +676,7 @@ function toggle(id: number) {
             :rows="rows"
             :end="end"
             :first="rows[0]?.date"
+            :detailed="reportTab === 'analysis'"
             @drill="drill"
           />
           <CashReport
@@ -680,6 +686,8 @@ function toggle(id: number) {
             :report="flow"
             :rows="periodRows"
             :prior="priorCash"
+            :range="range"
+            :detailed="reportTab === 'analysis'"
             @drill="drill"
           />
           <section v-else class="space-y-4" aria-label="取引一覧">

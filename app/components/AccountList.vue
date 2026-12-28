@@ -19,8 +19,13 @@ const props = defineProps<{
   bars?: boolean;
   expense?: boolean;
   embedded?: boolean;
+  hidden?: ReadonlySet<string>;
+  colors?: ReadonlyMap<string, string>;
 }>();
-const emit = defineEmits<{ drill: [item: Detail] }>();
+const emit = defineEmits<{
+  drill: [item: Detail];
+  toggle: [name: string, checked: boolean];
+}>();
 const rowIndex = computed(
   () => new Map(props.rows.map((row) => [row.id, row])),
 );
@@ -64,89 +69,111 @@ const scale = computed(() => {
       該当する科目はありません。
     </p>
     <div class="mt-2 divide-y divide-default">
-      <details
+      <div
         v-for="(entry, index) in entries"
         :key="entry.name"
-        class="group py-3 text-sm"
+        class="flex items-start gap-2"
       >
-        <summary
-          class="block w-full cursor-pointer list-none rounded-lg hover:bg-muted/40 [&::-webkit-details-marker]:hidden"
+        <input
+          v-if="hidden"
+          type="checkbox"
+          :aria-label="`${entry.name || '配分不可'}のグラフ表示`"
+          class="mt-3.5 size-4 shrink-0 accent-primary"
+          :checked="!hidden.has(entry.name)"
+          @change="
+            emit(
+              'toggle',
+              entry.name,
+              ($event.target as HTMLInputElement).checked,
+            )
+          "
         >
-          <span class="flex items-center gap-2">
-            <span class="min-w-0 flex-1 break-all">{{
-              entry.name || "配分不可（取引全体）"
-            }}</span>
-            <span v-if="percentages" class="text-xs text-muted"
-              >{{ percentages[index] }}%</span
-            >
-            <span class="tabular-nums">{{ formatYen(entry.amount) }}</span>
-            <UIcon
-              name="i-lucide-chevron-down"
-              class="size-4 shrink-0 text-muted group-open:rotate-180"
-            />
-          </span>
-          <span
-            v-if="bars && scale.max"
-            aria-hidden="true"
-            class="relative mt-2 block h-1.5 rounded-full bg-muted"
+        <details class="group min-w-0 flex-1 py-3 text-sm">
+          <summary
+            class="block w-full cursor-pointer list-none rounded-lg hover:bg-muted/40 [&::-webkit-details-marker]:hidden"
           >
-            <span
-              v-if="scale.signed"
-              class="absolute left-1/2 -inset-y-1 w-px bg-dimmed"
-            />
-            <span
-              class="absolute h-full rounded-full"
-              :class="
-                entry.amount < 0 || expense
-                  ? 'bg-[var(--chobo-expense)]'
-                  : 'bg-[var(--chobo-income)]'
-              "
-              :style="{
-                width: `${(Math.abs(entry.amount) / scale.max) * (scale.signed ? 50 : 100)}%`,
-                right: entry.amount < 0 ? '50%' : undefined,
-                left: entry.amount >= 0 && scale.signed ? '50%' : undefined,
-              }"
-            />
-          </span>
-        </summary>
-        <div class="mt-3 rounded-lg bg-muted/40 p-3">
-          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h4 class="text-xs font-medium text-muted">
-              取引先別・{{ entry.ids.length }}件
-            </h4>
-            <button
-              type="button"
-              class="text-xs font-medium text-primary underline underline-offset-4"
-              @click="drill(entry)"
-            >
-              取引一覧を表示
-            </button>
-          </div>
-          <div class="divide-y divide-default">
-            <button
-              v-for="merchant in merchants.get(entry.name)"
-              :key="merchant.key"
-              type="button"
-              class="flex w-full items-center gap-2 py-2 text-left text-xs hover:bg-muted/60"
-              @click="drill(entry, merchant)"
-            >
-              <span class="min-w-0 flex-1 break-words"
-                >{{ merchant.name
-                }}<span class="mt-0.5 block text-muted"
-                  >{{ merchant.count }}件</span
-                ></span
-              >
-              <span class="shrink-0 tabular-nums">{{
-                formatYen(merchant.amount)
-              }}</span>
-              <UIcon
-                name="i-lucide-chevron-right"
-                class="size-3.5 shrink-0 text-muted"
+            <span class="flex items-center gap-2">
+              <span
+                v-if="colors"
+                aria-hidden="true"
+                class="size-3 shrink-0 rounded-sm"
+                :style="{ background: colors.get(entry.name) }"
               />
-            </button>
+              <span class="min-w-0 flex-1 break-all">{{
+                entry.name || "配分不可（取引全体）"
+              }}</span>
+              <span v-if="percentages" class="text-xs text-muted"
+                >{{ percentages[index] }}%</span
+              >
+              <span class="tabular-nums">{{ formatYen(entry.amount) }}</span>
+              <UIcon
+                name="i-lucide-chevron-down"
+                class="size-4 shrink-0 text-muted group-open:rotate-180"
+              />
+            </span>
+            <span
+              v-if="bars && scale.max"
+              aria-hidden="true"
+              class="relative mt-2 block h-1.5 rounded-full bg-muted"
+            >
+              <span
+                v-if="scale.signed"
+                class="absolute left-1/2 -inset-y-1 w-px bg-dimmed"
+              />
+              <span
+                class="absolute h-full rounded-full"
+                :class="
+                  entry.amount < 0 || expense
+                    ? 'bg-[var(--chobo-expense)]'
+                    : 'bg-[var(--chobo-income)]'
+                "
+                :style="{
+                  width: `${(Math.abs(entry.amount) / scale.max) * (scale.signed ? 50 : 100)}%`,
+                  right: entry.amount < 0 ? '50%' : undefined,
+                  left: entry.amount >= 0 && scale.signed ? '50%' : undefined,
+                }"
+              />
+            </span>
+          </summary>
+          <div class="mt-3 rounded-lg bg-muted/40 p-3">
+            <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h4 class="text-xs font-medium text-muted">
+                取引先別・{{ entry.ids.length }}件
+              </h4>
+              <button
+                type="button"
+                class="text-xs font-medium text-primary underline underline-offset-4"
+                @click="drill(entry)"
+              >
+                取引一覧を表示
+              </button>
+            </div>
+            <div class="divide-y divide-default">
+              <button
+                v-for="merchant in merchants.get(entry.name)"
+                :key="merchant.key"
+                type="button"
+                class="flex w-full items-center gap-2 py-2 text-left text-xs hover:bg-muted/60"
+                @click="drill(entry, merchant)"
+              >
+                <span class="min-w-0 flex-1 break-words"
+                  >{{ merchant.name
+                  }}<span class="mt-0.5 block text-muted"
+                    >{{ merchant.count }}件</span
+                  ></span
+                >
+                <span class="shrink-0 tabular-nums">{{
+                  formatYen(merchant.amount)
+                }}</span>
+                <UIcon
+                  name="i-lucide-chevron-right"
+                  class="size-3.5 shrink-0 text-muted"
+                />
+              </button>
+            </div>
           </div>
-        </div>
-      </details>
+        </details>
+      </div>
     </div>
   </component>
 </template>
