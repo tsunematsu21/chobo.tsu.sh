@@ -8,7 +8,44 @@ const query = ref("");
 const editing = ref<string>();
 const draft = ref("");
 const open = ref(false);
+const editor = useTemplateRef<HTMLFormElement[]>("editor");
+let trigger: HTMLElement | undefined;
+let composing = false;
+
+function focusVisible(element: HTMLElement) {
+  element.focus({ preventScroll: true });
+  element.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+async function edit(path: string, event: MouseEvent) {
+  if (!(event.currentTarget instanceof HTMLElement)) return;
+  trigger = event.currentTarget;
+  composing = false;
+  draft.value = aliases.names.get(path) ?? "";
+  editing.value = path;
+  await nextTick();
+  const input = editor.value?.[0]?.querySelector("input");
+  if (!input) return;
+  focusVisible(input);
+  input.setSelectionRange(input.value.length, input.value.length);
+}
+
+async function finish() {
+  const button = trigger;
+  trigger = undefined;
+  editing.value = undefined;
+  await nextTick();
+  if (button?.isConnected) focusVisible(button);
+}
+
+function cancelOnEscape(event: KeyboardEvent) {
+  if (composing || event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  finish();
+}
+
 watch(open, () => {
+  trigger = undefined;
   editing.value = undefined;
   query.value = "";
 });
@@ -25,7 +62,7 @@ const matches = computed(() => {
 function update(path: string, value = "") {
   if (value.trim()) aliases.names.set(path, value.trim());
   else aliases.names.delete(path);
-  editing.value = undefined;
+  if (editing.value === path) finish();
   if (aliases.saved) persistAliases();
 }
 function reset() {
@@ -121,12 +158,9 @@ function reset() {
               <p v-else class="text-xs text-muted">個別名 未設定</p>
             </div>
             <UButton
-              v-if="editing !== path"
+              v-show="editing !== path"
               variant="soft"
-              @click="
-                editing = path;
-                draft = aliases.names.get(path) ?? '';
-              "
+              @click="edit(path, $event)"
               >編集</UButton
             >
             <UButton
@@ -140,7 +174,11 @@ function reset() {
           <form
             v-if="editing === path"
             class="mt-2 flex flex-wrap justify-end gap-2"
-            @submit.prevent="update(path, draft)"
+            ref="editor"
+            @keydown.esc.stop="cancelOnEscape"
+            @compositionstart="composing = true"
+            @compositionend="composing = false"
+            @submit.prevent="!composing && update(path, draft)"
           >
             <UInput
               v-model="draft"
@@ -148,15 +186,9 @@ function reset() {
               placeholder="個別名"
               class="w-full"
             />
-            <UButton
-              type="button"
-              size="lg"
-              variant="ghost"
-              @click="editing = undefined"
-              >{{
-                uiCopy.cancel
-              }}</UButton
-            >
+            <UButton type="button" size="lg" variant="ghost" @click="finish">{{
+              uiCopy.cancel
+            }}</UButton>
             <UButton type="submit" size="lg" :disabled="!draft.trim()">{{
               uiCopy.apply
             }}</UButton>
