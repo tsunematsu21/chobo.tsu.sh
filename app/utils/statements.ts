@@ -170,7 +170,7 @@ function balanceGroup(account: string) {
   return "other";
 }
 
-const isOpening = (account: string) =>
+export const isOpening = (account: string) =>
   /^equity:opening-balances?(?::|$)/i.test(account);
 export const defaultCash = (account: string) =>
   /^assets?:(?:bank|cash)(?::|$)/i.test(account);

@@ -2,10 +2,18 @@
 import { accountLabel, accountLabels } from "./utils/account-label";
 import { demoLedger } from "./utils/demo";
 import {
+  classifyImports,
+  defaultSelection,
+  type Journal,
+  joinJournals,
+  joinWarnings,
+  readJournal,
+  replaceJournal,
+} from "./utils/journals";
+import {
   compactYen,
   formatYen,
   matchesTransactionCategories,
-  parseLedgerText,
   selectedCategoryAmounts,
   type Transaction,
   totals,
@@ -60,7 +68,7 @@ const loaded = ref(false);
 const demo = ref(false);
 const fileName = ref("");
 const loading = ref(false);
-const error = ref("");
+
 const fileInput = ref<HTMLInputElement>();
 const fileMenuOpen = ref(false);
 const view = ref<View>("home");
@@ -291,12 +299,17 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   unclassified.value = false;
   page.value = 1;
   expanded.value = [];
-  error.value = "";
+
   homeMonth.value = limits.value.latest;
   view.value = "home";
   reportTab.value = "overview";
 }
 function clear() {
+  conflicts.value = [];
+  skipped.value = 0;
+  journals.value = [];
+  active.value = [];
+  chosen.value = [];
   origin.value = undefined;
   fileMenuOpen.value = false;
   loadVersion += 1;
@@ -310,40 +323,227 @@ function clear() {
   loaded.value = false;
   fileName.value = "";
   demo.value = false;
-  error.value = "";
+
   if (fileInput.value) fileInput.value.value = "";
   void nextTick(() => document.getElementById("ledger-upload-button")?.focus());
 }
 function showDemo() {
+  conflicts.value = [];
+  skipped.value = 0;
+  chosen.value = [];
+  journals.value = [];
+  active.value = [];
   loadVersion += 1;
   loading.value = false;
   setData(demoLedger(), "架空サンプル", true);
 }
+const journals = shallowRef<Journal[]>([]);
+const active = ref<number[]>([]);
+const chosen = ref<number[]>([]);
+const selectedJournals = computed(() =>
+  journals.value.filter((j) => chosen.value.includes(j.id)),
+);
+const notices = computed(() => joinWarnings(selectedJournals.value));
+const canJoin = computed(
+  () => !loading.value && (!notices.value.length || confirmed.value),
+);
+watch(fileMenuOpen, () => {
+  confirmed.value = false;
+});
+const confirmed = ref(false);
+const warning = ref("");
+let nextId = 1;
+let replace = false;
+watch(
+  chosen,
+  () => {
+    confirmed.value = false;
+    warning.value = "";
+  },
+  { flush: "sync" },
+);
+function pick(change = false) {
+  replace = change;
+  fileInput.value?.click();
+}
+function single(j: Journal) {
+  active.value = [j.id];
+  chosen.value = [j.id];
+  setData(j.rows, j.name, false);
+  warning.value = "";
+  confirmed.value = false;
+  fileMenuOpen.value = false;
+}
+function showJoined(selected: Journal[]) {
+  const data = joinJournals(selected);
+  active.value = selected.map((j) => j.id);
+  setData(data, `${selected.length} ファイルを連結`, false);
+  range.value = limits.value.all;
+  view.value = "overview";
+}
+function combine() {
+  if (!canJoin.value) return;
+  try {
+    showJoined(selectedJournals.value);
+    fileMenuOpen.value = false;
+    confirmed.value = false;
+    warning.value = "";
+    return true;
+  } catch (e) {
+    warning.value = e instanceof Error ? e.message : "連結できません。";
+  }
+}
+function displaySelection(selection: Journal[], keepCurrent: boolean) {
+  const first = selection[0];
+  if (!first) return;
+  if (selection.length === 1) {
+    single(first);
+    return true;
+  }
+  chosen.value = selection.map((j) => j.id);
+  confirmed.value = false;
+  if (combine()) return true;
+  if (!keepCurrent) {
+    active.value = [first.id];
+    setData(first.rows, first.name, false);
+  }
+  fileMenuOpen.value = true;
+  return false;
+}
+function removeJournal(id: number) {
+  journals.value = journals.value.filter((j) => j.id !== id);
+  chosen.value = chosen.value.filter((key) => key !== id);
+  if (!active.value.includes(id)) return;
+  const remaining = defaultSelection(journals.value, active.value, []);
+  if (remaining.length) {
+    displaySelection(remaining, false);
+    return;
+  }
+  const fallback = journals.value.find((j) => j.rows.length);
+  if (fallback) single(fallback);
+  else {
+    const errors = journals.value;
+    clear();
+    journals.value = errors;
+  }
+}
+const conflicts = shallowRef<Journal[]>([]);
+// Keep all additions from this batch checked, even if a warning has
+// deferred the join. Earlier manual choices must not expand the batch.
+let batchSelection: number[] = [];
+const skipped = ref(0);
+const incoming = computed(() => conflicts.value[0]);
+const matches = computed(() =>
+  journals.value.filter(
+    (j) => j.rows.length && j.name === incoming.value?.name,
+  ),
+);
+const target = ref<number>();
+const replacementError = ref("");
+const approved = ref(false);
+const targetId = computed(() =>
+  matches.value.length === 1 ? matches.value[0]?.id : target.value,
+);
+const replacementSelection = computed(() => {
+  const id = targetId.value;
+  if (!incoming.value || id === undefined || !active.value.includes(id))
+    return [];
+  return replaceJournal(journals.value, id, incoming.value).filter((j) =>
+    active.value.includes(j.id),
+  );
+});
+const replacementWarnings = computed(() =>
+  joinWarnings(replacementSelection.value),
+);
+watch(target, () => {
+  replacementError.value = "";
+  approved.value = false;
+});
+function resolveConflict(action: "replace" | "add" | "cancel") {
+  const file = incoming.value;
+  if (!file) return;
+  if (action === "replace") {
+    const id = targetId.value;
+    if (
+      id === undefined ||
+      (replacementWarnings.value.length && !approved.value)
+    )
+      return;
+    try {
+      const next = replaceJournal(journals.value, id, file);
+      const selected = replacementSelection.value;
+      // Validate the prospective total before committing any change.
+      if (selected.length > 1) showJoined(selected);
+      else if (selected.length) setData(file.rows, file.name, false);
+      journals.value = next;
+      warning.value = "";
+      confirmed.value = false;
+    } catch (e) {
+      replacementError.value =
+        e instanceof Error ? e.message : "置き換えられません。";
+      return;
+    }
+  } else if (action === "add") {
+    const selection = defaultSelection(journals.value, batchSelection, [file]);
+    journals.value = [...journals.value, file];
+    displaySelection(selection, true);
+    batchSelection = chosen.value;
+  }
+  conflicts.value = conflicts.value.slice(1);
+  approved.value = false;
+  target.value = undefined;
+  replacementError.value = "";
+  fileMenuOpen.value = !conflicts.value.length;
+}
 async function loadFile(event: Event) {
   const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  if (!file) return;
+  const files = Array.from(input.files ?? []);
+  input.value = "";
+  if (!files.length || loading.value) return;
   const version = ++loadVersion;
+  const previous = journals.value;
+  const changing = replace;
+  const batch: Journal[] = files.map((file) => ({
+    name: file.name,
+    id: nextId++,
+    rows: [],
+  }));
   loading.value = true;
-  error.value = "";
-  try {
-    if (file.size > 50 * 1024 * 1024)
-      throw new Error("50 MB以下のJSONを選んでください。");
-    const text = await file.text();
+  skipped.value = 0;
+
+  warning.value = "";
+  confirmed.value = false;
+  journals.value = [...previous, ...batch];
+  for (const [index, file] of files.entries()) {
+    const pending = batch[index];
+    if (!pending) continue;
+    const result = await readJournal(file, pending.id);
     if (version !== loadVersion) return;
-    setData(parseLedgerText(text), file.name, false);
-  } catch (e) {
-    if (version === loadVersion)
-      error.value =
-        e instanceof SyntaxError
-          ? "JSONの形式が正しくありません。"
-          : e instanceof Error
-            ? e.message
-            : "読み込みに失敗しました。";
-  } finally {
-    if (version === loadVersion) loading.value = false;
-    input.value = "";
+    batch[index] = result;
+    journals.value = [...previous, ...batch];
   }
+  loading.value = false;
+  const result = classifyImports(previous, batch);
+  const { accepted } = result;
+  journals.value = [...previous, ...accepted];
+  skipped.value = result.skipped;
+  batchSelection = active.value;
+  if (accepted.some((j) => j.rows.length)) {
+    const change = changing && !result.keepPrevious;
+    const selection = defaultSelection(
+      previous,
+      active.value,
+      accepted,
+      change,
+    );
+    const displayed = displaySelection(selection, active.value.length > 0);
+    batchSelection = chosen.value;
+    if (change && displayed) journals.value = accepted;
+  }
+  conflicts.value = result.conflicts;
+  if (conflicts.value.length) fileMenuOpen.value = false;
+  else if (loaded.value && (result.skipped || accepted.some((j) => j.error)))
+    fileMenuOpen.value = true;
 }
 function navigate(next: View) {
   if (view.value === next) return;
@@ -424,7 +624,7 @@ function toggle(id: number) {
           class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-8 sm:py-4 lg:h-full lg:flex-nowrap lg:py-0"
           :class="
             loaded
-              ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,3.5fr)_minmax(0,1fr)]'
+              ? 'lg:grid lg:grid-cols-[minmax(max-content,1fr)_minmax(0,3.5fr)_minmax(max-content,1fr)]'
               : ''
           "
         >
@@ -441,7 +641,7 @@ function toggle(id: number) {
           </UButton>
           <div v-else class="flex shrink-0 items-center gap-2 sm:gap-3">
             <div
-              class="grid size-8 place-items-center rounded-lg bg-primary/10 text-primary sm:size-10 sm:rounded-xl"
+              class="hidden size-8 min-[380px]:grid place-items-center rounded-lg bg-primary/10 text-primary sm:size-10 sm:rounded-xl"
             >
               <UIcon name="i-lucide-book-open" class="size-5 sm:size-6" />
             </div>
@@ -481,6 +681,8 @@ function toggle(id: number) {
             >
               <UButton
                 :icon="selectedTheme.icon"
+                size="md"
+                class="size-11 shrink-0 justify-center p-0"
                 :aria-label="`表示モードを変更（${selectedTheme.label}）`"
                 color="neutral"
                 variant="ghost"
@@ -515,52 +717,103 @@ function toggle(id: number) {
               :content="{ align: 'end', sideOffset: 8 }"
             >
               <UButton
+                class="shrink-0 whitespace-nowrap"
+                :ui="{
+                  leadingIcon: 'max-[420px]:hidden',
+                  trailingIcon: 'max-[420px]:hidden',
+                }"
                 icon="i-lucide-file-check"
                 trailing-icon="i-lucide-chevron-down"
                 color="neutral"
                 variant="outline"
                 :loading="loading"
                 >{{
-                  demo ? "架空データ" : "ファイル"
+                  demo
+                    ? "架空データ"
+                    : active.length > 1
+                      ? "連結中"
+                      : "ファイル"
                 }}</UButton
               >
               <template #content>
-                <div class="w-[min(20rem,calc(100vw-2rem))] space-y-3 p-4">
-                  <div class="space-y-1">
-                    <p class="text-xs text-muted">読み込み中のファイル</p>
-                    <p class="break-all text-sm font-semibold">
-                      {{ fileName }}
+                <div
+                  class="max-h-[75dvh] overflow-y-auto w-[min(26rem,calc(100vw-2rem))] space-y-3 p-4"
+                >
+                  <div
+                    class="flex flex-wrap items-center justify-between gap-2"
+                  >
+                    <p class="text-sm font-semibold">
+                      {{
+                        active.length > 1 || demo ? fileName : "ファイル管理"
+                      }}
                     </p>
                     <div class="flex items-center gap-2 text-xs text-muted">
-                      <span>{{ rows.length }} 件</span>
+                      <span
+                        >表示中の取引
+                        {{ rows.length.toLocaleString("ja-JP") }} 件</span
+                      >
                       <UBadge v-if="demo" color="warning" variant="subtle"
                         >架空データ</UBadge
                       >
                     </div>
                   </div>
+                  <p
+                    v-if="skipped"
+                    role="status"
+                    class="rounded-lg bg-muted p-3 text-sm"
+                  >
+                    {{ skipped }} ファイルはすでに読み込み済みです。
+                  </p>
+                  <JournalList
+                    :journals="journals"
+                    :active="active"
+                    :loading="loading"
+                    v-model="chosen"
+                    @select="single"
+                    @remove="removeJournal"
+                  />
+                  <div
+                    v-if="chosen.length >= 2"
+                    class="space-y-2 rounded-lg bg-muted p-3 text-xs leading-5"
+                  >
+                    <p>
+                      全取引をそのまま集計します。帳簿の内容は hledger
+                      で確認してください。
+                    </p>
+                    <JoinNotice v-model="confirmed" :notices="notices" />
+                    <UButton size="sm" :disabled="!canJoin" @click="combine"
+                      >選択した {{ chosen.length }} 件を連結</UButton
+                    >
+                    <p v-if="warning" role="alert" class="text-error">
+                      {{
+                        warning
+                      }} 表示は変更していません。単独で表示するか、hledgerで統合してください。
+                    </p>
+                  </div>
                   <p class="text-xs leading-5 text-muted">
                     端末内だけで処理しています。再読み込みするとデータは消えます。
                   </p>
                   <div
-                    class="flex flex-wrap items-center justify-between gap-2 border-t border-default pt-3"
+                    class="flex flex-wrap gap-2 border-t border-default pt-3"
                   >
                     <UButton
-                      color="neutral"
-                      variant="outline"
+                      v-if="!demo"
+                      :disabled="loading"
                       icon="i-lucide-upload"
-                      @click="
-                        fileMenuOpen = false;
-                        fileInput?.click();
-                      "
-                      >ファイル変更</UButton
+                      @click="pick()"
+                      >追加</UButton
                     >
                     <UButton
+                      v-if="journals.length <= 1 || demo"
+                      :disabled="loading"
                       color="neutral"
-                      variant="ghost"
-                      icon="i-lucide-x"
-                      @click="clear"
-                      >ファイルを閉じる</UButton
+                      variant="outline"
+                      @click="pick(true)"
+                      >ファイル変更</UButton
                     >
+                    <UButton color="neutral" variant="ghost" @click="clear">{{
+                      journals.length > 1 ? "すべて閉じる" : "ファイルを閉じる"
+                    }}</UButton>
                   </div>
                 </div>
               </template>
@@ -568,6 +821,20 @@ function toggle(id: number) {
           </div>
         </div>
       </header>
+      <JournalConflict
+        v-if="incoming"
+        :key="incoming.id"
+        :incoming="incoming"
+        :matches="matches"
+        :active="active"
+        :remaining="conflicts.length"
+        :target="targetId"
+        :notices="replacementWarnings"
+        :error="replacementError"
+        v-model:approved="approved"
+        @target="target = $event"
+        @resolve="resolveConflict"
+      />
       <main
         class="mx-auto max-w-7xl px-4 sm:px-8"
         :class="loaded ? 'chobo-loaded-content pt-3 sm:pt-5' : 'py-6 sm:py-9'"
@@ -576,18 +843,11 @@ function toggle(id: number) {
           ref="fileInput"
           class="sr-only"
           type="file"
+          multiple
           accept=".json,application/json"
           aria-label="hledger JSONファイル"
           @change="loadFile"
         >
-        <UAlert
-          v-if="error"
-          class="mb-4"
-          color="error"
-          variant="subtle"
-          title="読み込めませんでした"
-          :description="error"
-        />
         <div v-if="!loaded" class="mx-auto max-w-2xl py-8 sm:py-14">
           <div class="mb-6 text-center">
             <p class="mb-2 text-xs font-semibold tracking-widest text-primary">
@@ -618,9 +878,19 @@ function toggle(id: number) {
                 size="xl"
                 icon="i-lucide-upload"
                 :loading="loading"
-                @click="fileInput?.click()"
-                >JSONを選択</UButton
+                @click="pick()"
+                >JSONを選択（複数可）</UButton
               >
+              <p class="text-xs text-muted">
+                複数選ぶと自動で連結します。読み込み後に単独表示もできます。
+              </p>
+              <JournalList
+                :journals="journals"
+                :active="active"
+                :loading="loading"
+                v-model="chosen"
+                @remove="removeJournal"
+              />
               <div
                 class="rounded-lg border border-default bg-muted p-3 text-left"
               >
