@@ -32,8 +32,9 @@ import {
   incomeAccounts,
 } from "./utils/statements";
 
-type View = "balance" | "cash" | "overview" | "transactions";
+type View = "home" | "balance" | "cash" | "overview" | "transactions";
 const views: { id: View; label: string; icon: string }[] = [
+  { id: "home", label: "ホーム", icon: "i-lucide-house" },
   { id: "overview", label: "収支", icon: "i-lucide-chart-no-axes-combined" },
   { id: "balance", label: "資産・負債", icon: "i-lucide-scale" },
   { id: "cash", label: "資金の流れ", icon: "i-lucide-arrow-right-left" },
@@ -50,7 +51,8 @@ const fileName = ref("");
 const loading = ref(false);
 const error = ref("");
 const fileInput = ref<HTMLInputElement>();
-const view = ref<View>("overview");
+const view = ref<View>("home");
+const homeMonth = ref("");
 const reportTab = ref<"overview" | "analysis">("overview");
 const limits = computed(() => defaults(rows.value));
 const range = ref<Range>(limits.value.range);
@@ -213,7 +215,8 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   page.value = 1;
   expanded.value = [];
   error.value = "";
-  view.value = "overview";
+  homeMonth.value = limits.value.latest;
+  view.value = "home";
   reportTab.value = "overview";
 }
 function clear() {
@@ -266,6 +269,15 @@ function navigate(next: View) {
   resetFilters();
   view.value = next;
   reportTab.value = "overview";
+}
+function openReport(next: "overview" | "balance" | "cash") {
+  priorRange.value = undefined;
+  if (next === "balance") cutoff.value = homeMonth.value;
+  else range.value = singleMonth(homeMonth.value);
+  if (next === "overview") selectedSources.value = null;
+  if (next === "cash")
+    selectedCash.value = cashAccounts.value.filter(defaultCash);
+  navigate(next);
 }
 function navigateReport(next: "overview" | "analysis") {
   resetFilters();
@@ -476,13 +488,13 @@ function toggle(id: number) {
           >
             <nav
               aria-label="ダッシュボード画面"
-              class="grid grid-cols-4 gap-1 p-1"
+              class="grid grid-cols-5 gap-1 p-1"
             >
               <button
                 v-for="tab in views"
                 :key="tab.id"
                 type="button"
-                class="flex flex-col items-center justify-center gap-1 rounded-lg py-2.5 text-[11px] font-semibold transition sm:flex-row sm:text-sm"
+                class="flex flex-col items-center justify-center gap-1 rounded-lg py-2.5 text-[10px] font-semibold transition min-[380px]:text-xs sm:flex-row sm:text-sm"
                 :class="
                   view === tab.id
                     ? 'bg-primary text-inverted shadow-sm'
@@ -495,7 +507,7 @@ function toggle(id: number) {
               </button>
             </nav>
             <nav
-              v-if="view !== 'transactions'"
+              v-if="view !== 'transactions' && view !== 'home'"
               aria-label="サブページ"
               class="flex gap-1 border-t border-default bg-default p-1"
             >
@@ -516,8 +528,16 @@ function toggle(id: number) {
               >
             </nav>
           </div>
+          <HomeDashboard
+            v-if="view === 'home'"
+            v-model:month="homeMonth"
+            :rows="rows"
+            :months="monthKeys(limits.all)"
+            :cash-accounts="cashAccounts"
+            @open="openReport"
+          />
           <PeriodFilter
-            v-if="limits.latest"
+            v-if="view !== 'home' && limits.latest"
             v-model:range="range"
             v-model:cutoff="cutoff"
             v-model:selected-sources="selectedSources"
@@ -535,7 +555,9 @@ function toggle(id: number) {
             "
           />
           <UButton
-            v-if="priorRange && !detail && view !== 'balance'"
+            v-if="
+              view !== 'home' && priorRange && !detail && view !== 'balance'
+            "
             variant="soft"
             icon="i-lucide-arrow-left"
             @click="
@@ -719,7 +741,11 @@ function toggle(id: number) {
             :detailed="reportTab === 'analysis'"
             @drill="drill"
           />
-          <section v-else class="space-y-4" aria-label="取引一覧">
+          <section
+            v-else-if="view === 'transactions'"
+            class="space-y-4"
+            aria-label="取引一覧"
+          >
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-2xl font-semibold tracking-tight">取引一覧</h2>

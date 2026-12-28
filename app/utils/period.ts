@@ -37,7 +37,7 @@ export function rangeLabel(range: Range) {
 }
 const index = (month: string) =>
   Number(month.slice(0, 4)) * 12 + Number(month.slice(5)) - 1;
-function shift(month: string, offset: number) {
+export function shift(month: string, offset: number) {
   const n = index(month) + offset;
   return (
     String(Math.floor(n / 12)).padStart(4, "0") +
