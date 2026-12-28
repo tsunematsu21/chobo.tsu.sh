@@ -1258,10 +1258,15 @@ function toggle(id: number) {
                         {{ t.description }}
                       </p>
                       <p class="truncate text-xs text-muted">
-                        {{
-                          t.sources.map(sourceLabel).join(" / ") ||
-                          "支払・入金元なし"
-                        }}
+                        <template
+                          v-for="(source, index) in t.sources"
+                          :key="source"
+                          ><span v-if="index"> / </span><AccountCaption
+                            secondary
+                            :label="sourceLabel(source)"
+                          /></template
+                        >
+                        <span v-if="!t.sources.length">支払・入金元なし</span>
                       </p>
                     </div>
                     <div class="max-w-[48%] shrink-0 break-all text-right">
@@ -1316,7 +1321,18 @@ function toggle(id: number) {
                         class="text-xs"
                         :class="t.uncategorized ? 'text-warning' : 'text-muted'"
                       >
-                        {{ t.flowLabels.join("・") }}
+                        <template
+                          v-for="(label, index) in t.flowLabels"
+                          :key="label"
+                          ><span v-if="index">・</span
+                          ><span v-if="t.uncategorized">{{
+                            label
+                          }}</span><AccountCaption
+                            v-else
+                            secondary
+                            :label="label"
+                          /></template
+                        >
                       </p>
                     </div>
                     <UIcon
@@ -1338,8 +1354,9 @@ function toggle(id: number) {
                       class="flex items-start justify-between gap-3 py-1 text-xs"
                     >
                       <span class="min-w-0 break-all"
-                        >{{ accountLabel(p.account)
-                        }}<span
+                        ><AccountCaption
+                          :label="accountLabel(p.account)"
+                        /><span
                           v-if="accountLabel(p.account) !== p.account"
                           class="block text-muted"
                           >{{

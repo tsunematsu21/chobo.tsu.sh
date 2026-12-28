@@ -123,7 +123,6 @@ const scale = computed(() => {
         >
         <details class="group min-w-0 flex-1 py-3 text-sm">
           <summary
-            :title="entry.name"
             class="block w-full cursor-pointer list-none rounded-lg hover:bg-muted/40 [&::-webkit-details-marker]:hidden"
           >
             <span class="flex items-center gap-2">
@@ -136,16 +135,20 @@ const scale = computed(() => {
                     colors?.get(entry.name) ?? compositionColor(index),
                 }"
               />
-              <span
-                class="min-w-0 flex-1 break-words [overflow-wrap:anywhere]"
-                >{{
-                  accountLabel(entry.name) || uiCopy.unallocated
-                }}</span
+              <span class="min-w-0 flex-1 break-words [overflow-wrap:anywhere]"
+                ><AccountCaption
+                  :label="accountLabel(entry.name) || uiCopy.unallocated"
+                /></span
               >
               <span v-if="percentages" class="text-xs text-muted"
                 >{{ percentages[index] }}%</span
               >
-              <span class="tabular-nums">{{ formatYen(entry.amount) }}</span>
+              <span
+                class="shrink-0 font-semibold tabular-nums text-highlighted"
+                >{{
+                  formatYen(entry.amount)
+                }}</span
+              >
               <UIcon
                 name="i-lucide-chevron-down"
                 class="size-4 shrink-0 text-muted group-open:rotate-180"

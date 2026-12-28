@@ -109,7 +109,11 @@ watch(open, (next) => {
                     ($event.target as HTMLInputElement).checked,
                   )
                 "
-              ><span class="break-all">{{ option.label }}</span>
+              ><span class="sr-only">{{ option.label }}</span><AccountCaption
+                aria-hidden="true"
+                class="break-all"
+                :label="option.label"
+              />
             </label>
             <p v-if="!matching.length" class="py-2 text-xs text-muted">
               {{

@@ -197,15 +197,13 @@ function hasDetails(group: AccountGroup) {
             <button
               v-for="entry in group.accounts"
               :key="entry.name"
-              :title="entry.name"
               type="button"
               class="flex w-full items-center justify-between gap-2 py-2 text-left hover:bg-muted/40"
               :aria-label="`${accountLabel(entry.name)} ${entry.name}の${uiCopy.viewDetails}`"
               @click="accountDrill(entry)"
             >
               <span class="min-w-0 break-all"
-                >{{ accountLabel(entry.name)
-                }}<span
+                ><AccountCaption :label="accountLabel(entry.name)" /><span
                   v-if="entry.name !== accountLabel(entry.name)"
                   class="block text-xs text-muted"
                   >{{
