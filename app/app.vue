@@ -77,7 +77,25 @@ const limits = computed(() => defaults(rows.value));
 const range = ref<Range>(limits.value.range);
 const priorRange = ref<Range>();
 const cutoff = ref("");
-const end = computed(() => cutoff.value || limits.value.latest);
+function captureReport() {
+  return {
+    view: view.value,
+    title: reportTitle.value,
+    scrollY: window.scrollY,
+    range: range.value,
+    priorRange: priorRange.value,
+    cutoff: cutoff.value,
+    sources: selectedSources.value,
+    cash: selectedCash.value,
+  };
+}
+const origin = shallowRef<ReturnType<typeof captureReport>>();
+const reportView = computed(() => origin.value?.view ?? view.value);
+const reportRange = computed(() => origin.value?.range ?? range.value);
+const reportCash = computed(() => origin.value?.cash ?? selectedCash.value);
+const end = computed(
+  () => (origin.value?.cutoff ?? cutoff.value) || limits.value.latest,
+);
 const drillRange = ref<Range>();
 const activeRange = computed(() => drillRange.value ?? range.value);
 const selectedSources = ref<string[] | null>(null);
@@ -111,12 +129,23 @@ const periodRows = computed(() =>
     analysis.value || detail.value ? null : selectedSources.value,
   ),
 );
-const summary = computed(() => totals(periodRows.value));
-const monthlyRows = computed(() =>
-  monthlyReport(periodRows.value, range.value),
+// Keep the analysis inputs stable while the transaction filters change.
+const reportSources = computed(() =>
+  origin.value ? origin.value.sources : selectedSources.value,
 );
-const earnings = computed(() => incomeAccounts(periodRows.value));
-const spending = computed(() => expenseAccounts(periodRows.value));
+const reportRows = computed(() =>
+  within(
+    rows.value,
+    reportRange.value,
+    reportView.value === "overview" ? reportSources.value : null,
+  ),
+);
+const summary = computed(() => totals(reportRows.value));
+const monthlyRows = computed(() =>
+  monthlyReport(reportRows.value, reportRange.value),
+);
+const earnings = computed(() => incomeAccounts(reportRows.value));
+const spending = computed(() => expenseAccounts(reportRows.value));
 const balance = computed(() =>
   balances(
     rows.value,
@@ -128,15 +157,15 @@ const balance = computed(() =>
   ),
 );
 const priorCash = computed(() => {
-  const start = range.value.start;
-  const scope = new Set(selectedCash.value);
+  const start = reportRange.value.start;
+  const scope = new Set(reportCash.value);
   return rows.value.some(
     (t) =>
       t.date.slice(0, 7) < start &&
       t.postings.some((p) => scope.has(p.account)),
   );
 });
-const flow = computed(() => cashFlow(periodRows.value, selectedCash.value));
+const flow = computed(() => cashFlow(reportRows.value, reportCash.value));
 const transactionCategories = computed(() =>
   transactionCategoryOptions(
     detailIds.value
@@ -201,6 +230,21 @@ function windowTop() {
   window.scrollTo(0, 0);
 }
 watch(view, windowTop, { flush: "post" });
+async function returnToReport() {
+  const saved = origin.value;
+  if (!saved) return;
+  range.value = saved.range;
+  priorRange.value = saved.priorRange;
+  cutoff.value = saved.cutoff;
+  selectedSources.value = saved.sources;
+  selectedCash.value = saved.cash;
+  origin.value = undefined;
+  resetFilters();
+  view.value = saved.view;
+  await nextTick();
+  if (view.value === saved.view && loaded.value)
+    window.scrollTo(0, saved.scrollY);
+}
 // Only warn when real data would be lost; sample data can be loaded again.
 function warnBeforeUnload(event: BeforeUnloadEvent) {
   event.preventDefault();
@@ -219,6 +263,7 @@ onBeforeUnmount(() =>
 );
 function setData(data: Transaction[], name: string, isDemo: boolean) {
   rows.value = data;
+  origin.value = undefined;
   selectedCash.value = cashAccounts.value.filter(defaultCash);
   detail.value = undefined;
   drillRange.value = undefined;
@@ -242,6 +287,7 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   reportTab.value = "overview";
 }
 function clear() {
+  origin.value = undefined;
   fileMenuOpen.value = false;
   loadVersion += 1;
   loading.value = false;
@@ -291,6 +337,7 @@ async function loadFile(event: Event) {
 }
 function navigate(next: View) {
   if (view.value === next) return;
+  origin.value = undefined;
   resetFilters();
   view.value = next;
   reportTab.value = "overview";
@@ -344,6 +391,8 @@ function resetFilters(
 function openTransactions(
   opts: { merchant?: string; category?: string; unclassified?: boolean } = {},
 ) {
+  if (view.value !== "transactions" && view.value !== "home")
+    origin.value = captureReport();
   resetFilters(opts);
   view.value = "transactions";
 }
@@ -620,6 +669,14 @@ function toggle(id: number) {
             :cash-accounts="cashAccounts"
             @open="openReport"
           />
+          <UButton
+            v-if="origin"
+            variant="soft"
+            icon="i-lucide-arrow-left"
+            @click="returnToReport"
+          >
+            {{ origin.title }}に戻る
+          </UButton>
           <PeriodFilter
             v-if="view !== 'home' && limits.latest"
             v-model:range="range"
@@ -653,183 +710,192 @@ function toggle(id: number) {
           >
             {{ rangeLabel(priorRange) }} に戻る
           </UButton>
-          <section
-            v-if="view === 'overview' && reportTab === 'overview'"
-            class="space-y-5"
-            aria-label="収支の概要"
+          <div
+            v-if="origin || (view !== 'transactions' && view !== 'home')"
+            v-show="!origin"
           >
-            <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <MetricCard
-                label="収入"
-                :value="summary.income"
-                icon="i-lucide-banknote-arrow-down"
-              />
-              <MetricCard
-                label="支出"
-                :value="summary.expense"
-                icon="i-lucide-banknote-arrow-up"
-              />
-              <MetricCard
-                class="col-span-2 sm:col-span-1"
-                label="収支"
-                :value="summary.net"
-                icon="i-lucide-wallet"
-                :tone="
-                  summary.net > 0
-                    ? 'positive'
-                    : summary.net < 0
-                      ? 'negative'
-                      : 'neutral'
-                "
-              />
-            </div>
-            <UAlert
-              v-if="summary.uncategorized"
-              color="warning"
-              variant="subtle"
-              icon="i-lucide-info"
-              :title="`${summary.uncategorized}件の未分類取引があります`"
-              description="未分類の銀行取引は収支に含まれません。未分類の費用仕訳は支出に含まれます。"
+            <section
+              v-if="reportView === 'overview' && reportTab === 'overview'"
+              class="space-y-5"
+              aria-label="収支の概要"
             >
-              <template #actions
-                ><UButton
-                  color="warning"
-                  variant="outline"
-                  size="sm"
-                  @click="openTransactions({ unclassified: true })"
-                  >未分類の明細を見る</UButton
-                ></template
-              >
-            </UAlert>
-            <UCard>
-              <div
-                class="mb-4 flex flex-wrap items-baseline justify-between gap-2"
-              >
-                <div class="w-full">
-                  <div class="flex items-center justify-between gap-2">
-                    <h3 class="font-semibold">月別収支</h3>
-                    <UBadge variant="subtle" color="neutral">円</UBadge>
-                  </div>
-                  <p class="text-xs text-muted">
-                    選択した期間・口座による収支。記録のない月は0件です。記録のある月も集計期間が不完全な場合があります。
-                  </p>
-                </div>
+              <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <MetricCard
+                  label="収入"
+                  :value="summary.income"
+                  icon="i-lucide-banknote-arrow-down"
+                />
+                <MetricCard
+                  label="支出"
+                  :value="summary.expense"
+                  icon="i-lucide-banknote-arrow-up"
+                />
+                <MetricCard
+                  class="col-span-2 sm:col-span-1"
+                  label="収支"
+                  :value="summary.net"
+                  icon="i-lucide-wallet"
+                  :tone="
+                    summary.net > 0
+                      ? 'positive'
+                      : summary.net < 0
+                        ? 'negative'
+                        : 'neutral'
+                  "
+                />
               </div>
-              <UChart
-                v-if="monthlyRows.length"
-                type="bar"
-                :data="monthlyRows"
-                index="label"
-                :categories="[
-                  { key: 'income', label: '収入' },
-                  { key: 'expense', label: '支出' },
-                ]"
-                :colors="['var(--chobo-income)', 'var(--chobo-expense)']"
-                :height="260"
-                :format="compactYen"
-                :transition="true"
-                aria-label="月別の収入と支出"
-              />
-              <p v-else class="py-8 text-center text-sm text-muted">
-                表示できる月がありません。
-              </p>
-              <div class="mt-4 overflow-x-auto">
-                <table class="w-full text-right text-xs tabular-nums">
-                  <thead class="text-muted">
-                    <tr>
-                      <th scope="col" class="py-2 text-left">月</th>
-                      <th scope="col">収入</th>
-                      <th scope="col">支出</th>
-                      <th scope="col">収支</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      v-for="m in monthlyRows.filter((m) => m.count)"
-                      :key="m.month"
-                      class="border-t border-default"
-                    >
-                      <td class="py-2 text-left">
-                        <button
-                          type="button"
-                          class="inline-flex min-h-8 items-center text-primary underline underline-offset-4"
-                          :aria-label="`${m.month}の収支に絞り込む`"
-                          @click="
-                            if (range.start !== range.end) priorRange = range;
-                            range = singleMonth(m.month);
-                            windowTop();
+              <UAlert
+                v-if="summary.uncategorized"
+                color="warning"
+                variant="subtle"
+                icon="i-lucide-info"
+                :title="`${summary.uncategorized}件の未分類取引があります`"
+                description="未分類の銀行取引は収支に含まれません。未分類の費用仕訳は支出に含まれます。"
+              >
+                <template #actions
+                  ><UButton
+                    color="warning"
+                    variant="outline"
+                    size="sm"
+                    @click="openTransactions({ unclassified: true })"
+                    >未分類の明細を見る</UButton
+                  ></template
+                >
+              </UAlert>
+              <UCard>
+                <div
+                  class="mb-4 flex flex-wrap items-baseline justify-between gap-2"
+                >
+                  <div class="w-full">
+                    <div class="flex items-center justify-between gap-2">
+                      <h3 class="font-semibold">月別収支</h3>
+                      <UBadge variant="subtle" color="neutral">円</UBadge>
+                    </div>
+                    <p class="text-xs text-muted">
+                      選択した期間・口座による収支。記録のない月は0件です。記録のある月も集計期間が不完全な場合があります。
+                    </p>
+                  </div>
+                </div>
+                <UChart
+                  v-if="monthlyRows.length"
+                  type="bar"
+                  :data="monthlyRows"
+                  index="label"
+                  :categories="[
+                    { key: 'income', label: '収入' },
+                    { key: 'expense', label: '支出' },
+                  ]"
+                  :colors="['var(--chobo-income)', 'var(--chobo-expense)']"
+                  :height="260"
+                  :format="compactYen"
+                  :transition="true"
+                  aria-label="月別の収入と支出"
+                />
+                <p v-else class="py-8 text-center text-sm text-muted">
+                  表示できる月がありません。
+                </p>
+                <div class="mt-4 overflow-x-auto">
+                  <table class="w-full text-right text-xs tabular-nums">
+                    <thead class="text-muted">
+                      <tr>
+                        <th scope="col" class="py-2 text-left">月</th>
+                        <th scope="col">収入</th>
+                        <th scope="col">支出</th>
+                        <th scope="col">収支</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="m in monthlyRows.filter((m) => m.count)"
+                        :key="m.month"
+                        class="border-t border-default"
+                      >
+                        <td class="py-2 text-left">
+                          <button
+                            type="button"
+                            class="inline-flex min-h-8 items-center text-primary underline underline-offset-4"
+                            :aria-label="`${m.month}の収支に絞り込む`"
+                            @click="
+                              if (range.start !== range.end) priorRange = range;
+                              range = singleMonth(m.month);
+                              windowTop();
+                            "
+                          >
+                            {{ m.month }}
+                          </button>
+                        </td>
+                        <td>{{ formatYen(m.income) }}</td>
+                        <td>{{ formatYen(m.expense) }}</td>
+                        <td
+                          :class="
+                            m.net > 0
+                              ? 'chobo-favorable'
+                              : m.net < 0
+                                ? 'chobo-unfavorable'
+                                : ''
                           "
                         >
-                          {{ m.month }}
-                        </button>
-                      </td>
-                      <td>{{ formatYen(m.income) }}</td>
-                      <td>{{ formatYen(m.expense) }}</td>
-                      <td
-                        :class="
-                          m.net > 0
-                            ? 'chobo-favorable'
-                            : m.net < 0
-                              ? 'chobo-unfavorable'
-                              : ''
-                        "
-                      >
-                        {{ formatYen(m.net) }}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                          {{ formatYen(m.net) }}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </UCard>
+              <div class="grid items-start gap-4 lg:grid-cols-2">
+                <IncomeExpenseCard
+                  title="収入"
+                  :entries="earnings"
+                  :rows="reportRows"
+                  @drill="drill"
+                />
+                <IncomeExpenseCard
+                  title="支出"
+                  :entries="spending"
+                  :rows="reportRows"
+                  expense
+                  @drill="drill"
+                  @category="openTransactions($event)"
+                />
               </div>
-            </UCard>
-            <div class="grid items-start gap-4 lg:grid-cols-2">
-              <IncomeExpenseCard
-                title="収入"
-                :entries="earnings"
-                :rows="periodRows"
+            </section>
+            <section
+              v-else-if="reportView === 'overview'"
+              class="space-y-5"
+              aria-label="収支の詳細分析"
+            >
+              <p class="text-sm text-muted">
+                収入・支出をカテゴリ別または取引先別に比較。期間内の構成比と月別推移を確認します。
+              </p>
+              <StatementTrend
+                :rows="reportRows"
+                :range="reportRange"
                 @drill="drill"
               />
-              <IncomeExpenseCard
-                title="支出"
-                :entries="spending"
-                :rows="periodRows"
-                expense
-                @drill="drill"
-                @category="openTransactions($event)"
-              />
-            </div>
-          </section>
+            </section>
+            <BalanceReport
+              v-else-if="reportView === 'balance'"
+              :report="balance"
+              :rows="rows"
+              :end="end"
+              :first="rows[0]?.date"
+              :detailed="reportTab === 'analysis'"
+              @drill="drill"
+            />
+            <CashReport
+              v-else-if="reportView === 'cash'"
+              :selected="reportCash"
+              :accounts="cashAccounts"
+              :report="flow"
+              :rows="reportRows"
+              :prior="priorCash"
+              :range="reportRange"
+              :detailed="reportTab === 'analysis'"
+              @drill="drill"
+            />
+          </div>
           <section
-            v-else-if="view === 'overview'"
-            class="space-y-5"
-            aria-label="収支の詳細分析"
-          >
-            <p class="text-sm text-muted">
-              収入・支出をカテゴリ別または取引先別に比較。期間内の構成比と月別推移を確認します。
-            </p>
-            <StatementTrend :rows="periodRows" :range="range" @drill="drill" />
-          </section>
-          <BalanceReport
-            v-else-if="view === 'balance'"
-            :report="balance"
-            :rows="rows"
-            :end="end"
-            :first="rows[0]?.date"
-            :detailed="reportTab === 'analysis'"
-            @drill="drill"
-          />
-          <CashReport
-            v-else-if="view === 'cash'"
-            :selected="selectedCash"
-            :accounts="cashAccounts"
-            :report="flow"
-            :rows="periodRows"
-            :prior="priorCash"
-            :range="range"
-            :detailed="reportTab === 'analysis'"
-            @drill="drill"
-          />
-          <section
-            v-else-if="view === 'transactions'"
+            v-if="view === 'transactions'"
             class="space-y-4"
             aria-label="取引一覧"
           >
