@@ -1,32 +1,50 @@
 <script setup lang="ts">
-import { expenseTrend } from "../utils/expense-trend";
 import {
-  categories,
   compactYen,
   formatYen,
   normalizeMerchant,
   type Transaction,
 } from "../utils/ledger";
 import type { Range } from "../utils/period";
+import {
+  type Dimension,
+  type Flow,
+  statementTrend,
+} from "../utils/statement-trend";
+import { type Detail, shares } from "../utils/statements";
 
 const props = defineProps<{
   rows: Transaction[];
   range: Range;
-  byMerchant?: boolean;
 }>();
 const emit = defineEmits<{
-  drill: [scope: { category?: string; merchant: string }];
+  drill: [item: Detail];
 }>();
+const flow = ref<Flow>("expense");
+const dimension = ref<Dimension>("category");
+const flowOptions = [
+  { key: "income", label: "収入" },
+  { key: "expense", label: "支出" },
+] as const;
+const dimensionOptions = [
+  { key: "category", label: "カテゴリ別" },
+  { key: "merchant", label: "取引先別" },
+] as const;
+const byMerchant = computed(() => dimension.value === "merchant");
+const flowLabel = computed(() => (flow.value === "expense" ? "支出" : "収入"));
 const selectedCategory = ref("");
 const search = ref("");
 const hidden = ref(new Set<string>());
-const groups = computed(() => categories(props.rows));
+const groups = computed(
+  () => statementTrend(props.rows, props.range, flow.value, "category").series,
+);
 const trend = computed(() =>
-  expenseTrend(
+  statementTrend(
     props.rows,
     props.range,
-    !!props.byMerchant,
-    selectedCategory.value,
+    flow.value,
+    dimension.value,
+    byMerchant.value ? selectedCategory.value : "",
   ),
 );
 const palette = [
@@ -75,6 +93,9 @@ const data = computed<
 const total = computed(() =>
   trend.value.series.reduce((sum, entry) => sum + entry.total, 0),
 );
+const proportions = computed(() =>
+  shares(trend.value.series.map((entry) => ({ amount: entry.total }))),
+);
 const displayedTotal = computed(() =>
   visible.value.reduce((sum, entry) => sum + entry.total, 0),
 );
@@ -87,6 +108,11 @@ const hasNegative = computed(() =>
 watch([() => props.rows, () => props.range], () => {
   if (!groups.value.some((entry) => entry.key === selectedCategory.value))
     selectedCategory.value = "";
+  hidden.value = new Set();
+});
+watch([flow, dimension], () => {
+  selectedCategory.value = "";
+  search.value = "";
   hidden.value = new Set();
 });
 watch(selectedCategory, () => {
@@ -114,6 +140,48 @@ function setMatching(checked: boolean) {
     class="min-w-0"
     :aria-label="byMerchant ? '取引先別の月別推移' : 'カテゴリの月別推移'"
   >
+    <div class="mb-5 grid gap-3 sm:grid-cols-2">
+      <fieldset
+        aria-label="収入・支出"
+        class="grid grid-cols-2 gap-1 rounded-lg border border-default bg-muted/40 p-1"
+      >
+        <button
+          v-for="option in flowOptions"
+          :key="option.key"
+          type="button"
+          class="rounded-md px-3 py-2 text-sm font-medium"
+          :class="
+            flow === option.key
+              ? 'bg-primary text-inverted'
+              : 'text-muted hover:text-highlighted'
+          "
+          :aria-pressed="flow === option.key"
+          @click="flow = option.key"
+        >
+          {{ option.label }}
+        </button>
+      </fieldset>
+      <fieldset
+        aria-label="分析軸"
+        class="grid grid-cols-2 gap-1 rounded-lg border border-default bg-muted/40 p-1"
+      >
+        <button
+          v-for="option in dimensionOptions"
+          :key="option.key"
+          type="button"
+          class="rounded-md px-3 py-2 text-sm font-medium"
+          :class="
+            dimension === option.key
+              ? 'bg-primary text-inverted'
+              : 'text-muted hover:text-highlighted'
+          "
+          :aria-pressed="dimension === option.key"
+          @click="dimension = option.key"
+        >
+          {{ option.label }}
+        </button>
+      </fieldset>
+    </div>
     <div class="flex flex-wrap items-baseline justify-between gap-2">
       <div>
         <h3 class="font-semibold">
@@ -122,8 +190,8 @@ function setMatching(checked: boolean) {
         <p class="mt-1 text-xs text-muted">
           {{
             byMerchant
-              ? "ランキングのチェックを切り替えると、グラフの取引先を絞り込めます。"
-              : "選択した期間のカテゴリ別支出（返金込み）。"
+              ? "内訳のチェックを切り替えると、グラフの取引先を絞り込めます。"
+              : `選択した期間のカテゴリ別${flowLabel}。`
           }}
         </p>
       </div>
@@ -138,7 +206,7 @@ function setMatching(checked: boolean) {
         >
           <option value="">すべてのカテゴリ</option>
           <option v-for="group in groups" :key="group.key" :value="group.key">
-            {{ group.name }}
+            {{ group.label }}
           </option>
         </select>
       </label>
@@ -154,7 +222,9 @@ function setMatching(checked: boolean) {
       </label>
     </div>
     <div v-if="trend.series.length" class="mt-4">
-      <p class="text-xs font-medium text-muted">表示中の純支出</p>
+      <p class="text-xs font-medium text-muted">
+        表示中の{{ flow === "expense" ? "純支出" : "純収入" }}
+      </p>
       <p class="mt-1 text-lg font-semibold tabular-nums">
         {{ formatYen(displayedTotal) }}
         <span v-if="partial" class="text-xs font-normal text-muted"
@@ -172,7 +242,7 @@ function setMatching(checked: boolean) {
         :format="compactYen"
         :legend="false"
         :transition="false"
-        :aria-label="byMerchant ? '取引先別の月別支出' : '大分類別の月別支出'"
+        :aria-label="`${byMerchant ? '取引先別' : '大分類別'}の月別${flowLabel}`"
       />
       <p v-else class="py-12 text-center text-sm text-muted">
         {{
@@ -182,12 +252,14 @@ function setMatching(checked: boolean) {
         }}
       </p>
       <p v-if="hasNegative" class="mt-1 text-xs text-muted">
-        返金などで純支出がマイナスの項目は0円より下に表示します。
+        {{ flow === "expense" ? "返金" : "取消・減額" }}などで純{{
+          flowLabel
+        }}がマイナスの項目は0円より下に表示します。
       </p>
       <div v-if="matching.length" class="mt-3 border-t border-default pt-3">
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h4 class="text-xs font-medium text-muted">
-            {{ byMerchant ? "取引先ランキング" : "表示するカテゴリ" }}（{{
+            {{ byMerchant ? "取引先別内訳" : "カテゴリ別内訳" }}（{{
               visible.length
             }}/{{ matching.length }}件表示）
           </h4>
@@ -208,13 +280,13 @@ function setMatching(checked: boolean) {
             </button>
           </div>
         </div>
-        <div
-          :class="
-            byMerchant
-              ? 'max-h-96 divide-y divide-default overflow-y-auto'
-              : 'grid gap-1 sm:grid-cols-2 lg:grid-cols-3'
-          "
-        >
+        <p v-if="proportions" class="mb-1 text-xs text-muted">
+          構成比は選択期間・対象カテゴリ内の全体に対する割合です。
+        </p>
+        <p v-else class="mb-1 text-xs text-muted">
+          合計が0円以下、または負の項目があるため構成比は表示できません。
+        </p>
+        <div class="max-h-96 divide-y divide-default overflow-y-auto">
           <div
             v-for="entry in matching"
             :key="entry.id"
@@ -238,25 +310,28 @@ function setMatching(checked: boolean) {
               />
               <span class="min-w-0 flex-1 break-words">
                 {{ entry.label }}
-                <span v-if="byMerchant" class="mt-0.5 block text-muted"
+                <span class="mt-0.5 block text-muted"
                   >{{ entry.count }}件<span v-if="entry.refunds">
-                    · 返金 {{ formatYen(entry.refunds) }}</span
+                    · {{ flow === "expense" ? "返金" : "減額" }}
+                    {{ formatYen(entry.refunds) }}</span
                   ></span
                 >
               </span>
+              <span v-if="proportions" class="shrink-0 text-muted tabular-nums"
+                >{{ proportions[entry.index] }}%</span
+              >
               <span class="shrink-0 font-medium tabular-nums">{{
                 formatYen(entry.total)
               }}</span>
             </label>
             <button
-              v-if="byMerchant"
               type="button"
               class="shrink-0 rounded-md px-2 py-2 text-primary underline underline-offset-4 hover:bg-elevated"
               :aria-label="`${entry.label}の明細を見る`"
               @click="
                 emit('drill', {
-                  category: selectedCategory || undefined,
-                  merchant: entry.key,
+                  name: `${flowLabel} · ${entry.label} · ${formatYen(entry.total)}`,
+                  ids: entry.ids,
                 })
               "
             >
@@ -267,7 +342,7 @@ function setMatching(checked: boolean) {
       </div>
     </div>
     <p v-else class="py-8 text-center text-sm text-muted">
-      この期間に支出はありません。
+      この期間に{{ flowLabel }}はありません。
     </p>
   </UCard>
 </template>

@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import { demoLedger } from "../app/utils/demo";
-import { expenseTrend } from "../app/utils/expense-trend";
 import { categories, merchants, parseLedger } from "../app/utils/ledger";
 import { monthlyReport, within } from "../app/utils/period";
+import { statementTrend } from "../app/utils/statement-trend";
 import { categoryMerchants } from "../app/utils/statements";
 import fixture from "./fixtures/hledger-synthetic.json";
 
@@ -10,7 +10,7 @@ const range = { start: "2026-01", end: "2026-04" };
 
 it("reconciles all category stacks to each month's net expense, including empty months", () => {
   const records = within(demoLedger(), range);
-  const trend = expenseTrend(demoLedger(), range);
+  const trend = statementTrend(demoLedger(), range);
   expect(trend.labels).toEqual(["1月", "2月", "3月", "4月"]);
   expect(
     trend.series.map(({ key, total }) => ({ key, amount: total })),
@@ -28,7 +28,7 @@ it("reconciles all category stacks to each month's net expense, including empty 
 
 it("uses only the selected category postings for merchant stacks, including split purchases and refunds", () => {
   const records = within(parseLedger(fixture), range);
-  const trend = expenseTrend(records, range, true, "food");
+  const trend = statementTrend(records, range, "expense", "merchant", "food");
   const expected = categoryMerchants(records, true).get("food") ?? [];
   expect(
     trend.series.map(({ key, total }) => ({ key, amount: total })),
@@ -47,7 +47,13 @@ it("uses only the selected category postings for merchant stacks, including spli
       (m) => m.entries.find((e) => e.key === "food")?.amount ?? 0,
     ),
   );
-  const food = expenseTrend(demoLedger(), range, true, "food");
+  const food = statementTrend(
+    demoLedger(),
+    range,
+    "expense",
+    "merchant",
+    "food",
+  );
   expect(food.series.find((s) => s.label === "返金（架空）")?.amounts).toEqual([
     0, 0, -500, 0,
   ]);
@@ -62,7 +68,7 @@ it("keeps every merchant separate, including those beyond the seventh, and match
     merchant: `merchant-${i}`,
     description: `架空の店${i}`,
   }));
-  const trend = expenseTrend(records, range, true);
+  const trend = statementTrend(records, range, "expense", "merchant");
   expect(trend.series).toHaveLength(12);
   expect(new Set(trend.series.map((s) => s.id)).size).toBe(12);
   expect(
@@ -75,7 +81,7 @@ it("keeps every merchant separate, including those beyond the seventh, and match
 
 it("counts split transactions once per merchant, tracks only matching refunds and supports all categories", () => {
   const records = within(parseLedger(fixture), range);
-  const report = expenseTrend(records, range, true);
+  const report = statementTrend(records, range, "expense", "merchant");
   const expected = merchants(records);
   expect(
     report.series.map(({ key, total, count, refunds }) => ({
@@ -95,7 +101,7 @@ it("counts split transactions once per merchant, tracks only matching refunds an
     ),
   );
   expect(report.series).toHaveLength(expected.length);
-  const food = expenseTrend(records, range, true, "food");
+  const food = statementTrend(records, range, "expense", "merchant", "food");
   const expectedFood = categoryMerchants(records, true).get("food") ?? [];
   expect(
     food.series.map(({ key, total, count }) => ({ key, amount: total, count })),
@@ -109,8 +115,79 @@ it("counts split transactions once per merchant, tracks only matching refunds an
 it("honors source-filtered rows and cross-year labels", () => {
   const crossYear = { start: "2025-12", end: "2026-01" };
   const records = within(demoLedger(), crossYear, "assets:cash");
-  const trend = expenseTrend(records, crossYear, true, "food");
+  const trend = statementTrend(
+    records,
+    crossYear,
+    "expense",
+    "merchant",
+    "food",
+  );
   expect(trend.labels).toEqual(["2025/12", "2026/01"]);
   expect(trend.series.map((s) => s.label)).toEqual(["青空カフェ"]);
   expect(trend.series[0]?.amounts).toEqual([0, 1400]);
+});
+
+it("reconciles income in both dimensions and preserves independent signs, scope and exact ids", () => {
+  const records = within(demoLedger(), range);
+  for (const dimension of ["category", "merchant"] as const) {
+    const trend = statementTrend(records, range, "income", dimension);
+    expect(
+      trend.labels.map((_, i) =>
+        trend.series.reduce((sum, s) => sum + (s.amounts[i] ?? 0), 0),
+      ),
+    ).toEqual(monthlyReport(records, range).map((m) => m.income));
+    expect(trend.series.every((s) => s.ids.length === s.count)).toBe(true);
+  }
+  const base = records[0];
+  if (!base) throw new Error("fixture");
+  const split = [
+    {
+      ...base,
+      id: 100,
+      date: "2026-01-02",
+      postings: [
+        { account: "income:salary", amount: -100 },
+        { account: "income:salary:bonus", amount: -20 },
+        { account: "income:interest", amount: -5 },
+        { account: "expenses:food", amount: 10 },
+        { account: "assets:cash", amount: 115 },
+      ],
+    },
+    {
+      ...base,
+      id: 101,
+      date: "2026-02-01",
+      postings: [
+        { account: "income:salary", amount: 10 },
+        { account: "assets:cash", amount: -10 },
+      ],
+    },
+    {
+      ...base,
+      id: 102,
+      date: "2026-03-01",
+      postings: [
+        { account: "expenses:food", amount: 30 },
+        { account: "assets:cash", amount: -30 },
+      ],
+    },
+  ];
+  const salary = statementTrend(split, range, "income", "merchant", "salary");
+  expect(salary.series).toHaveLength(1);
+  expect(salary.series[0]).toMatchObject({
+    total: 110,
+    amounts: [120, -10, 0, 0],
+    refunds: 10,
+    count: 2,
+    ids: [100, 101],
+  });
+  expect(
+    statementTrend(split, range, "income", "category").series.map((s) => [
+      s.key,
+      s.total,
+    ]),
+  ).toEqual([
+    ["salary", 110],
+    ["interest", 5],
+  ]);
 });

@@ -32,7 +32,7 @@ import {
   incomeAccounts,
 } from "./utils/statements";
 
-type View = "balance" | "cash" | "overview" | "merchants" | "transactions";
+type View = "balance" | "cash" | "overview" | "analysis" | "transactions";
 const views: { id: View; label: string; icon: string }[] = [
   { id: "overview", label: "収支", icon: "i-lucide-chart-no-axes-combined" },
   { id: "balance", label: "資産・負債", icon: "i-lucide-scale" },
@@ -256,7 +256,7 @@ function drill(item: Detail) {
   const scope =
     view.value === "cash"
       ? selectedCash.value.join(" · ")
-      : view.value === "overview"
+      : view.value === "overview" || view.value === "analysis"
         ? source.value
         : "";
   const period =
@@ -455,12 +455,12 @@ function toggle(id: number) {
               type="button"
               class="flex flex-col items-center justify-center gap-1 rounded-lg py-2.5 text-[11px] font-semibold transition sm:flex-row sm:text-sm"
               :class="
-                (view === 'merchants' ? 'overview' : view) === tab.id
+                (view === 'analysis' ? 'overview' : view) === tab.id
                   ? 'bg-primary text-inverted shadow-sm'
                   : 'text-muted hover:text-highlighted'
               "
               :aria-current="
-                (view === 'merchants' ? 'overview' : view) === tab.id
+                (view === 'analysis' ? 'overview' : view) === tab.id
                   ? 'page'
                   : undefined
               "
@@ -501,7 +501,7 @@ function toggle(id: number) {
             {{ rangeLabel(priorRange) }} に戻る
           </UButton>
           <div
-            v-if="view === 'overview' || view === 'merchants'"
+            v-if="view === 'overview' || view === 'analysis'"
             class="flex gap-2"
           >
             <UButton
@@ -510,10 +510,10 @@ function toggle(id: number) {
               >収支概要</UButton
             >
             <UButton
-              :variant="view === 'merchants' ? 'soft' : 'ghost'"
-              icon="i-lucide-store"
-              @click="navigate('merchants')"
-              >取引先別支出</UButton
+              :variant="view === 'analysis' ? 'soft' : 'ghost'"
+              icon="i-lucide-chart-column"
+              @click="navigate('analysis')"
+              >詳細分析</UButton
             >
           </div>
           <section
@@ -651,27 +651,19 @@ function toggle(id: number) {
                 @category="openTransactions($event)"
               />
             </div>
-            <ExpenseTrend :rows="periodRows" :range="range" />
           </section>
           <section
-            v-else-if="view === 'merchants'"
+            v-else-if="view === 'analysis'"
             class="space-y-5"
-            aria-label="取引先別支出"
+            aria-label="詳細分析"
           >
             <div>
-              <h2 class="text-2xl font-semibold tracking-tight">
-                取引先別支出
-              </h2>
+              <h2 class="text-2xl font-semibold tracking-tight">詳細分析</h2>
               <p class="mt-1 text-sm text-muted">
-                カード・現金・銀行口座などの支出をまとめて確認。返金は純支出から差し引きます。
+                収入・支出をカテゴリ別または取引先別に比較。期間内の構成比と月別推移を確認します。
               </p>
             </div>
-            <ExpenseTrend
-              :rows="periodRows"
-              :range="range"
-              by-merchant
-              @drill="openTransactions($event)"
-            />
+            <StatementTrend :rows="periodRows" :range="range" @drill="drill" />
           </section>
           <BalanceReport
             v-else-if="view === 'balance'"
