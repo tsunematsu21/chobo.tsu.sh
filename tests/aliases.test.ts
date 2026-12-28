@@ -5,9 +5,9 @@ import {
   accountPaths,
   accountPrefix,
   categoryName,
-  hasStandardAncestor,
+  editableName,
   indexCategories,
-  standardName,
+  setAlias,
 } from "../app/utils/account-label";
 import {
   aliases,
@@ -111,13 +111,18 @@ it.each(["{", '{"version":1,"enabled":true,"names":[["x",2]]}', null])(
   },
 );
 
-it("distinguishes exact standard names from translated ancestors regardless of overrides", () => {
-  const path = "assets:bank:demo:cash";
-  aliases.names.set(path, "現金");
+it("prefills only exact defaults and stores only overrides", () => {
+  const path = "assets:bank";
   aliases.enabled = false;
-  expect(standardName("assets:bank")).toBe("預金");
-  expect(standardName(path)).toBeUndefined();
-  expect(hasStandardAncestor(path)).toBe(true);
-  expect(hasStandardAncestor("custom:bank:cash")).toBe(false);
-  expect(standardName("custom:bank:cash")).toBeUndefined();
+  expect(editableName(path)).toBe("預金");
+  expect(editableName("assets:bank:demo:cash")).toBe("");
+  setAlias(path, editableName(path));
+  expect(aliases.names.size).toBe(0);
+  setAlias(path, "Example");
+  expect(editableName(path)).toBe("Example");
+  setAlias(path, " 預金 ");
+  expect(aliases.names.size).toBe(0);
+  setAlias(path, "Example");
+  setAlias(path, " ");
+  expect(editableName(path)).toBe("預金");
 });

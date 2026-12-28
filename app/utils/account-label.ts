@@ -53,13 +53,14 @@ export function standardName(path: string) {
   return labels.get(path);
 }
 
-export function hasStandardAncestor(path: string) {
-  let end = path.lastIndexOf(":");
-  while (end > 0) {
-    if (labels.has(path.slice(0, end))) return true;
-    end = path.lastIndexOf(":", end - 1);
-  }
-  return false;
+export function editableName(path: string) {
+  return aliases.names.get(path) ?? standardName(path) ?? "";
+}
+
+export function setAlias(path: string, value: string) {
+  const name = value.trim();
+  if (name && name !== standardName(path)) aliases.names.set(path, name);
+  else aliases.names.delete(path);
 }
 
 export function accountPaths(accounts: Iterable<string>) {
