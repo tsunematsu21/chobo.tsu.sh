@@ -366,7 +366,7 @@ function toggle(id: number) {
           <nav
             v-if="loaded"
             aria-label="ダッシュボード画面"
-            class="chobo-page-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-default bg-default pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.07)] lg:relative lg:inset-auto lg:z-auto lg:min-w-0 lg:flex-1 lg:max-w-[39rem] lg:rounded-xl lg:border lg:bg-muted/40 lg:pb-0 lg:shadow-none"
+            class="chobo-page-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-default bg-default pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.07)] lg:relative lg:inset-auto lg:z-auto lg:min-w-0 lg:flex-1 lg:max-w-[39rem] lg:rounded-xl lg:border-0 lg:bg-transparent lg:pb-0 lg:shadow-none"
             :style="{ '--page-index': pageIndex }"
           >
             <button
@@ -394,10 +394,6 @@ function toggle(id: number) {
               variant="ghost"
               @click="toggleTheme"
             />
-            <UBadge color="neutral" variant="subtle" title="端末内処理">
-              <UIcon name="i-lucide-shield-check" class="size-4" />
-              <span class="sr-only sm:not-sr-only">端末内処理</span>
-            </UBadge>
             <UPopover
               v-if="loaded"
               v-model:open="fileMenuOpen"
@@ -539,30 +535,32 @@ function toggle(id: number) {
         <div v-else class="space-y-3 sm:space-y-5">
           <div
             v-if="view !== 'transactions' && view !== 'home'"
-            class="space-y-4"
+            class="lg:space-y-4"
           >
-            <nav
-              aria-label="サブページ"
-              class="chobo-subpage-nav relative flex w-full gap-1 rounded-xl border border-default bg-muted p-1 sm:w-72"
-              :style="{ '--subpage-index': reportTab === 'overview' ? 0 : 1 }"
-            >
-              <button
-                type="button"
-                class="chobo-subpage relative z-10 flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-semibold"
-                :aria-pressed="reportTab === 'overview'"
-                @click="navigateReport('overview')"
+            <div class="chobo-subpage-dock">
+              <nav
+                aria-label="サブページ"
+                class="chobo-subpage-nav relative flex w-full gap-1 rounded-xl border border-default bg-muted p-1 lg:w-72"
+                :style="{ '--subpage-index': reportTab === 'overview' ? 0 : 1 }"
               >
-                概要
-              </button>
-              <button
-                type="button"
-                class="chobo-subpage relative z-10 flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-semibold"
-                :aria-pressed="reportTab === 'analysis'"
-                @click="navigateReport('analysis')"
-              >
-                詳細分析
-              </button>
-            </nav>
+                <button
+                  type="button"
+                  class="chobo-subpage relative z-10 flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-semibold"
+                  :aria-pressed="reportTab === 'overview'"
+                  @click="navigateReport('overview')"
+                >
+                  概要
+                </button>
+                <button
+                  type="button"
+                  class="chobo-subpage relative z-10 flex min-h-11 flex-1 items-center justify-center rounded-lg px-3 py-2.5 text-sm font-semibold"
+                  :aria-pressed="reportTab === 'analysis'"
+                  @click="navigateReport('analysis')"
+                >
+                  詳細分析
+                </button>
+              </nav>
+            </div>
             <h2 class="text-2xl font-semibold tracking-tight">
               {{ reportTitle }}
             </h2>

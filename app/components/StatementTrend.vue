@@ -192,7 +192,7 @@ function setMatching(checked: boolean) {
       v-if="trend.series.length"
       class="mt-4 grid gap-3 xl:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] xl:gap-5"
     >
-      <div ref="chartPanel" class="min-w-0 scroll-mt-20 lg:scroll-mt-36">
+      <div ref="chartPanel" class="min-w-0 scroll-mt-4 lg:scroll-mt-24">
         <p class="text-xs font-medium text-muted">
           表示中の{{ flow === "expense" ? "純支出" : "純収入" }}
         </p>
