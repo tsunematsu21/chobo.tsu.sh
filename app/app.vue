@@ -3,7 +3,7 @@ import { useDashboard, type Widget } from "./composables/useDashboard";
 import { useJournalFiles } from "./composables/useJournalFiles";
 import { accountPaths, indexCategories } from "./utils/account-label";
 import { restoreAliases } from "./utils/aliases";
-import type { AnalysisLink } from "./utils/analysis-link";
+import type { AnalysisLink, DetailViewState } from "./utils/analysis-link";
 import { demoLedger } from "./utils/demo";
 import type { Definition, Drill } from "./utils/explore";
 import type { Transaction } from "./utils/ledger";
@@ -68,6 +68,8 @@ const {
 );
 const view = ref<View>("home");
 const linked = shallowRef<AnalysisLink>();
+const fromAnalysis = ref(false);
+const detailBeforeEdit = shallowRef<DetailViewState>();
 const analysisMounted = ref(false);
 const analysisRevision = ref(0);
 const pageIndex = computed(() =>
@@ -106,10 +108,25 @@ function finishDashboard(cancel: boolean) {
   finish(cancel);
   beforeEdit = undefined;
 }
-function editOriginal() {
+function editOriginal(state: DetailViewState) {
+  detailBeforeEdit.value = state;
   editingId.value = original.value?.id;
   drillKey.value = undefined;
-  nextTick(() => document.getElementById("analysis-title")?.focus());
+  nextTick(() => {
+    windowTop();
+    document.getElementById("analysis-title")?.focus({ preventScroll: true });
+  });
+}
+function cancelAnalysis() {
+  if (!detailBeforeEdit.value) {
+    navigate("home");
+    return;
+  }
+  editingId.value = undefined;
+  nextTick(() => {
+    windowTop();
+    document.getElementById("analysis-title")?.focus({ preventScroll: true });
+  });
 }
 function windowTop() {
   window.scrollTo(0, 0);
@@ -135,6 +152,8 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   rows.value = data;
   analysisMounted.value = false;
   linked.value = undefined;
+  fromAnalysis.value = false;
+  detailBeforeEdit.value = undefined;
   original.value = undefined;
   editingId.value = undefined;
   drillKey.value = undefined;
@@ -156,6 +175,8 @@ function clearDisplay() {
   rows.value = [];
   analysisMounted.value = false;
   linked.value = undefined;
+  fromAnalysis.value = false;
+  detailBeforeEdit.value = undefined;
   original.value = undefined;
   editingId.value = undefined;
   drillKey.value = undefined;
@@ -205,11 +226,13 @@ function selectPage(next: View) {
 }
 function openTransactions(link?: AnalysisLink) {
   linked.value = link;
+  fromAnalysis.value = !!link;
   view.value = "transactions";
   nextTick(() => document.getElementById("transactions-title")?.focus());
 }
 function returnToAnalysis() {
   linked.value = undefined;
+  fromAnalysis.value = false;
   view.value = "analysis";
   nextTick(() => document.getElementById("analysis-title")?.focus());
 }
@@ -219,6 +242,8 @@ function inspect(widget: Widget, key?: Drill) {
   openAnalysis(widget, key, true);
 }
 function openAnalysis(widget?: Widget, key?: Drill, readOnly = false) {
+  detailBeforeEdit.value = undefined;
+  fromAnalysis.value = false;
   if (widget) dashboardScroll = window.scrollY;
   original.value = widget;
   drillKey.value = key;
@@ -239,6 +264,8 @@ function saveAnalysis(config: Definition, period: Range, destination: string) {
 function navigate(next: View) {
   analysisMounted.value = false;
   linked.value = undefined;
+  fromAnalysis.value = false;
+  detailBeforeEdit.value = undefined;
   editingId.value = undefined;
   original.value = undefined;
   drillKey.value = undefined;
@@ -591,6 +618,10 @@ function navigate(next: View) {
             :read-only="!!original && !editingId"
             :period="range"
             :drill-key="drillKey"
+            :restored-detail="
+              original && !editingId ? detailBeforeEdit : undefined
+            "
+            @cancel="cancelAnalysis"
             @save="saveAnalysis"
             @back="navigate('home')"
             @transactions="openTransactions"
@@ -600,6 +631,7 @@ function navigate(next: View) {
             :rows="rows"
             :period="range"
             :linked="linked"
+            :can-return="fromAnalysis"
             @back="returnToAnalysis"
             @clear="linked = undefined"
           />
