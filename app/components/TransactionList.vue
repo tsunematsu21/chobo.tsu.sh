@@ -9,6 +9,7 @@ const props = defineProps<{
   rows: Transaction[];
   period: Range;
   linked?: AnalysisLink;
+  canReturn: boolean;
 }>();
 const emit = defineEmits<{ back: []; clear: [] }>();
 const scope = ref(sourceLine("A", "all").scope);
@@ -81,22 +82,19 @@ function reset() {
 </script>
 <template>
   <section class="space-y-5" aria-label="取引一覧">
+    <ContextBackButton
+      v-if="canReturn"
+      label="分析に戻る"
+      @back="emit('back')"
+    />
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h2
         id="transactions-title"
         tabindex="-1"
-        class="text-xl sm:text-2xl font-semibold tracking-tight"
+        class="text-xl sm:text-2xl font-semibold tracking-tight scroll-mt-36"
       >
         取引一覧
       </h2>
-      <UButton
-        v-if="linked"
-        icon="i-lucide-arrow-left"
-        variant="outline"
-        color="neutral"
-        @click="emit('back')"
-        >分析に戻る</UButton
-      >
     </div>
     <div
       v-if="linked"
@@ -133,10 +131,13 @@ function reset() {
       <aside
         v-if="!linked"
         aria-label="絞り込み条件"
-        class="min-w-0 lg:sticky lg:top-[5.5rem] lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto"
-        :class="
-          showFilters ? 'rounded-xl border border-default bg-default' : ''
-        "
+        class="min-w-0 lg:sticky lg:overflow-y-auto"
+        :class="[
+          showFilters ? 'rounded-xl border border-default bg-default' : '',
+          canReturn
+            ? 'lg:top-36 lg:max-h-[calc(100dvh-10rem)]'
+            : 'lg:top-[5.5rem] lg:max-h-[calc(100dvh-6.5rem)]',
+        ]"
       >
         <div
           v-if="showFilters"
@@ -202,7 +203,12 @@ function reset() {
       </aside>
       <div
         ref="resultsTop"
-        class="min-w-0 space-y-3 rounded-xl border border-default bg-default p-4 sm:p-5 scroll-mt-4 lg:scroll-mt-[5.5rem]"
+        class="min-w-0 space-y-3 rounded-xl border border-default bg-default p-4 sm:p-5"
+        :class="
+          canReturn
+            ? 'scroll-mt-20 lg:scroll-mt-36'
+            : 'scroll-mt-4 lg:scroll-mt-[5.5rem]'
+        "
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-base font-medium" aria-live="polite">

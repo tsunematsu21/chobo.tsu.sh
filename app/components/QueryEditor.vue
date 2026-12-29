@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AnalysisLink } from "../utils/analysis-link";
+import type { AnalysisLink, DetailViewState } from "../utils/analysis-link";
 import {
   type Chart,
   chartOptions,
@@ -32,11 +32,13 @@ const props = defineProps<{
   period: Range;
   drillKey?: Drill;
   readOnly: boolean;
+  restoredDetail?: DetailViewState;
 }>();
 const emit = defineEmits<{
   save: [config: Definition, period: Range, destination: string];
   back: [];
-  edit: [];
+  edit: [state: DetailViewState];
+  cancel: [];
   transactions: [link: AnalysisLink];
 }>();
 const presets = {
@@ -50,8 +52,12 @@ const presets = {
   純資産: preset("balance", "month", "line"),
   現預金の流れ: preset("cash"),
 };
-const config = ref(copyDefinition(props.original ?? presets.全取引));
-const period = ref({ ...props.period });
+const config = ref(
+  copyDefinition(
+    props.restoredDetail?.definition ?? props.original ?? presets.全取引,
+  ),
+);
+const period = ref({ ...(props.restoredDetail?.period ?? props.period) });
 const destination = ref(props.board);
 const addOpen = ref(false);
 const draftName = ref("");
@@ -67,8 +73,10 @@ const options = computed(() => paths(props.rows));
 const result = computed(() =>
   evaluateWidget(props.rows, period.value, config.value, options.value),
 );
-const key = ref(props.drillKey);
-const showFilters = ref(!props.readOnly);
+const key = ref(
+  props.restoredDetail ? props.restoredDetail.drill : props.drillKey,
+);
+const showFilters = ref(props.restoredDetail?.showFilters ?? !props.readOnly);
 const boardName = computed(
   () => props.boards.find((b) => b.id === props.board)?.name,
 );
@@ -164,6 +172,14 @@ function choosePreset(item: Definition) {
 function drill(next?: Drill) {
   key.value = next;
 }
+function edit() {
+  emit("edit", {
+    definition: copyDefinition(config.value),
+    period: { ...period.value },
+    drill: key.value ? { ...key.value } : undefined,
+    showFilters: showFilters.value,
+  });
+}
 function openDetails() {
   emit("transactions", {
     definition: copyDefinition(config.value),
@@ -176,6 +192,11 @@ function openDetails() {
 </script>
 <template>
   <section class="space-y-5" aria-label="分析">
+    <ContextBackButton
+      v-if="original && readOnly"
+      label="ダッシュボードに戻る"
+      @back="emit('back')"
+    />
     <nav
       v-if="original"
       aria-label="ウィジェットの場所"
@@ -213,7 +234,7 @@ function openDetails() {
       <h2
         id="analysis-title"
         tabindex="-1"
-        class="font-semibold text-xl sm:text-2xl tracking-tight scroll-mt-24 break-words"
+        class="font-semibold text-xl sm:text-2xl tracking-tight scroll-mt-36 break-words"
       >
         {{
           original
@@ -224,10 +245,7 @@ function openDetails() {
         }}
       </h2>
       <div v-if="readOnly" class="flex gap-2">
-        <UButton icon="i-lucide-pencil" @click="emit('edit')">編集</UButton>
-        <UButton color="neutral" variant="outline" @click="emit('back')"
-          >ウィジェットに戻る</UButton
-        >
+        <UButton icon="i-lucide-pencil" @click="edit">編集</UButton>
       </div>
       <div v-else-if="!original" class="flex items-center gap-2">
         <UModal
@@ -321,7 +339,7 @@ function openDetails() {
           class="h-10 shrink-0"
           variant="ghost"
           color="neutral"
-          @click="emit('back')"
+          @click="emit('cancel')"
           >キャンセル</UButton
         >
       </div>

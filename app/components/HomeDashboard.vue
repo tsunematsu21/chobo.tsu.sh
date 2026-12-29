@@ -431,13 +431,13 @@ function menu(widget: Widget, i: number) {
             {{ title(widget) }}
           </h3>
           <div v-if="!managing" class="flex shrink-0 items-center gap-0.5">
-            <UTooltip text="ウィジェットの詳細を開く" :delay-duration="250">
+            <UTooltip text="分析を表示" :delay-duration="250">
               <UButton
                 :id="`edit-widget-${widget.id}`"
-                icon="i-lucide-square-arrow-right"
+                icon="i-lucide-chart-column"
                 variant="ghost"
                 color="neutral"
-                :aria-label="`${title(widget)}の詳細を開く`"
+                :aria-label="`${title(widget)}の分析を表示`"
                 class="size-9 sm:size-8 justify-center rounded-md p-0 text-muted hover:text-highlighted"
                 :ui="{ leadingIcon: 'size-4' }"
                 @click="inspect(widget)"
