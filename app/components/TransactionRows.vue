@@ -76,19 +76,18 @@ function toggle(id: number) {
           class="transaction-chevron size-4 shrink-0 text-muted"
         />
       </button>
-      <div
-        v-if="expanded.includes(row.id)"
-        class="ml-3 border-l border-default pl-3 pb-3 text-sm"
-      >
-        <p class="text-xs text-muted">仕訳全体（帳簿の符号）</p>
-        <p
-          v-for="(posting, i) in row.postings"
-          :key="i"
-          class="flex justify-between gap-2 break-all py-1"
-        >
-          <span>{{ posting.account }}</span
-          ><span>{{ formatYen(posting.amount) }}</span>
-        </p>
+      <div v-if="expanded.includes(row.id)" class="pb-3">
+        <div class="ml-3 border-l border-default pl-3 text-sm">
+          <p class="text-xs text-muted">仕訳全体（帳簿の符号）</p>
+          <p
+            v-for="(posting, i) in row.postings"
+            :key="i"
+            class="flex justify-between gap-2 break-all py-1"
+          >
+            <span>{{ posting.account }}</span
+            ><span>{{ formatYen(posting.amount) }}</span>
+          </p>
+        </div>
       </div>
     </div>
   </div>
