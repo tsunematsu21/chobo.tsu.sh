@@ -9,13 +9,16 @@ const props = defineProps<{
   cashAccounts: string[];
 }>();
 const month = defineModel<string>("month", { required: true });
-const emit = defineEmits<{ open: [report: "overview" | "balance" | "cash"] }>();
+const emit = defineEmits<{
+  category: [key: string, month: string];
+  open: [report: "overview" | "balance" | "cash"];
+}>();
 const data = computed(() =>
   homeSummary(props.rows, month.value, props.cashAccounts),
 );
 const changeLabel = computed(() =>
   distinctLabels(
-    data.value.changes.map((item) => item.key),
+    data.value.breakdown.map((item) => item.key),
     (key) => categoryName(key, "expense"),
   ),
 );
@@ -26,17 +29,9 @@ function move(offset: number) {
   if (next) month.value = next;
 }
 const summary = computed(() => data.value.summary);
-const spending = computed(() => summary.value?.entries.slice(0, 5) ?? []);
-const ratio = computed(() => {
-  const row = summary.value;
-  if (!row || row.income <= 0 || row.expense < 0) return null;
-  return {
-    over: row.expense > row.income,
-    width:
-      (100 * Math.min(row.expense, row.income)) /
-      Math.max(row.expense, row.income),
-  };
-});
+function tone(change: number) {
+  return change > 0 ? "chobo-unfavorable" : change < 0 ? "chobo-favorable" : "";
+}
 // Reserve space for the sign and currency when figures get long.
 function amountStyle(value: number) {
   return { "--characters": formatYen(Math.abs(value)).length + 1 };
@@ -44,15 +39,14 @@ function amountStyle(value: number) {
 </script>
 
 <template>
-  <section v-if="month" class="py-2" aria-label="ホーム">
-    <div class="flex flex-wrap items-center justify-between gap-3 pb-6">
+  <section v-if="month" class="py-2" aria-label="振り返り">
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 sm:pb-5">
       <div>
-        <h2 class="text-3xl font-semibold tracking-tight text-highlighted">
-          家計の概要
+        <h2
+          class="text-xl sm:text-3xl font-semibold tracking-tight text-highlighted"
+        >
+          振り返り
         </h2>
-        <p class="mt-2 text-sm text-muted">
-          取り込んだ帳簿から選択月の家計を振り返ります。
-        </p>
       </div>
       <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
         <div class="flex items-center gap-1">
@@ -73,7 +67,7 @@ function amountStyle(value: number) {
               trailing-icon="i-lucide-chevron-down"
               color="neutral"
               variant="outline"
-              class="min-h-11 text-lg font-semibold tabular-nums"
+              class="min-h-11 text-base sm:text-lg font-semibold tabular-nums"
               >{{ month.replace("-", "年") }}月</UButton
             >
             <template #content>
@@ -100,7 +94,7 @@ function amountStyle(value: number) {
           />
         </div>
 
-        <p class="text-xs leading-5 text-muted">
+        <p class="hidden lg:block text-xs leading-5 text-muted">
           記録日<br class="hidden sm:block">
           {{ rows[0]?.date }} ～ {{ rows.at(-1)?.date }}
         </p>
@@ -109,17 +103,17 @@ function amountStyle(value: number) {
     <div class="band metrics">
       <article class="panel hero">
         <div class="flex items-center justify-between gap-2">
-          <h3>差引収支</h3>
+          <h3>当月の収支</h3>
           <button
             type="button"
             class="report"
             @click="emit('open', 'overview')"
           >
-            収支を見る <UIcon name="i-lucide-arrow-right" />
+            収支の分析 <UIcon name="i-lucide-arrow-right" />
           </button>
         </div>
         <template v-if="summary">
-          <p class="mt-1 mb-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <p class="mt-1 mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <AnimatedYen
               signed
               :value="summary.net"
@@ -153,34 +147,14 @@ function amountStyle(value: number) {
               <dd class="figure"><AnimatedYen :value="summary.expense" /></dd>
             </div>
           </dl>
-          <div v-if="ratio" class="mt-5">
-            <div
-              class="h-1.5 overflow-hidden rounded-full bg-accented"
-              aria-hidden="true"
-            >
-              <div
-                class="h-full bg-primary"
-                :style="{ width: `${ratio.width}%` }"
-              />
-            </div>
-            <p class="mt-2 text-xs">
-              {{
-                ratio.over ? "支出のうち収入で賄えた割合" : "収入に占める支出"
-              }} {{ ratio.width.toFixed(1) }}%<span v-if="ratio.over">
-                · 支出超過 {{ formatYen(-summary.net) }}</span
-              >
-            </p>
-          </div>
         </template>
         <p v-else class="my-auto py-8">この月の取引記録はありません。</p>
       </article>
       <article class="panel">
-        <h3>
-          純資産 <span class="text-xs font-normal text-muted">選択月末</span>
-        </h3>
+        <h3>月末の純資産</h3>
         <AnimatedYen
           :value="data.balance.net"
-          class="figure mt-3 text-highlighted"
+          class="figure mt-1 lg:mt-3 text-highlighted"
           :style="amountStyle(data.balance.net)"
         />
         <UChart
@@ -197,9 +171,9 @@ function amountStyle(value: number) {
           :format="formatYen"
           :transition="false"
           aria-label="直近の月末純資産（最大6か月）"
-          class="my-2"
+          class="my-2 hidden lg:block"
         />
-        <dl class="mt-auto space-y-1 py-2 text-sm">
+        <dl class="mt-auto hidden lg:block space-y-1 py-2 text-sm">
           <div class="flex flex-wrap justify-between gap-1">
             <dt>資産</dt>
             <dd class="break-all font-semibold">
@@ -217,16 +191,16 @@ function amountStyle(value: number) {
           期首残高の仕訳を確認できません。
         </p>
         <button type="button" class="report" @click="emit('open', 'balance')">
-          資産・負債を見る <UIcon name="i-lucide-arrow-right" />
+          資産の詳細 <UIcon name="i-lucide-arrow-right" />
         </button>
       </article>
       <article class="panel">
-        <h3>当月の現預金増減</h3>
+        <h3>現預金の入出金差</h3>
         <template v-if="data.cashChange !== null">
           <AnimatedYen
             signed
             :value="data.cashChange"
-            class="figure mt-3"
+            class="figure mt-1 lg:mt-3"
             :style="amountStyle(data.cashChange)"
             :class="
               data.cashChange > 0
@@ -236,101 +210,112 @@ function amountStyle(value: number) {
                   : ''
             "
           />
-          <p class="mt-3 text-sm">
-            {{
-              data.cashChange > 0
-                ? "現預金が増加"
-                : data.cashChange < 0
-                  ? "現預金が減少"
-                  : "増減なし"
-            }}
-          </p>
         </template>
-        <p v-else class="mt-3 text-sm">
+        <p v-else class="mt-2 text-sm">
           {{
-            data.scope.length
-              ? "この月の対象口座に記録はありません。"
-              : "対象口座がありません。"
+            !data.scope.length
+              ? "対象口座なし"
+              : data.opening !== null || data.mixed
+                ? "通常の入出金なし"
+                : "対象口座の記録なし"
           }}
         </p>
-        <p class="mt-auto py-3 text-xs leading-relaxed">
-          預金・現金口座の合計<br>期首残高を含みます。
+        <p v-if="data.opening !== null" class="mt-2 text-xs">
+          別途、期首残高 {{ formatYen(data.opening) }}
+        </p>
+        <p v-if="data.mixed" class="mt-2 text-xs text-warning">
+          期首残高を分離できない取引を除外
+        </p>
+        <p class="mt-auto hidden lg:block py-3 text-xs text-muted">
+          現金・預金口座の入金から出金を引いた額です。期首残高と対象内の振替は含みません。
         </p>
         <button type="button" class="report" @click="emit('open', 'cash')">
-          資金の流れを見る <UIcon name="i-lucide-arrow-right" />
+          資金の流れ <UIcon name="i-lucide-arrow-right" />
         </button>
       </article>
     </div>
     <div class="band analysis">
-      <HomeTrend :rows="data.trend" class="panel" />
       <article class="panel">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3>
-            当月の支出内訳
-            <span class="text-xs font-normal text-muted">上位5件まで</span>
-          </h3>
-          <button
-            type="button"
-            class="report"
-            @click="emit('open', 'overview')"
-          >
-            全件を見る <UIcon name="i-lucide-arrow-right" />
-          </button>
+        <div
+          class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
+        >
+          <h3>支出の振り返り</h3>
+          <p v-if="data.comparison" class="text-sm">
+            前月比
+            <AnimatedYen
+              signed
+              :value="data.comparison.difference"
+              class="ml-1 text-xl font-semibold"
+              :class="tone(data.comparison.difference)"
+            />
+          </p>
         </div>
-        <dl v-if="spending.length" class="mt-4 space-y-3 text-sm">
-          <div
-            v-for="item in spending"
-            :key="item.key"
-            class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5"
-          >
-            <dt class="break-all">{{ item.name }}</dt>
-            <dd class="font-semibold">{{ formatYen(item.amount) }}</dd>
-            <dd
-              v-if="summary?.ratios && summary.expense > 0"
-              aria-hidden="true"
-              class="col-span-2 h-1.5 overflow-hidden rounded-full bg-accented"
-            >
-              <div
-                class="h-full rounded-full bg-primary"
-                :style="{ width: `${(100 * item.amount) / summary.expense}%` }"
-              />
-            </dd>
-          </div>
-        </dl>
-        <p v-else class="my-auto py-6 text-sm text-muted">
+        <p v-if="data.comparison" class="mt-1 text-sm text-muted">
+          前月 {{ formatYen(data.comparison.expense) }} → 当月
+          {{ formatYen(summary?.expense ?? 0) }}
+        </p>
+        <p v-else class="mt-2 text-sm text-muted">
           {{
-            summary
-              ? "支出の記録はありません。"
-              : "この月の取引記録はありません。"
+            !summary
+              ? "この月の取引記録はありません。"
+              : !data.breakdown.length
+                ? "この月の支出記録はありません。"
+                : "前月の支出記録がないため、当月のみ表示します。"
           }}
         </p>
-      </article>
-    </div>
-    <article v-if="data.changes.length" class="panel border-t border-default">
-      <h3>
-        カテゴリ別の支出増減
-        <span class="text-xs font-normal text-muted"
-          >前月との差・記録ベース</span
-        >
-      </h3>
-      <dl
-        class="mt-4 grid divide-y divide-default text-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0"
-      >
-        <div
-          v-for="item in data.changes"
-          :key="item.key"
-          class="flex flex-wrap items-center justify-between gap-2 py-3 sm:px-5 sm:py-1 sm:first:pl-0 sm:last:pr-0"
-        >
-          <dt class="break-all">{{ changeLabel(item.key) }}</dt>
-          <dd
-            class="text-lg font-semibold"
-            :class="item.change > 0 ? 'chobo-unfavorable' : 'chobo-favorable'"
+        <template v-if="data.breakdown.length">
+          <div
+            class="category-row mt-4 pb-2 text-xs text-muted"
+            aria-hidden="true"
           >
-            {{ item.change > 0 ? "+" : "" }}{{ formatYen(item.change) }}
-          </dd>
-        </div>
-      </dl>
-    </article>
+            <span>カテゴリから取引へ</span><span>当月</span
+            ><span>{{ data.comparison ? "前月差" : "" }}</span>
+          </div>
+          <ul class="divide-y divide-default border-t border-default">
+            <li v-for="item in data.breakdown" :key="item.key">
+              <button
+                type="button"
+                class="category-row min-h-14 w-full py-2 text-sm hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary"
+                @click="emit('category', item.key, item.month)"
+              >
+                <span class="text-left font-semibold text-primary"
+                  >{{ changeLabel(item.key)
+                  }}<span
+                    v-if="item.amount === undefined"
+                    class="block text-xs font-normal"
+                    >前月の取引へ</span
+                  ></span
+                >
+                <span
+                  ><span class="sr-only">当月</span>{{
+                    item.amount === undefined
+                      ? "記録なし"
+                      : formatYen(item.amount)
+                  }}</span
+                >
+                <span
+                  v-if="item.change !== null"
+                  class="font-semibold"
+                  :class="tone(item.change)"
+                  ><span class="sr-only">前月差</span>{{
+                    item.change > 0 ? "+" : ""
+                  }}{{ formatYen(item.change) }}</span
+                >
+                <span v-else />
+                <UIcon
+                  name="i-lucide-chevron-right"
+                  class="size-4 text-muted"
+                />
+              </button>
+            </li>
+          </ul>
+        </template>
+      </article>
+      <HomeTrend :rows="data.trend" class="panel lg:max-h-96" />
+    </div>
+    <p class="text-xs leading-5 text-muted lg:hidden">
+      記録日 {{ rows[0]?.date }} ～ {{ rows.at(-1)?.date }}
+    </p>
     <p class="text-xs leading-5 text-muted">
       記録ベース · リアルタイムの残高や集計期間の網羅性は確認できません。
     </p>
@@ -404,6 +389,41 @@ h3 {
   font-weight: 600;
   cursor: pointer;
   color: var(--ui-primary);
+}
+.category-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 26%) minmax(0, 26%) 1rem;
+  align-items: center;
+  text-align: right;
+  gap: 0.375rem;
+}
+.category-row > :first-child {
+  text-align: left;
+}
+@media (width < 1024px) {
+  .panel {
+    padding-block: 1rem;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 1rem;
+  }
+  .metrics .hero {
+    grid-column: 1 / -1;
+    padding-top: 0.5rem;
+  }
+  .metrics .panel:not(.hero) h3 {
+    font-size: 0.875rem;
+  }
+  .metrics .panel:not(.hero) .figure {
+    font-size: clamp(1rem, 150cqi / var(--characters), 1.5rem);
+  }
+  .metrics .report {
+    margin-top: auto;
+  }
+  .analysis .panel + .panel {
+    border-top: 1px solid var(--ui-border);
+  }
 }
 .report:hover {
   text-decoration: underline;

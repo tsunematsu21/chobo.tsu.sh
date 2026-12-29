@@ -40,13 +40,16 @@ import {
 } from "./utils/statements";
 
 type View = "home" | "balance" | "cash" | "overview" | "transactions";
-const views: { id: View; label: string; icon: string }[] = [
-  { id: "home", label: "ホーム", icon: "i-lucide-house" },
-  { id: "overview", label: "収支", icon: "i-lucide-chart-no-axes-combined" },
-  { id: "balance", label: "資産・負債", icon: "i-lucide-scale" },
-  { id: "cash", label: "資金の流れ", icon: "i-lucide-arrow-right-left" },
-  { id: "transactions", label: "取引一覧", icon: "i-lucide-list" },
-];
+const views = [
+  { id: "home", label: "振り返り", icon: "i-lucide-house" },
+  { id: "balance", label: "資産", icon: "i-lucide-scale" },
+  { id: "transactions", label: "取引", icon: "i-lucide-list" },
+] as const;
+const reportNames = {
+  overview: "収支",
+  balance: "資産・負債",
+  cash: "資金の流れ",
+};
 const colorMode = useColorMode();
 const themeMenuOpen = ref(false);
 const themes = [
@@ -95,25 +98,23 @@ const {
   resetJournals,
 } = useJournalFiles(
   loaded,
-  (data, name, joined) => {
-    setData(data, name, false);
-    if (joined) {
-      range.value = limits.value.all;
-      view.value = "overview";
-    }
-  },
+  (data, name) => setData(data, name, false),
   clearDisplay,
 );
 const view = ref<View>("home");
+const primaryView = computed(() =>
+  view.value === "overview" || view.value === "cash" ? "home" : view.value,
+);
 const pageIndex = computed(() =>
-  views.findIndex((tab) => tab.id === view.value),
+  views.findIndex((tab) => tab.id === primaryView.value),
 );
 const homeMonth = ref("");
 const reportTab = ref<"overview" | "analysis">("overview");
-const reportTitle = computed(
-  () =>
-    `${views.find((tab) => tab.id === view.value)?.label ?? ""}の${reportTab.value === "overview" ? "概要" : "詳細分析"}`,
-);
+const reportTitle = computed(() => {
+  if (view.value === "home") return "振り返り";
+  if (view.value === "transactions") return "取引一覧";
+  return `${reportNames[view.value]}の${reportTab.value === "overview" ? "概要" : "詳細分析"}`;
+});
 const limits = computed(() => defaults(rows.value));
 const range = ref<Range>(limits.value.range);
 const priorRange = ref<Range>();
@@ -322,7 +323,7 @@ function setData(data: Transaction[], name: string, isDemo: boolean) {
   demo.value = isDemo;
   fileName.value = name;
   priorRange.value = undefined;
-  range.value = limits.value.range;
+  range.value = singleMonth(limits.value.latest);
   cutoff.value = "";
   selectedSources.value = null;
   categoryFilter.value = null;
@@ -383,6 +384,28 @@ async function loadFile(event: Event) {
   input.value = "";
   return loadFiles(files, replace);
 }
+function selectPage(next: (typeof views)[number]["id"]) {
+  if (view.value === next) return;
+  if (next === "balance") return openReport("balance");
+  if (next === "transactions") {
+    if (view.value === "home" || view.value === "balance") {
+      range.value = singleMonth(
+        view.value === "balance" ? end.value : homeMonth.value,
+      );
+    }
+    if (view.value !== "overview") selectedSources.value = null;
+    priorRange.value = undefined;
+  }
+  navigate(next);
+}
+
+function reviewCategory(category: string, month: string) {
+  range.value = singleMonth(month);
+  priorRange.value = undefined;
+  selectedSources.value = null;
+  openTransactions({ category });
+}
+
 function navigate(next: View) {
   if (view.value === next) return;
   origin.value = undefined;
@@ -447,8 +470,7 @@ function resetFilters(
 function openTransactions(
   opts: { merchant?: string; category?: string; unclassified?: boolean } = {},
 ) {
-  if (view.value !== "transactions" && view.value !== "home")
-    origin.value = captureReport();
+  if (view.value !== "transactions") origin.value = captureReport();
   resetFilters(opts);
   view.value = "transactions";
 }
@@ -483,7 +505,9 @@ function toggle(id: number) {
             :aria-label="`${origin.title}に戻る`"
             @click="returnToReport"
           >
-            <span class="hidden min-[380px]:inline">分析に戻る</span>
+            <span class="hidden min-[380px]:inline">{{
+              origin.view === "home" ? "振り返りに戻る" : "分析に戻る"
+            }}</span>
           </UButton>
           <div v-else class="flex shrink-0 items-center gap-2 sm:gap-3">
             <div
@@ -503,7 +527,7 @@ function toggle(id: number) {
           <nav
             v-if="loaded"
             aria-label="ダッシュボード画面"
-            class="chobo-page-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-default bg-default pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.07)] lg:relative lg:inset-auto lg:z-auto lg:min-w-0 lg:flex-1 lg:w-full lg:max-w-[39rem] lg:justify-self-center lg:rounded-xl lg:border-0 lg:bg-transparent lg:pb-0 lg:shadow-none"
+            class="chobo-page-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-default bg-default pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.07)] lg:relative lg:inset-auto lg:z-auto lg:min-w-0 lg:flex-1 lg:w-full lg:max-w-[39rem] lg:justify-self-center lg:rounded-xl lg:border-0 lg:bg-transparent lg:pb-0 lg:shadow-none"
             :style="{ '--page-index': pageIndex }"
           >
             <button
@@ -511,8 +535,8 @@ function toggle(id: number) {
               :key="tab.id"
               type="button"
               class="chobo-page relative z-10 mx-0.5 my-1 flex flex-col items-center justify-center gap-1 whitespace-nowrap rounded-lg py-2.5 text-[10px] font-medium min-[380px]:text-[11px] lg:flex-row lg:text-xs xl:text-sm"
-              :aria-current="view === tab.id ? 'page' : undefined"
-              @click="navigate(tab.id)"
+              :aria-current="primaryView === tab.id ? 'page' : undefined"
+              @click="selectPage(tab.id)"
             >
               <UIcon :name="tab.icon" class="size-4" /> {{ tab.label }}
             </button>
@@ -704,7 +728,7 @@ function toggle(id: number) {
               お金の流れを、ひと目で。
             </h2>
             <p class="mt-3 text-sm leading-7 text-muted">
-              hledgerで管理する帳簿を、収支・資産と負債・資金の流れ・取引一覧の4つの視点で確認しましょう。
+              hledgerの帳簿から毎月の収支を振り返り、資産や取引を確認できます。
             </p>
           </div>
           <UCard>
@@ -767,12 +791,20 @@ function toggle(id: number) {
         <div v-else class="space-y-3 sm:space-y-5">
           <div
             v-if="view !== 'transactions' && view !== 'home'"
-            class="lg:space-y-4"
+            class="space-y-3"
           >
-            <div class="chobo-subpage-dock">
+            <button
+              type="button"
+              class="inline-flex min-h-10 items-center gap-2 text-sm text-primary hover:underline"
+              @click="navigate('home')"
+            >
+              <UIcon name="i-lucide-arrow-left" />
+              {{ homeMonth }} の振り返りに戻る
+            </button>
+            <div>
               <nav
                 aria-label="サブページ"
-                class="chobo-subpage-nav relative flex w-full gap-1 rounded-xl bg-transparent p-1 lg:mx-auto lg:w-72 lg:border lg:border-default lg:bg-muted"
+                class="chobo-subpage-nav relative flex w-full gap-1 rounded-xl p-1 sm:w-72 border border-default bg-muted"
                 :style="{ '--subpage-index': reportTab === 'overview' ? 0 : 1 }"
               >
                 <button
@@ -810,6 +842,7 @@ function toggle(id: number) {
             :months="monthKeys(limits.all)"
             :cash-accounts="cashAccounts"
             @open="openReport"
+            @category="reviewCategory"
           />
           <PeriodFilter
             v-if="view !== 'home' && limits.latest"
@@ -845,7 +878,7 @@ function toggle(id: number) {
             {{ rangeLabel(priorRange) }} に戻る
           </UButton>
           <div
-            v-if="origin || (view !== 'transactions' && view !== 'home')"
+            v-if="reportView !== 'transactions' && reportView !== 'home'"
             v-show="!origin"
           >
             <section

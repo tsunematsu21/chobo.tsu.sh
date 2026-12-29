@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { demoLedger } from "../app/utils/demo";
 import { homeSummary } from "../app/utils/home";
 import { parseLedger } from "../app/utils/ledger";
 import { defaults } from "../app/utils/period";
@@ -122,5 +123,82 @@ describe("home overview", () => {
     expect(report.cashChange).toBeNull();
     expect(report.changes).toEqual([]);
     expect(homeSummary(data, "2026-02", []).cashChange).toBeNull();
+  });
+});
+
+describe("monthly review", () => {
+  it("reconciles every March change including February-only categories", () => {
+    const demo = demoLedger();
+    const report = homeSummary(demo, "2026-03", [
+      "assets:bank:demo",
+      "assets:cash",
+    ]);
+    expect(report.summary?.expense).toBe(113900);
+    expect(report.comparison).toEqual({
+      month: "2026-02",
+      expense: 99000,
+      difference: 14900,
+    });
+    expect(report.changes.reduce((sum, row) => sum + row.change, 0)).toBe(
+      14900,
+    );
+    expect(report.breakdown.find((row) => row.change === -4000)).toMatchObject({
+      amount: undefined,
+      month: "2026-02",
+    });
+    expect(report.breakdown.find((row) => row.amount === 85000)).toMatchObject({
+      month: "2026-03",
+      change: 0,
+    });
+    expect(homeSummary(demo, "2026-02", []).summary?.expense).toBe(99000);
+  });
+  it("keeps opening postings separate from cash flow", () => {
+    expect(
+      homeSummary(demoLedger(), "2025-12", ["assets:bank:demo"]),
+    ).toMatchObject({ opening: 450000, cashChange: 270000, mixed: false });
+    expect(homeSummary(rows, "2025-12", scope)).toMatchObject({
+      opening: 1000,
+      cashChange: null,
+    });
+    const mixed = parseLedger([
+      entry("2026-01-01", [
+        [bank, 1000],
+        ["equity:opening-balances", -800],
+        ["income:salary", -200],
+      ]),
+    ]);
+    expect(homeSummary(mixed, "2026-01", scope)).toMatchObject({
+      mixed: true,
+      opening: null,
+      cashChange: null,
+    });
+  });
+  it("does not infer spending changes from a gap in records", () => {
+    expect(homeSummary(rows, "2026-03", scope)).toMatchObject({
+      summary: null,
+      comparison: null,
+      breakdown: [],
+      cashChange: null,
+    });
+    const zero = parseLedger([
+      entry("2026-01-01", [
+        [bank, -20],
+        ["expenses:food", 20],
+      ]),
+      entry("2026-02-01", [
+        [bank, -20],
+        ["expenses:food", 20],
+      ]),
+      entry("2026-02-02", [
+        [bank, 20],
+        ["expenses:food", -20],
+      ]),
+    ]);
+    expect(homeSummary(zero, "2026-02", scope)).toMatchObject({
+      summary: { expense: 0 },
+      comparison: { difference: -20 },
+      breakdown: [{ amount: 0, month: "2026-02", change: -20 }],
+      cashChange: 0,
+    });
   });
 });

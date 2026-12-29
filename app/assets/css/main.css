@@ -103,7 +103,7 @@
 .chobo-page-nav::before {
   inset-block: 4px;
   left: 2px;
-  width: calc(20% - 4px);
+  width: calc(100% / 3 - 4px);
   border-radius: 0.5rem;
   transform: translateX(calc(var(--page-index) * (100% + 4px)));
 }
@@ -139,11 +139,10 @@
   color: var(--chobo-unfavorable);
 }
 
-/* Keep the two mobile navigation levels adjacent and leave the final
+/* Keep the final
    content and keyboard-focus targets above the dock and safe area. */
 :root {
   --chobo-main-dock: 4.25rem;
-  --chobo-sub-dock: 3.75rem;
   --chobo-dock-clearance: calc(
     var(--chobo-main-dock) +
     env(safe-area-inset-bottom, 0px) +
@@ -151,35 +150,11 @@
   );
 }
 @media (width < 64rem) {
-  html:has(.chobo-subpage-dock) {
-    --chobo-dock-clearance: calc(
-      var(--chobo-main-dock) +
-      var(--chobo-sub-dock) +
-      env(safe-area-inset-bottom, 0px) +
-      1rem
-    );
-  }
   .chobo-page-nav {
     height: calc(var(--chobo-main-dock) + env(safe-area-inset-bottom, 0px));
   }
   .chobo-page-nav::before {
     bottom: calc(4px + env(safe-area-inset-bottom, 0px));
-  }
-  html:has(.chobo-subpage-dock) .chobo-page-nav {
-    box-shadow: none;
-  }
-  .chobo-subpage-dock {
-    position: fixed;
-    z-index: 30;
-    inset-inline: 0;
-    bottom: calc(var(--chobo-main-dock) + env(safe-area-inset-bottom, 0px));
-    height: var(--chobo-sub-dock);
-    display: flex;
-    align-items: center;
-    padding-inline: 1rem;
-    background: var(--ui-bg);
-    border-top: 1px solid var(--ui-border);
-    box-shadow: 0 -4px 16px rgb(0 0 0 / 7%);
   }
   html:has(.chobo-loaded-content) {
     scroll-padding-bottom: var(--chobo-dock-clearance);
