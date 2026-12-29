@@ -76,6 +76,25 @@ export type CategoryMerchant = Detail & {
   count: number;
 };
 
+function addMerchant(
+  merchants: Map<string, CategoryMerchant>,
+  t: Pick<Transaction, "merchant" | "description">,
+  id: number,
+  amount: number,
+) {
+  const item = merchants.get(t.merchant) ?? {
+    key: t.merchant,
+    name: t.description,
+    amount: 0,
+    count: 0,
+    ids: [],
+  };
+  item.amount += amount;
+  item.count++;
+  item.ids.push(id);
+  merchants.set(t.merchant, item);
+}
+
 /** Group only matching postings, rather than the whole transaction, once per merchant and category. */
 export function categoryMerchants(rows: Transaction[], expense: boolean) {
   const groups = new Map<string, Map<string, CategoryMerchant>>();
@@ -91,17 +110,7 @@ export function categoryMerchants(rows: Transaction[], expense: boolean) {
     }
     for (const [key, amount] of amounts) {
       const merchants = groups.get(key) ?? new Map<string, CategoryMerchant>();
-      const item = merchants.get(t.merchant) ?? {
-        key: t.merchant,
-        name: t.description,
-        amount: 0,
-        count: 0,
-        ids: [],
-      };
-      item.amount += amount;
-      item.count++;
-      item.ids.push(t.id);
-      merchants.set(t.merchant, item);
+      addMerchant(merchants, t, t.id, amount);
       groups.set(key, merchants);
     }
   }
@@ -123,6 +132,7 @@ export function statementMerchants(
   selected: ReadonlySet<string>,
 ): CategoryMerchant[] {
   const merchants = new Map<string, CategoryMerchant>();
+  const group = balanceGroup(entry.name);
   for (const id of entry.ids) {
     const t = rows.get(id);
     if (!t) continue;
@@ -131,24 +141,9 @@ export function statementMerchants(
         return sum + (selected.has(p.account) ? p.amount : 0);
       return sum + (p.account === entry.name ? p.amount : 0);
     }, 0);
-    const group = balanceGroup(entry.name);
     const value =
-      kind === "cash"
-        ? Math.abs(amount)
-        : group === "assets" || group === "other"
-          ? amount
-          : -amount;
-    const item = merchants.get(t.merchant) ?? {
-      key: t.merchant,
-      name: t.description,
-      amount: 0,
-      count: 0,
-      ids: [],
-    };
-    item.amount += value;
-    item.count++;
-    item.ids.push(id);
-    merchants.set(t.merchant, item);
+      kind === "cash" ? Math.abs(amount) : balanceAmount(group, amount);
+    addMerchant(merchants, t, id, value);
   }
   return [...merchants.values()].sort(
     (a, b) =>
@@ -168,6 +163,10 @@ function balanceGroup(account: string) {
   if (/^equity(?::|$)/i.test(account)) return "equity";
   if (isIncome(account) || isExpense(account)) return "result";
   return "other";
+}
+
+function balanceAmount(group: ReturnType<typeof balanceGroup>, amount: number) {
+  return group === "assets" || group === "other" ? amount : -amount;
 }
 
 export const isOpening = (account: string) =>
@@ -200,8 +199,7 @@ export function balances(rows: Transaction[], end: string, months: string[]) {
       if (t.postings.reduce((n, p) => n + p.amount, 0)) unbalanced = true;
       for (const p of t.postings) {
         const group = balanceGroup(p.account);
-        const amount =
-          group === "assets" || group === "other" ? p.amount : -p.amount;
+        const amount = balanceAmount(group, p.amount);
         if (group === "assets") assets += amount;
         if (group === "liabilities") liabilities += amount;
         if (isOpening(p.account)) opening = true;
