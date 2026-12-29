@@ -92,21 +92,26 @@ function bound(key: "min" | "max", event: Event) {
             ? "対象口座を選択してください。"
             : "未選択はすべての勘定科目。子科目も含みます。"
         }}
-        同じ欄は「いずれか」、異なる欄は「すべて一致」。
       </p>
     </div>
-    <USelectMenu
-      v-model="query.merchants"
-      :items="merchants"
-      value-key="value"
-      multiple
-      aria-label="取引先"
-      placeholder="すべての取引先"
-      :search-input="{ placeholder: '取引先を検索' }"
-      class="w-full min-h-10"
-    />
+    <UFormField label="取引先" class="grid gap-1 text-sm">
+      <USelectMenu
+        v-model="query.merchants"
+        :items="merchants"
+        value-key="value"
+        multiple
+        aria-label="取引先"
+        placeholder="すべての取引先"
+        :search-input="{ placeholder: '取引先を検索' }"
+        class="w-full min-h-10"
+      />
+    </UFormField>
     <details :open="!!extra">
-      <summary class="text-sm cursor-pointer">金額・摘要・支払元など</summary>
+      <summary class="text-sm cursor-pointer min-h-10 leading-10">
+        その他の絞り込み<span v-if="extra" class="ml-2 text-xs text-primary"
+          >設定あり</span
+        >
+      </summary>
       <div class="mt-3 space-y-3">
         <p class="text-xs text-muted">
           {{

@@ -167,7 +167,9 @@ export function evaluateWidget(
     const a = inputs.get(f.left),
       b = inputs.get(f.right);
     if (!a || !b) {
-      errors.push(`${displayLabels.get(f.id)} の元系列を選択してください。`);
+      errors.push(
+        `${displayLabels.get(f.id)} の計算に使う項目を選択してください。`,
+      );
       continue;
     }
     if (a.unit !== b.unit) {
@@ -184,7 +186,7 @@ export function evaluateWidget(
         calculate(f.op, read(f.left, key, axis), read(f.right, key, axis)),
     );
   }
-  if (!totals.length) errors.push("系列を1つ以上表示してください。");
+  if (!totals.length) errors.push("集計項目を1つ以上表示してください。");
   const mixed = new Set(totals.map((t) => t.unit)).size > 1;
   const unit = totals[0]?.unit ?? "円";
   const points = keys.map((key, i) => ({
@@ -197,9 +199,9 @@ export function evaluateWidget(
     columns.length === 1 && config.subgroup === "none" ? [] : columns;
   function reason(chart: Chart) {
     if (chart === "table" || chart === "number") return "";
-    if (mixed) return "単位が異なる系列は表か数値で確認できます。";
+    if (mixed) return "単位の異なる項目は表か数値で確認できます。";
     if (columns.length > 1 && (chart === "pie" || chart === "line"))
-      return "複数系列は棒・表・数値で表示できます。";
+      return "複数の項目は棒・表・数値で表示できます。";
     const first = results[0]?.line;
     if (!first) return "対象を選択してください。";
     if (chart === "pie" && unit === "%") return "比率同士は合算できません。";

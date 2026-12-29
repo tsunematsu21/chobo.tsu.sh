@@ -52,6 +52,16 @@ const presets = {
 const config = ref(copyDefinition(props.original ?? presets.全取引));
 const period = ref({ ...props.period });
 const destination = ref(props.board);
+const addOpen = ref(false);
+const draftName = ref("");
+const draftBoard = ref(props.board);
+const presetOpen = ref(false);
+const automaticName = computed(() => title({ ...config.value, name: "" }));
+const periodChanged = computed(
+  () =>
+    period.value.start !== props.period.start ||
+    period.value.end !== props.period.end,
+);
 const options = computed(() => paths(props.rows));
 const result = computed(() =>
   evaluateWidget(props.rows, period.value, config.value, options.value),
@@ -136,6 +146,35 @@ watch(
   },
   { deep: true },
 );
+function openAdd() {
+  draftName.value = config.value.name;
+  draftBoard.value = props.boards.some((b) => b.id === destination.value)
+    ? destination.value
+    : (props.boards[0]?.id ?? "");
+  addOpen.value = true;
+}
+function addWidget() {
+  if (
+    !props.boards.some((b) => b.id === draftBoard.value) ||
+    invalid.value ||
+    reason(config.value.chart)
+  )
+    return;
+  const saved = copyDefinition(config.value);
+  saved.name = draftName.value.trim();
+  addOpen.value = false;
+  emit("save", saved, period.value, draftBoard.value);
+}
+function choosePreset(item: Definition) {
+  const name = config.value.name;
+  revision.value++;
+  config.value = copyDefinition(item);
+  if (props.original) {
+    config.value.width = props.original.width;
+    config.value.name = name;
+  }
+  presetOpen.value = false;
+}
 function drill(next?: Drill) {
   key.value = next;
   page.value = 1;
@@ -181,21 +220,24 @@ function toggle(id: number) {
       <div v-if="readOnly" class="flex gap-2">
         <UButton icon="i-lucide-pencil" @click="emit('edit')">編集</UButton>
         <UButton color="neutral" variant="outline" @click="emit('back')"
-          >元のカードに戻る</UButton
+          >ウィジェットに戻る</UButton
         >
       </div>
     </div>
     <div v-if="original && !readOnly">
-      <div
-        class="flex flex-wrap gap-2 items-center border-y border-default py-4"
-      >
-        <UInput
-          v-model="config.name"
-          aria-label="カード名"
-          placeholder="カード名（自動）"
-          maxlength="60"
-          class="min-w-0 grow"
-        />
+      <div class="flex flex-wrap gap-2 items-end border-y border-default py-4">
+        <UFormField
+          label="ウィジェット名"
+          class="grid min-w-0 grow gap-1 text-sm"
+        >
+          <UInput
+            v-model="config.name"
+            aria-label="ウィジェット名"
+            :placeholder="automaticName"
+            maxlength="60"
+            class="w-full min-h-10"
+          />
+        </UFormField>
         <UButton
           :disabled="!destination || !!invalid || !!reason(config.chart)"
           @click="emit('save', config, period, destination)"
@@ -204,18 +246,12 @@ function toggle(id: number) {
         <UButton variant="ghost" color="neutral" @click="emit('back')"
           >キャンセル</UButton
         >
-        <p
-          v-if="
-            period.start !== props.period.start ||
-            period.end !== props.period.end
-          "
-          class="text-xs w-full text-muted"
-        >
+        <p v-if="periodChanged" class="text-xs w-full text-muted">
           保存時にすべてのタブの表示期間も変更します。
         </p>
       </div>
     </div>
-    <div class="flex flex-wrap gap-2 items-center">
+    <div class="flex flex-wrap gap-3 items-center">
       <UButton
         variant="soft"
         icon="i-lucide-sliders-horizontal"
@@ -226,7 +262,8 @@ function toggle(id: number) {
         }}</UButton
       >
     </div>
-    <p v-if="!showFilters" class="break-all text-sm text-muted">
+    <p v-if="!showFilters" class="break-words text-sm text-muted">
+      <span class="font-medium text-default">現在の条件：</span>
       {{ describe(config, period, options) }}
     </p>
     <p v-if="readOnly && showFilters" class="text-xs text-muted">
@@ -240,23 +277,41 @@ function toggle(id: number) {
         v-show="showFilters"
         class="min-w-0 space-y-4 rounded-2xl border border-default bg-default p-5"
       >
-        <div v-if="!readOnly" class="flex flex-wrap items-center gap-2">
-          <span class="text-sm font-semibold w-full">プリセット</span>
-          <UButton
-            v-for="(item, label) in presets"
-            :key="label"
-            color="neutral"
-            variant="outline"
-            class="rounded-full min-h-9 px-4"
-            @click="
-              revision++;
-              config = copyDefinition(item);
-              if (original) config.width = original.width;
-            "
-            >{{
-              label
-            }}</UButton
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="font-semibold">分析条件</h3>
+        </div>
+        <div v-if="!readOnly" class="border-b border-default pb-3">
+          <button
+            type="button"
+            class="flex w-full min-h-10 items-center justify-between gap-2 text-left text-sm font-medium"
+            :aria-expanded="presetOpen"
+            aria-controls="analysis-presets"
+            @click="presetOpen = !presetOpen"
           >
+            <span>プリセットから選ぶ</span>
+            <UIcon
+              :name="
+                presetOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
+              "
+            />
+          </button>
+          <div
+            v-show="presetOpen"
+            id="analysis-presets"
+            class="flex flex-wrap items-center gap-2 pt-1"
+          >
+            <UButton
+              v-for="(item, label) in presets"
+              :key="label"
+              color="neutral"
+              variant="outline"
+              class="min-h-10"
+              @click="choosePreset(item)"
+              >{{
+                label
+              }}</UButton
+            >
+          </div>
         </div>
         <SeriesBuilder
           :key="revision"
@@ -267,8 +322,8 @@ function toggle(id: number) {
         />
       </div>
       <div class="min-w-0 space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="font-semibold break-all">{{ title(config) }}</h3>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h3 class="font-semibold min-w-0 break-words">{{ title(config) }}</h3>
           <fieldset class="flex min-w-0 flex-wrap gap-1" aria-label="表示形式">
             <UButton
               v-for="(label, kind) in chartOptions"
@@ -276,10 +331,10 @@ function toggle(id: number) {
               :variant="config.chart === kind ? 'solid' : 'ghost'"
               :color="config.chart === kind ? 'primary' : 'neutral'"
               :aria-pressed="config.chart === kind"
-              :aria-disabled="!!reason(kind)"
+              :disabled="!!reason(kind)"
               :title="reason(kind) || label"
-              class="aria-disabled:opacity-45"
-              @click="!reason(kind) && (config.chart = kind)"
+              class="min-h-10 disabled:opacity-40"
+              @click="config.chart = kind"
               >{{
                 label
               }}</UButton
@@ -316,7 +371,7 @@ function toggle(id: number) {
         <p class="text-xs text-muted">
           {{ rangeLabel(period) }} ·
           {{ result.mixed ? "単位別に表示" : result.unit }} ·
-          数値や行を選ぶと明細を表示
+          数値やグラフを選ぶと明細を表示
         </p>
         <div
           v-if="selected"
@@ -343,52 +398,108 @@ function toggle(id: number) {
           show-notes
           @drill="drill"
         />
-        <p
-          v-if="!readOnly && (reason('line') || reason('pie'))"
+        <details
+          v-if="
+            !readOnly &&
+            (reason('line') ||
+              reason('pie') ||
+              reason('bar') ||
+              reason('table'))
+          "
           class="text-xs text-muted"
         >
-          {{ [...new Set([reason("line"), reason("pie")])].join(" ") }}
-        </p>
+          <summary class="cursor-pointer">選べない表示形式について</summary>
+          <p class="mt-2">
+            {{
+              [
+                ...new Set(
+                  Object.keys(chartOptions)
+                    .map((kind) => reason(kind as Chart))
+                    .filter(Boolean),
+                ),
+              ].join(" ")
+            }}
+          </p>
+        </details>
 
-        <div v-if="!original">
-          <div
-            class="flex flex-wrap gap-2 items-center border-y border-default py-4"
+        <div
+          v-if="!original"
+          class="flex flex-wrap items-center justify-end gap-2 border-b border-default pb-4"
+        >
+          <UButton
+            variant="ghost"
+            color="neutral"
+            class="min-h-10"
+            @click="emit('back')"
+            >戻る</UButton
           >
-            <UInput
-              v-model="config.name"
-              aria-label="カード名"
-              placeholder="カード名（自動）"
-              maxlength="60"
-              class="min-w-0 grow"
-            />
-            <USelect
-              v-if="boards.length"
-              v-model="destination"
-              :items="boards.map((b) => ({ label: b.name, value: b.id }))"
-              aria-label="追加先"
-              class="max-w-40"
-            />
+          <UModal
+            v-model:open="addOpen"
+            title="ダッシュボードに追加"
+            description="今の分析条件と表示形式でウィジェットを作成します。"
+          >
             <UButton
-              :disabled="!destination || !!invalid || !!reason(config.chart)"
-              @click="emit('save', config, period, destination)"
+              icon="i-lucide-plus"
+              class="min-h-10"
+              :disabled="!boards.length || !!invalid || !!reason(config.chart)"
+              @click="openAdd"
               >ダッシュボードに追加</UButton
             >
-            <UButton variant="ghost" color="neutral" @click="emit('back')"
-              >戻る</UButton
-            >
-            <p v-if="!destination" class="text-xs w-full">
-              ダッシュボードでタブを作成してください。
-            </p>
-            <p
-              v-if="
-                period.start !== props.period.start ||
-                period.end !== props.period.end
-              "
-              class="text-xs w-full text-muted"
-            >
-              保存時にすべてのタブの表示期間も変更します。
-            </p>
-          </div>
+            <template #body>
+              <form class="space-y-4" @submit.prevent="addWidget">
+                <UFormField
+                  label="ウィジェット名"
+                  class="grid gap-1 text-sm font-medium"
+                >
+                  <UInput
+                    v-model="draftName"
+                    aria-label="ウィジェット名"
+                    :placeholder="automaticName"
+                    maxlength="60"
+                    class="w-full min-h-10"
+                  />
+                  <span class="text-xs font-normal text-muted"
+                    >空欄の場合は分析条件から自動で命名します。</span
+                  >
+                </UFormField>
+                <UFormField
+                  label="追加先のダッシュボード"
+                  class="grid gap-1 text-sm font-medium"
+                >
+                  <USelect
+                    v-model="draftBoard"
+                    :items="boards.map((b) => ({ label: b.name, value: b.id }))"
+                    aria-label="追加先のダッシュボード"
+                    class="w-full min-h-10"
+                  />
+                </UFormField>
+                <p v-if="periodChanged" class="text-sm text-warning">
+                  追加時にすべてのタブの表示期間も変更します。
+                </p>
+                <div class="flex justify-end gap-2 pt-2">
+                  <UButton
+                    type="button"
+                    color="neutral"
+                    variant="outline"
+                    class="min-h-10"
+                    @click="addOpen = false"
+                    >キャンセル</UButton
+                  >
+                  <UButton
+                    type="submit"
+                    class="min-h-10"
+                    :disabled="
+                      !draftBoard || !!invalid || !!reason(config.chart)
+                    "
+                    >追加</UButton
+                  >
+                </div>
+              </form>
+            </template>
+          </UModal>
+          <p v-if="!boards.length" class="w-full text-xs text-muted">
+            ダッシュボードでタブを作成してください。
+          </p>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3
@@ -440,7 +551,14 @@ function toggle(id: number) {
                   ? `借方計 ${formatYen(row.postings.reduce((sum, posting) => sum + Math.max(0, posting.amount), 0))}`
                   : parts.join(" / ")
               }}</strong>
-              <UIcon name="i-lucide-chevron-down" class="shrink-0" />
+              <UIcon
+                :name="
+                  expanded.includes(row.id)
+                    ? 'i-lucide-chevron-up'
+                    : 'i-lucide-chevron-down'
+                "
+                class="shrink-0"
+              />
             </button>
             <div
               v-if="expanded.includes(row.id)"

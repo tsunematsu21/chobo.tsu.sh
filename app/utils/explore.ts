@@ -217,7 +217,7 @@ export function comparison(op?: "difference" | "savings") {
 }
 export function subgroupReason(q: Criteria, axis: Subgroup) {
   if (axis === "none") return "";
-  if (q.group !== "month") return "第2軸は月別で利用できます。";
+  if (q.group !== "month") return "サブグループ化は月別のときに利用できます。";
   if (axis === "merchant") return "";
   return groupReason(q, "account");
 }
@@ -232,7 +232,7 @@ export function groupReason(q: Criteria, group: Criteria["group"]) {
 type Point = { key: string; label: string; value: number | null };
 export function chartReason(q: Criteria, chart: Chart, points: Point[]) {
   if (q.subgroup !== "none" && (chart === "line" || chart === "pie"))
-    return "複数系列は棒・表・数値で表示できます。";
+    return "複数の項目は棒・表・数値で表示できます。";
   if (chart === "number") return "";
   if (q.group === "none")
     return "グループを選択するとグラフや表を表示できます。";
@@ -280,7 +280,7 @@ export function title(q: Definition) {
       .map((f) => f.name.trim() || "計算式"),
   ];
   return [
-    names.join("・") || "系列なし",
+    names.join("・") || "表示する項目なし",
     q.group === "none" ? "" : groupOptions[q.group],
     q.subgroup === "none" ? "" : subgroups[q.subgroup],
   ]

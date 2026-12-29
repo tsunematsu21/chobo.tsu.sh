@@ -19,7 +19,9 @@ const props = defineProps<{ rows: Transaction[]; options: string[] }>();
 const config = defineModel<Definition>({ required: true });
 const period = defineModel<Range>("period", { required: true });
 const limits = computed(() => defaults(props.rows));
-const open = ref("");
+const open = ref(
+  config.value.lines.length === 1 ? (config.value.lines[0]?.id ?? "") : "",
+);
 const labels = computed(() => seriesLabels(config.value));
 const inputs = computed(() =>
   config.value.lines.map((line) => ({
@@ -85,31 +87,52 @@ const secondary = computed(() =>
     option(v, l, blocked(config.value.group, v as Subgroup)),
   ),
 );
+const subgroupDisabled = computed(
+  () =>
+    !secondary.value.some((item) => item.value !== "none" && !item.disabled),
+);
 </script>
 <template>
   <div class="space-y-3">
-    <PeriodFilter v-model:range="period" :limits="limits" />
-    <div class="grid grid-cols-2 gap-2">
-      <div class="min-w-0 space-y-1 text-xs text-muted">
-        グループ化<USelect
-          v-model="config.group"
-          :items="primary"
-          aria-label="グループ化"
-          class="w-full min-h-10"
-        />
+    <div class="space-y-2 border-b border-default pb-4">
+      <h4 class="text-sm font-medium">期間・グループ化</h4>
+      <PeriodFilter v-model:range="period" :limits="limits" />
+      <div class="grid grid-cols-2 gap-2">
+        <UFormField
+          label="グループ化"
+          class="min-w-0 grid gap-1 text-xs text-muted"
+        >
+          <USelect
+            v-model="config.group"
+            :items="primary"
+            aria-label="グループ化"
+            class="w-full min-h-10"
+          />
+        </UFormField>
+        <UFormField
+          label="サブグループ化"
+          class="min-w-0 grid gap-1 text-xs text-muted"
+        >
+          <USelect
+            v-model="config.subgroup"
+            :items="secondary"
+            :disabled="subgroupDisabled"
+            aria-label="サブグループ化"
+            class="w-full min-h-10 disabled:opacity-50"
+          />
+        </UFormField>
       </div>
-      <div class="min-w-0 space-y-1 text-xs text-muted">
-        第2軸<USelect
-          v-model="config.subgroup"
-          :items="secondary"
-          aria-label="第2軸"
-          class="w-full min-h-10"
-        />
-      </div>
+      <p v-if="subgroupDisabled" class="text-xs text-muted">
+        {{ blocked(config.group, "account") || "月別を選ぶと利用できます。" }}
+      </p>
+      <p
+        v-else-if="blocked(config.group, 'account')"
+        class="text-xs text-muted"
+      >
+        {{ blocked(config.group, "account") }}
+      </p>
     </div>
-    <p v-if="blocked(config.group, 'account')" class="text-xs text-muted">
-      {{ blocked(config.group, "account") }}
-    </p>
+    <h4 class="text-sm font-medium">集計する勘定科目</h4>
     <div
       v-for="(line, i) in config.lines"
       :key="line.id"
@@ -118,7 +141,7 @@ const secondary = computed(() =>
       <div class="flex gap-2 items-center">
         <button
           type="button"
-          class="flex grow min-w-0 items-center gap-2 text-left"
+          class="flex grow min-w-0 min-h-10 items-center gap-2 text-left"
           :aria-expanded="open === line.id"
           @click="open = open === line.id ? '' : line.id"
         >
@@ -166,12 +189,14 @@ const secondary = computed(() =>
         }}
       </p>
       <div v-if="open === line.id" class="mt-3 space-y-3">
-        <UInput
-          v-model="line.name"
-          :aria-label="`${labels.get(line.id)}の系列名`"
-          placeholder="系列名（自動）"
-          class="w-full"
-        />
+        <UFormField label="表示名（任意）" class="grid gap-1 text-sm">
+          <UInput
+            v-model="line.name"
+            :aria-label="`${labels.get(line.id)}の表示名`"
+            :placeholder="lineName({ ...line, name: '' })"
+            class="w-full min-h-10"
+          />
+        </UFormField>
         <QueryControls
           v-model="line.scope"
           :line-id="line.id"
@@ -201,12 +226,14 @@ const secondary = computed(() =>
           @click="config.formulas.splice(i, 1)"
         />
       </div>
-      <UInput
-        v-model="f.name"
-        placeholder="計算式の名前"
-        :aria-label="`${labels.get(f.id)}の系列名`"
-        class="w-full"
-      />
+      <UFormField label="表示名（任意）" class="grid gap-1 text-sm">
+        <UInput
+          v-model="f.name"
+          placeholder="計算式"
+          :aria-label="`${labels.get(f.id)}の表示名`"
+          class="w-full min-h-10"
+        />
+      </UFormField>
       <div class="grid grid-cols-[1fr_auto_1fr] gap-1">
         <USelect
           v-model="f.left"
@@ -245,7 +272,7 @@ const secondary = computed(() =>
       >
     </div>
     <p v-if="config.lines.length < 2" class="text-xs text-muted">
-      2つの系列から計算式を作れます。
+      勘定科目を2つ追加すると計算式を作れます。
     </p>
   </div>
 </template>
