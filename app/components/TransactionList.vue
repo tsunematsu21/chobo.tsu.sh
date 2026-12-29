@@ -19,16 +19,6 @@ const props = defineProps<{
 const emit = defineEmits<{ back: []; clear: [] }>();
 const scope = ref(sourceLine("A", "all").scope);
 const period = ref({ ...props.period });
-const wideMedia = import.meta.client
-  ? window.matchMedia("(min-width: 64rem)")
-  : undefined;
-const wide = ref(wideMedia?.matches ?? true);
-const showFilters = ref(wide.value);
-function updateWidth(event: MediaQueryListEvent) {
-  wide.value = event.matches;
-}
-onMounted(() => wideMedia?.addEventListener("change", updateWidth));
-onBeforeUnmount(() => wideMedia?.removeEventListener("change", updateWidth));
 const editingFilter = ref(false);
 let editRevision = 0;
 const limits = computed(() => defaults(props.rows));
@@ -122,14 +112,6 @@ function removeFilter(field: FilterField) {
   else scope.value = clearTransactionFilter(scope.value, field);
   focusResults();
 }
-function toggleFilters() {
-  showFilters.value = !showFilters.value;
-  void nextTick(() =>
-    document
-      .getElementById("transaction-filter-toggle")
-      ?.focus({ preventScroll: true }),
-  );
-}
 function setFilterEditing(open: boolean) {
   const revision = ++editRevision;
   if (open) editingFilter.value = true;
@@ -181,191 +163,104 @@ function setFilterEditing(open: boolean) {
       >
     </div>
     <div
-      class="grid min-w-0 items-start gap-4"
+      ref="resultsTop"
+      class="chobo-surface min-w-0 space-y-3 p-4 sm:p-5"
       :class="
-        !linked &&
-        (showFilters
-          ? 'lg:grid-cols-[minmax(17rem,24%)_minmax(0,1fr)]'
-          : 'lg:grid-cols-[2.75rem_minmax(0,1fr)]')
+        canReturn
+          ? 'scroll-mt-20 lg:scroll-mt-36'
+          : 'scroll-mt-4 lg:scroll-mt-[5.5rem]'
       "
     >
-      <aside
-        v-if="!linked"
-        aria-label="絞り込み条件"
-        class="min-w-0 lg:sticky lg:overflow-y-auto"
-        :class="[
-          showFilters ? 'chobo-surface' : '',
-          canReturn
-            ? 'lg:top-36 lg:max-h-[calc(100dvh-10rem)]'
-            : 'lg:top-[5.5rem] lg:max-h-[calc(100dvh-6.5rem)]',
-        ]"
-      >
-        <div
-          v-if="showFilters"
-          class="flex items-center gap-1 px-3 py-2 border-b border-default"
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3
+          id="transaction-results-title"
+          tabindex="-1"
+          class="text-lg font-semibold tabular-nums tracking-tight text-highlighted scroll-mt-36"
+          aria-live="polite"
         >
-          <h3 class="min-w-0 grow text-sm font-semibold">絞り込み条件</h3>
-          <UTooltip text="絞り込み条件を閉じる" :disabled="!wide">
-            <UButton
-              id="transaction-filter-toggle"
-              class="min-h-11 min-w-11 lg:size-11 justify-center"
-              variant="ghost"
-              color="neutral"
-              aria-label="絞り込み条件を閉じる"
-              aria-controls="transaction-filters"
-              :aria-expanded="true"
-              @click="toggleFilters"
-            >
-              <UIcon
-                name="i-lucide-panel-left-close"
-                class="hidden size-4 lg:inline-block"
-              />
-              <UIcon name="i-lucide-chevron-up" class="size-4 lg:hidden" />
-              <span class="lg:hidden">閉じる</span>
-            </UButton>
-          </UTooltip>
-        </div>
-        <UTooltip v-else text="絞り込み条件を開く" :disabled="!wide">
+          {{
+            invalid ? "取引一覧" : `${detail.length.toLocaleString("ja-JP")}件`
+          }}
+        </h3>
+        <fieldset
+          v-if="!invalid"
+          class="flex flex-wrap items-center gap-1"
+          aria-label="1ページの表示件数"
+        >
+          <span class="text-xs text-muted mr-1">表示件数</span>
           <UButton
-            id="transaction-filter-toggle"
-            class="min-h-11 w-full justify-center lg:w-11"
-            variant="outline"
-            color="neutral"
-            aria-label="絞り込み条件を開く"
-            aria-controls="transaction-filters"
-            :aria-expanded="false"
-            @click="toggleFilters"
+            v-for="size in pageSizes"
+            :key="size"
+            size="sm"
+            class="min-h-10 sm:min-h-8"
+            :variant="pageSize === size ? 'soft' : 'ghost'"
+            :color="pageSize === size ? 'primary' : 'neutral'"
+            :aria-pressed="pageSize === size"
+            @click="setPageSize(size)"
+            >{{ size }}件</UButton
           >
-            <UIcon
-              name="i-lucide-panel-left-open"
-              class="hidden size-5 lg:inline-block"
-            />
-            <UIcon
-              name="i-lucide-sliders-horizontal"
-              class="size-4 lg:hidden"
-            />
-            <span class="lg:sr-only">絞り込み条件</span>
-          </UButton>
-        </UTooltip>
-        <div
-          v-show="showFilters"
-          id="transaction-filters"
-          class="space-y-4 p-4"
+        </fieldset>
+      </div>
+      <ActiveTransactionFilters
+        v-if="!linked"
+        v-model="scope"
+        v-model:period="period"
+        :filters="activeFilters"
+        :rows="rows"
+        :options="options"
+        :limits="limits"
+        @editing="setFilterEditing"
+        @focus-results="focusResults"
+        @remove="removeFilter"
+        @reset="reset"
+      />
+      <p v-if="invalid" role="alert" class="text-sm text-warning">
+        金額の下限を上限以下にしてください。
+      </p>
+      <template v-else>
+        <p v-if="linked" class="text-xs text-muted">
+          {{ result.evidence(linked.drill) }}
+        </p>
+        <p v-else-if="period.all" class="text-xs text-muted">全期間</p>
+        <p
+          v-if="
+            linked?.definition.lines.some(
+              (line) => line.scope.method === 'running',
+            )
+          "
+          class="text-xs text-muted"
         >
-          <div data-filter-field="period">
-            <PeriodFilter v-model:range="period" :limits="limits" />
-          </div>
-          <QueryControls
-            v-model="scope"
-            line-id="transaction-list"
-            :rows="rows"
-            :options="options"
-            filter-only
-          />
-        </div>
-      </aside>
-      <div
-        ref="resultsTop"
-        class="chobo-surface min-w-0 space-y-3 p-4 sm:p-5"
-        :class="
-          canReturn
-            ? 'scroll-mt-20 lg:scroll-mt-36'
-            : 'scroll-mt-4 lg:scroll-mt-[5.5rem]'
-        "
-      >
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3
-            id="transaction-results-title"
-            tabindex="-1"
-            class="text-lg font-semibold tabular-nums tracking-tight text-highlighted scroll-mt-36"
-            aria-live="polite"
-          >
-            {{
-              invalid
-                ? "取引一覧"
-                : `${detail.length.toLocaleString("ja-JP")}件`
-            }}
-          </h3>
-          <fieldset
-            v-if="!invalid"
-            class="flex flex-wrap items-center gap-1"
-            aria-label="1ページの表示件数"
-          >
-            <span class="text-xs text-muted mr-1">表示件数</span>
-            <UButton
-              v-for="size in pageSizes"
-              :key="size"
-              size="sm"
-              class="min-h-10 sm:min-h-8"
-              :variant="pageSize === size ? 'soft' : 'ghost'"
-              :color="pageSize === size ? 'primary' : 'neutral'"
-              :aria-pressed="pageSize === size"
-              @click="setPageSize(size)"
-              >{{ size }}件</UButton
-            >
-          </fieldset>
-        </div>
-        <ActiveTransactionFilters
-          v-if="!linked"
-          v-model="scope"
-          v-model:period="period"
-          :filters="activeFilters"
-          :rows="rows"
-          :options="options"
-          :limits="limits"
-          @editing="setFilterEditing"
-          @focus-results="focusResults"
-          @remove="removeFilter"
-          @reset="reset"
-        />
-        <p v-if="invalid" role="alert" class="text-sm text-warning">
-          金額の下限を上限以下にしてください。
+          期間開始前も含め、選択月末までの取引を表示します。
+        </p>
+        <p v-if="!detail.length" class="py-8 text-center text-sm text-muted">
+          条件に合う取引はありません。
         </p>
         <template v-else>
-          <p v-if="linked" class="text-xs text-muted">
-            {{ result.evidence(linked.drill) }}
-          </p>
-          <p v-else-if="period.all" class="text-xs text-muted">全期間</p>
           <p
-            v-if="
-              linked?.definition.lines.some(
-                (line) => line.scope.method === 'running',
-              )
-            "
-            class="text-xs text-muted"
+            v-if="detail.length > pageSize"
+            class="text-xs text-muted tabular-nums"
+            aria-live="polite"
           >
-            期間開始前も含め、選択月末までの取引を表示します。
+            {{ (start + 1).toLocaleString("ja-JP") }}〜{{
+              end.toLocaleString("ja-JP")
+            }}件を表示
           </p>
-          <p v-if="!detail.length" class="py-8 text-center text-sm text-muted">
-            条件に合う取引はありません。
-          </p>
-          <template v-else>
-            <p
-              v-if="detail.length > pageSize"
-              class="text-xs text-muted tabular-nums"
-              aria-live="polite"
-            >
-              {{ (start + 1).toLocaleString("ja-JP") }}〜{{
-                end.toLocaleString("ja-JP")
-              }}件を表示
-            </p>
-            <TransactionRows :entries="pageEntries" :show-debit="showDebit" />
-            <div
-              v-if="detail.length > pageSize"
-              class="flex flex-wrap items-center justify-center border-t border-default pt-3"
-            >
-              <UPagination
-                :page="page"
-                :items-per-page="pageSize"
-                :total="detail.length"
-                :sibling-count="0"
-                size="sm"
-                @update:page="setPage"
-              />
-            </div>
-          </template>
+          <TransactionRows :entries="pageEntries" :show-debit="showDebit" />
+          <div
+            v-if="detail.length > pageSize"
+            class="flex flex-wrap items-center justify-center border-t border-default pt-3"
+          >
+            <UPagination
+              :page="page"
+              :items-per-page="pageSize"
+              :total="detail.length"
+              :sibling-count="0"
+              size="sm"
+              @update:page="setPage"
+            />
+          </div>
         </template>
-      </div>
+      </template>
     </div>
   </section>
 </template>

@@ -2,7 +2,11 @@
 import type { Scope } from "../utils/explore";
 import type { Transaction } from "../utils/ledger";
 import type { defaults, Range } from "../utils/period";
-import type { ActiveFilter, FilterField } from "../utils/transaction-filters";
+import {
+  type ActiveFilter,
+  type FilterField,
+  filterLabels,
+} from "../utils/transaction-filters";
 
 const props = defineProps<{
   filters: ActiveFilter[];
@@ -18,9 +22,27 @@ const emit = defineEmits<{
   remove: [field: FilterField];
   reset: [];
 }>();
-const openFilter = ref<{ field: FilterField; label: string; index: number }>();
+type Popup =
+  | { kind: "add" }
+  | { kind: "chip"; field: FilterField; label: string; index: number };
+const popup = ref<Popup>();
+const adding = computed(() => popup.value?.kind === "add");
+const newField = ref<FilterField>();
+const openFilter = computed(() =>
+  popup.value?.kind === "chip" ? popup.value : undefined,
+);
+watch(
+  () => !!popup.value,
+  (open) => emit("editing", open),
+  { flush: "sync" },
+);
 const activeFields = computed(
   () => new Set(props.filters.map((filter) => filter.field)),
+);
+const available = computed(() =>
+  (Object.keys(filterLabels) as FilterField[]).filter(
+    (field) => !activeFields.value.has(field),
+  ),
 );
 // Keep the anchor while a filter is being cleared or replaced in its editor.
 const displayed = computed(() => {
@@ -35,23 +57,49 @@ const displayed = computed(() => {
   });
   return filters;
 });
+const menu = ref<HTMLElement>();
+const popoverContent = { align: "start" as const, sideOffset: 6 };
+const menuUi = {
+  content:
+    "w-[min(92vw,16rem)] max-h-[min(75dvh,var(--reka-popper-available-height))] overflow-y-auto p-2",
+};
+const editorUi = {
+  content:
+    "w-[min(92vw,26rem)] max-h-[min(75dvh,var(--reka-popper-available-height))] overflow-y-auto p-3 sm:p-4",
+};
+function toggleAdd(open: boolean) {
+  if (open) {
+    newField.value = undefined;
+    popup.value = { kind: "add" };
+  } else if (adding.value) popup.value = undefined;
+}
+function chooseField(field: FilterField) {
+  newField.value = field;
+}
+function backToFields() {
+  newField.value = undefined;
+  void nextTick(() =>
+    menu.value
+      ?.querySelector<HTMLElement>("button")
+      ?.focus({ preventScroll: true }),
+  );
+}
 function toggleEditor(filter: ActiveFilter, open: boolean) {
   if (open) {
-    openFilter.value = {
+    popup.value = {
+      kind: "chip",
       field: filter.field,
       label: filter.label,
       index: displayed.value.findIndex((item) => item.field === filter.field),
     };
-    emit("editing", true);
   } else if (openFilter.value?.field === filter.field) {
-    openFilter.value = undefined;
-    emit("editing", false);
+    popup.value = undefined;
     void nextTick(() => {
-      // If the edited condition disappeared, the popover no longer has an
-      // anchor to return focus to. Do not steal focus from an outside click.
+      // A removed condition no longer has an anchor to return focus to.
+      // Do not steal focus from an outside click.
       const active = document.activeElement;
       if (
-        !openFilter.value &&
+        !popup.value &&
         !activeFields.value.has(filter.field) &&
         (!active ||
           active === document.body ||
@@ -61,33 +109,86 @@ function toggleEditor(filter: ActiveFilter, open: boolean) {
     });
   }
 }
-function editorContent(filter: ActiveFilter) {
-  return {
-    align: "start" as const,
-    sideOffset: 6,
-    "aria-label": `${filter.label}を変更`,
-  };
-}
-function applyPeriod(next: Range, close: () => void) {
-  period.value = next;
-  close();
-}
 </script>
 
 <template>
-  <div v-if="displayed.length" class="space-y-2 border-b border-default pb-3">
-    <div class="flex min-w-0 items-center justify-between gap-3">
-      <h4 class="text-sm font-medium text-muted">絞り込み中</h4>
+  <div class="flex flex-wrap items-center gap-2 border-b border-default pb-3">
+    <UPopover
+      :open="adding"
+      :content="popoverContent"
+      :ui="newField ? editorUi : menuUi"
+      @update:open="toggleAdd"
+    >
       <UButton
-        variant="ghost"
+        type="button"
+        icon="i-lucide-filter"
         color="neutral"
-        class="shrink-0 min-h-10"
-        :disabled="!filters.length"
-        @click="emit('reset')"
-        >すべて解除</UButton
+        variant="outline"
+        class="shrink-0 min-h-11 sm:min-h-9"
+        >絞り込み</UButton
       >
-    </div>
-    <ul class="flex flex-wrap gap-2" aria-label="絞り込み中の条件">
+      <template #content="{ close }">
+        <fieldset
+          v-if="!newField"
+          ref="menu"
+          class="space-y-1 min-w-0"
+          aria-label="追加する条件"
+        >
+          <legend class="px-2 py-1 text-xs font-medium text-muted">
+            追加する条件
+          </legend>
+          <UButton
+            v-for="field in available"
+            :key="field"
+            type="button"
+            color="neutral"
+            variant="ghost"
+            trailing-icon="i-lucide-chevron-right"
+            class="w-full min-h-11 justify-between"
+            @click="chooseField(field)"
+            >{{
+              filterLabels[field]
+            }}</UButton
+          >
+          <template v-if="!available.length">
+            <p class="p-2 text-sm text-muted">すべての条件を追加済みです。</p>
+            <UButton
+              class="min-h-10 w-full justify-center"
+              variant="soft"
+              @click="close"
+              >完了</UButton
+            >
+          </template>
+        </fieldset>
+        <div v-else class="space-y-3">
+          <UButton
+            type="button"
+            variant="ghost"
+            color="neutral"
+            icon="i-lucide-chevron-left"
+            class="min-h-11 sm:min-h-9"
+            @click="backToFields"
+            >条件を選ぶ</UButton
+          >
+          <TransactionFilterEditor
+            :key="newField"
+            v-model="query"
+            v-model:period="period"
+            :field="newField"
+            :rows="rows"
+            :options="options"
+            :limits="limits"
+            auto-focus
+            @close="close"
+          />
+        </div>
+      </template>
+    </UPopover>
+    <ul
+      v-if="displayed.length"
+      class="flex min-w-0 max-w-full flex-wrap gap-2"
+      aria-label="絞り込み中の条件"
+    >
       <li
         v-for="filter in displayed"
         :key="filter.field"
@@ -95,11 +196,8 @@ function applyPeriod(next: Range, close: () => void) {
       >
         <UPopover
           :open="openFilter?.field === filter.field"
-          :content="editorContent(filter)"
-          :ui="{
-            content:
-              'w-[min(92vw,26rem)] max-h-[min(75dvh,var(--reka-popper-available-height))] overflow-y-auto p-3 sm:p-4',
-          }"
+          :content="popoverContent"
+          :ui="editorUi"
           @update:open="toggleEditor(filter, $event)"
         >
           <button
@@ -126,29 +224,15 @@ function applyPeriod(next: Range, close: () => void) {
             />
           </button>
           <template #content="{ close }">
-            <div class="min-w-0" data-active-filter-editor>
-              <PeriodPicker
-                v-if="filter.field === 'period'"
-                :range="period"
-                :limits="limits"
-                @apply="applyPeriod($event, close)"
-                @cancel="close"
-              />
-              <template v-else>
-                <QueryFilterField
-                  v-model="query"
-                  :field="filter.field"
-                  line-id="active-filter"
-                  :rows="rows"
-                  :options="options"
-                />
-                <div class="mt-3 flex justify-end border-t border-default pt-3">
-                  <UButton class="min-h-10" variant="soft" @click="close"
-                    >完了</UButton
-                  >
-                </div>
-              </template>
-            </div>
+            <TransactionFilterEditor
+              v-model="query"
+              v-model:period="period"
+              :field="filter.field"
+              :rows="rows"
+              :options="options"
+              :limits="limits"
+              @close="close"
+            />
           </template>
         </UPopover>
         <button
@@ -163,5 +247,13 @@ function applyPeriod(next: Range, close: () => void) {
         </button>
       </li>
     </ul>
+    <UButton
+      v-if="filters.length"
+      variant="ghost"
+      color="neutral"
+      class="ml-auto shrink-0 min-h-11 sm:min-h-9"
+      @click="emit('reset')"
+      >すべて解除</UButton
+    >
   </div>
 </template>
