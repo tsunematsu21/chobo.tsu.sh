@@ -11,6 +11,16 @@ export type FilterField =
   | "sources"
   | "unclassified";
 
+export const filterLabels = {
+  period: "期間",
+  accounts: "勘定科目",
+  merchants: "取引先",
+  minMax: "金額",
+  terms: "摘要",
+  sources: "支払・入金元",
+  unclassified: "分類",
+} satisfies Record<FilterField, string>;
+
 export type ActiveFilter = {
   field: FilterField;
   label: string;
@@ -18,17 +28,13 @@ export type ActiveFilter = {
   fullValue: string;
 };
 
-function groupValue(
-  field: FilterField,
-  label: string,
-  values: string[],
-): ActiveFilter[] {
+function groupValue(field: FilterField, values: string[]): ActiveFilter[] {
   const first = values[0];
   if (first === undefined) return [];
   return [
     {
       field,
-      label,
+      label: filterLabels[field],
       value: values.length === 1 ? first : `${first} ＋${values.length - 1}件`,
       fullValue: values.join("、"),
     },
@@ -45,29 +51,23 @@ export function activeTransactionFilters(
     scope.max !== undefined ? `${scope.max.toLocaleString("ja-JP")}円以下` : "",
   ].filter(Boolean);
   return [
-    ...(!period.all ? groupValue("period", "期間", [rangeLabel(period)]) : []),
+    ...(!period.all ? groupValue("period", [rangeLabel(period)]) : []),
     ...groupValue(
       "accounts",
-      "勘定科目",
       Array.isArray(scope.accounts)
         ? scope.accounts.map((a) => accountLabel(a))
         : scope.accounts === "all"
           ? []
           : [scope.accounts],
     ),
-    ...groupValue("merchants", "取引先", scope.merchants.map(merchantLabel)),
-    ...groupValue("minMax", "金額", amount.length ? [amount.join("・")] : []),
-    ...groupValue("terms", "摘要", scope.terms),
+    ...groupValue("merchants", scope.merchants.map(merchantLabel)),
+    ...groupValue("minMax", amount.length ? [amount.join("・")] : []),
+    ...groupValue("terms", scope.terms),
     ...groupValue(
       "sources",
-      "支払・入金元",
       scope.sources.map((a) => accountLabel(a)),
     ),
-    ...groupValue(
-      "unclassified",
-      "分類",
-      scope.unclassified ? ["未分類のみ"] : [],
-    ),
+    ...groupValue("unclassified", scope.unclassified ? ["未分類のみ"] : []),
   ];
 }
 
