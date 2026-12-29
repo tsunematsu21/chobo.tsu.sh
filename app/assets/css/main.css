@@ -283,3 +283,60 @@ html {
   background: var(--ui-bg-muted);
   cursor: not-allowed;
 }
+
+/* Shared visual hierarchy for the three loaded views. */
+.chobo-page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.5rem;
+}
+.chobo-page-title {
+  color: var(--ui-text-highlighted);
+  font-size: 1.375rem;
+  line-height: 1.4;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+}
+@media (min-width: 640px) {
+  .chobo-page-title {
+    font-size: 1.5rem;
+  }
+}
+.chobo-section-title {
+  color: var(--ui-text-highlighted);
+  font-size: 1rem;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.chobo-surface {
+  border: 1px solid var(--ui-border);
+  border-radius: 0.75rem;
+  background: var(--ui-bg);
+}
+.chobo-choice-group {
+  padding: 0.125rem;
+  border: 1px solid var(--ui-border-muted);
+  border-radius: 0.625rem;
+  background: var(--ui-bg-muted);
+}
+.chobo-board-tab {
+  border-bottom: 2px solid transparent;
+  color: var(--ui-text-muted);
+}
+.chobo-board-tab.is-active {
+  border-color: var(--ui-primary);
+  color: var(--ui-primary);
+}
+.chobo-board-tab:focus-within {
+  color: var(--ui-text-highlighted);
+}
+:where(
+  .chobo-loaded-content button,
+  .chobo-loaded-content summary
+):focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}

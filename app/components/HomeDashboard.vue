@@ -284,13 +284,9 @@ function menu(widget: Widget, i: number) {
 }
 </script>
 <template>
-  <section v-if="rows.length" aria-label="ダッシュボード" class="py-2">
-    <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <h2
-        class="text-xl sm:text-2xl font-semibold tracking-tight text-highlighted"
-      >
-        ダッシュボード
-      </h2>
+  <section v-if="rows.length" aria-label="ダッシュボード">
+    <div class="chobo-page-heading mb-5">
+      <h2 class="chobo-page-title">ダッシュボード</h2>
       <div class="flex flex-wrap items-center gap-2">
         <PeriodFilter v-model:range="range" :limits="limits" />
         <template v-if="managing"
@@ -316,7 +312,7 @@ function menu(widget: Widget, i: number) {
       </div>
     </div>
     <div
-      class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-default pb-3"
+      class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-default"
     >
       <nav
         ref="toolbar"
@@ -326,16 +322,12 @@ function menu(widget: Widget, i: number) {
         <div
           v-for="tab in boards"
           :key="tab.id"
-          class="group flex min-w-0 items-center rounded-lg border"
-          :class="
-            board === tab.id
-              ? 'border-accented bg-elevated'
-              : 'border-transparent'
-          "
+          class="chobo-board-tab group flex min-w-0 items-center"
+          :class="board === tab.id ? 'is-active' : ''"
         >
           <button
             type="button"
-            class="min-h-10 px-3 text-sm break-all hover:text-primary aria-pressed:font-semibold"
+            class="min-h-11 px-3 text-sm break-words hover:text-primary aria-pressed:font-semibold"
             :aria-pressed="board === tab.id"
             @click="board = tab.id"
           >
@@ -383,12 +375,12 @@ function menu(widget: Widget, i: number) {
     <p class="sr-only" role="status">{{ announcement }}</p>
     <div
       ref="grid"
-      class="dashboard-grid grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+      class="dashboard-grid grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3"
     >
       <article
         v-for="(widget, i) in widgets"
         :key="widget.id"
-        class="dashboard-widget relative min-w-0 rounded-xl border border-default bg-default p-4 sm:p-5"
+        class="chobo-surface dashboard-widget relative min-w-0 p-4 sm:p-5"
         :style="positionStyle(widget.id)"
         :class="[
           { 'ring-2 ring-primary': over === i || resizing?.index === i },
@@ -412,12 +404,12 @@ function menu(widget: Widget, i: number) {
         @drop.prevent="drop(i)"
       >
         <header
-          class="flex items-center gap-2 mb-2"
+          class="flex items-center gap-2 mb-2 sm:mb-3"
           :class="{ 'cursor-grab active:cursor-grabbing': managing }"
         >
           <button
             type="button"
-            class="inline-flex size-7 shrink-0 cursor-grab items-center justify-center rounded text-muted hover:bg-muted"
+            class="inline-flex size-9 sm:size-7 shrink-0 cursor-grab items-center justify-center rounded text-muted hover:bg-muted"
             :aria-label="`${title(widget)}を並べ替え（矢印キー）`"
             v-if="managing"
             title="ドラッグまたは矢印キーで移動"
@@ -426,7 +418,7 @@ function menu(widget: Widget, i: number) {
             <UIcon name="i-lucide-grip-vertical" class="size-4" />
           </button>
           <h3
-            class="mr-auto min-w-0 text-sm font-medium leading-5 text-highlighted break-words"
+            class="mr-auto min-w-0 text-sm font-semibold leading-5 text-highlighted break-words"
           >
             {{ title(widget) }}
           </h3>
@@ -438,7 +430,7 @@ function menu(widget: Widget, i: number) {
                 variant="ghost"
                 color="neutral"
                 :aria-label="`${title(widget)}の分析を表示`"
-                class="size-9 sm:size-8 justify-center rounded-md p-0 text-muted hover:text-highlighted"
+                class="size-11 sm:size-8 justify-center rounded-md p-0 text-muted hover:text-highlighted"
                 :ui="{ leadingIcon: 'size-4' }"
                 @click="inspect(widget)"
               />
@@ -451,7 +443,7 @@ function menu(widget: Widget, i: number) {
               color="neutral"
               variant="ghost"
               :aria-label="`${title(widget)}のメニュー`"
-              class="scroll-mt-36 size-9 sm:size-8 justify-center rounded-md p-0 text-muted hover:text-highlighted"
+              class="scroll-mt-36 size-11 sm:size-8 justify-center rounded-md p-0 text-muted hover:text-highlighted"
               :ui="{ leadingIcon: 'size-4' }"
               title="ウィジェットの操作"
             />

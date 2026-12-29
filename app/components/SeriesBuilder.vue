@@ -66,7 +66,7 @@ function toggle(id: string) {
 <template>
   <div class="space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h3 class="text-base font-semibold">集計する勘定科目</h3>
+      <h3 class="chobo-section-title">集計する勘定科目</h3>
       <div class="flex flex-wrap gap-2">
         <UButton
           variant="outline"
@@ -86,9 +86,9 @@ function toggle(id: string) {
         >
       </div>
     </div>
-    <div class="rounded-lg border border-default overflow-hidden">
+    <div class="chobo-surface overflow-hidden">
       <table class="query-table w-full text-sm text-left">
-        <thead class="bg-elevated text-muted text-xs">
+        <thead class="bg-muted text-muted text-xs">
           <tr>
             <th scope="col" class="p-3 font-medium">ID</th>
             <th scope="col" class="p-3 font-medium">勘定科目 / 計算式</th>
@@ -104,7 +104,7 @@ function toggle(id: string) {
         <tbody>
           <template v-for="(line, i) in config.lines" :key="line.id">
             <tr
-              class="border-t border-default"
+              class="border-t border-muted"
               :class="{ 'bg-elevated/40': open === line.id }"
             >
               <td
@@ -116,7 +116,7 @@ function toggle(id: string) {
               <td class="p-2 sm:p-3" data-label="勘定科目">
                 <button
                   type="button"
-                  class="text-left break-words font-medium hover:underline"
+                  class="min-h-11 sm:min-h-9 text-left break-words font-medium hover:underline"
                   :aria-expanded="open === line.id"
                   @click="toggle(line.id)"
                 >
@@ -148,6 +148,7 @@ function toggle(id: string) {
                   v-model="line.name"
                   :aria-label="`${labels.get(line.id)}の表示名`"
                   :placeholder="lineName({ ...line, name: '' })"
+                  :ui="{ base: 'min-h-10' }"
                   class="w-full min-w-0"
                 />
               </td>
@@ -156,7 +157,7 @@ function toggle(id: string) {
                   v-model="line.scope.method"
                   :items="methodItems"
                   :aria-label="`${labels.get(line.id)}の集計方法`"
-                  class="w-full min-w-0"
+                  class="w-full min-w-0 min-h-10"
                 />
               </td>
               <td class="p-2 desktop-cell" data-label="符号">
@@ -184,6 +185,7 @@ function toggle(id: string) {
                     variant="ghost"
                     color="neutral"
                     icon="i-lucide-sliders-horizontal"
+                    class="min-h-11 min-w-11 justify-center sm:min-h-9 sm:min-w-9"
                     :aria-label="`${labels.get(line.id)}の条件を編集`"
                     :aria-expanded="open === line.id"
                     title="条件を編集"
@@ -201,6 +203,7 @@ function toggle(id: string) {
                     variant="ghost"
                     color="neutral"
                     icon="i-lucide-x"
+                    class="min-h-11 min-w-11 justify-center sm:min-h-9 sm:min-w-9"
                     @click="config.lines.splice(i, 1)"
                   />
                 </div>
@@ -208,7 +211,7 @@ function toggle(id: string) {
             </tr>
             <tr
               v-if="open === line.id"
-              class="detail-row border-t border-default"
+              class="detail-row border-t border-muted bg-muted/50"
             >
               <td colspan="7" class="px-4 py-4">
                 <div class="max-w-3xl">
@@ -221,14 +224,15 @@ function toggle(id: string) {
                         v-model="line.name"
                         :placeholder="lineName({ ...line, name: '' })"
                         :aria-label="`${labels.get(line.id)}の表示名`"
-                        class="w-full"
+                        :ui="{ base: 'min-h-10' }"
+                        class="w-full min-w-0"
                       />
                     </UFormField>
                     <UFormField label="集計方法">
                       <USelect
                         v-model="line.scope.method"
                         :items="methodItems"
-                        class="w-full"
+                        class="w-full min-h-10"
                         :aria-label="`${labels.get(line.id)}の集計方法`"
                       />
                     </UFormField>
@@ -259,14 +263,14 @@ function toggle(id: string) {
             </tr>
           </template>
           <template v-for="(f, i) in config.formulas" :key="f.id">
-            <tr class="border-t border-default">
+            <tr class="border-t border-muted">
               <td class="p-2 sm:p-3 font-semibold text-primary" data-label="ID">
                 {{ labels.get(f.id) }}
               </td>
               <td class="p-2 sm:p-3" data-label="計算式">
                 <button
                   type="button"
-                  class="font-medium hover:underline text-left"
+                  class="min-h-11 sm:min-h-9 font-medium hover:underline text-left"
                   :aria-expanded="open === f.id"
                   @click="toggle(f.id)"
                 >
@@ -290,7 +294,8 @@ function toggle(id: string) {
                   v-model="f.name"
                   placeholder="計算式"
                   :aria-label="`${labels.get(f.id)}の表示名`"
-                  class="w-full"
+                  :ui="{ base: 'min-h-10' }"
+                  class="w-full min-w-0"
                 />
               </td>
               <td class="p-2 text-muted desktop-cell" data-label="集計方法">
@@ -310,6 +315,7 @@ function toggle(id: string) {
                     variant="ghost"
                     color="neutral"
                     icon="i-lucide-sliders-horizontal"
+                    class="min-h-11 min-w-11 justify-center sm:min-h-9 sm:min-w-9"
                     :aria-label="`${labels.get(f.id)}の計算式を編集`"
                     title="計算式を編集"
                     @click="toggle(f.id)"
@@ -317,6 +323,7 @@ function toggle(id: string) {
                     variant="ghost"
                     color="neutral"
                     icon="i-lucide-x"
+                    class="min-h-11 min-w-11 justify-center sm:min-h-9 sm:min-w-9"
                     :aria-label="`${labels.get(f.id)}を削除`"
                     title="削除"
                     @click="config.formulas.splice(i, 1)"
@@ -324,7 +331,10 @@ function toggle(id: string) {
                 </div>
               </td>
             </tr>
-            <tr v-if="open === f.id" class="detail-row border-t border-default">
+            <tr
+              v-if="open === f.id"
+              class="detail-row border-t border-muted bg-muted/50"
+            >
               <td colspan="7" class="px-4 py-4">
                 <h4 class="mb-2 font-medium text-muted text-xs">
                   {{ labels.get(f.id) }} の計算式
@@ -335,7 +345,8 @@ function toggle(id: string) {
                       v-model="f.name"
                       placeholder="計算式"
                       :aria-label="`${labels.get(f.id)}の表示名`"
-                      class="w-full"
+                      :ui="{ base: 'min-h-10' }"
+                      class="w-full min-w-0"
                     />
                   </UFormField>
                 </div>
