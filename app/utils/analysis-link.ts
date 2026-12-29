@@ -14,5 +14,4 @@ export type DetailViewState = {
   definition: Definition;
   period: Range;
   drill?: Drill;
-  showFilters: boolean;
 };
