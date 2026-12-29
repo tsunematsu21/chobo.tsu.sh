@@ -143,24 +143,51 @@
    content and keyboard-focus targets above the dock and safe area. */
 :root {
   --chobo-main-dock: 4.25rem;
+  --chobo-dock-gap: 0.5rem;
   --chobo-dock-clearance: calc(
     var(--chobo-main-dock) +
+    var(--chobo-dock-gap) +
     env(safe-area-inset-bottom, 0px) +
     1rem
   );
 }
 @media (width < 64rem) {
   .chobo-page-nav {
-    height: calc(var(--chobo-main-dock) + env(safe-area-inset-bottom, 0px));
+    left: max(0.75rem, calc(env(safe-area-inset-left, 0px) + 0.5rem));
+    right: max(0.75rem, calc(env(safe-area-inset-right, 0px) + 0.5rem));
+    bottom: calc(var(--chobo-dock-gap) + env(safe-area-inset-bottom, 0px));
+    max-width: 30rem;
+    height: var(--chobo-main-dock);
+    margin-inline: auto;
+    border: 1px solid var(--ui-border);
+    border-radius: 9999px;
+    background-color: var(--ui-bg);
+    box-shadow:
+      0 8px 24px rgba(0, 0, 0, 0.14),
+      0 1px 4px rgba(0, 0, 0, 0.06);
+  }
+  .chobo-page-nav .chobo-page {
+    min-height: 44px;
+    border-radius: 9999px;
   }
   .chobo-page-nav::before {
-    bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+    border-radius: 9999px;
   }
   html:has(.chobo-loaded-content) {
     scroll-padding-bottom: var(--chobo-dock-clearance);
   }
   .chobo-loaded-content {
     padding-bottom: var(--chobo-dock-clearance);
+  }
+}
+/* Use the same capsule with more vertical reading space in landscape. */
+@media (40rem <= width < 64rem) and (height < 34rem) {
+  :root {
+    --chobo-main-dock: 3.5rem;
+  }
+  .chobo-page-nav .chobo-page {
+    flex-direction: row;
+    padding-block: 0.375rem;
   }
 }
 @media (width >= 64rem) {
