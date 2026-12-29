@@ -442,8 +442,11 @@ function navigate(next: View) {
         @resolve="resolveConflict"
       />
       <main
-        class="mx-auto max-w-7xl px-4 sm:px-8"
-        :class="loaded ? 'chobo-loaded-content pt-3 sm:pt-5' : 'py-6 sm:py-9'"
+        class="mx-auto px-4 sm:px-8"
+        :class="[
+          loaded ? 'chobo-loaded-content pt-3 sm:pt-5' : 'py-6 sm:py-9',
+          loaded && view === 'transactions' ? 'max-w-[100rem]' : 'max-w-7xl',
+        ]"
       >
         <input
           ref="fileInput"

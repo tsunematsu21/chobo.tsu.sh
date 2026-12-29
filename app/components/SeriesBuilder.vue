@@ -93,11 +93,11 @@ const subgroupDisabled = computed(
 );
 </script>
 <template>
-  <div class="space-y-3">
+  <div class="series-builder space-y-3">
     <div class="space-y-2 border-b border-default pb-4">
       <h4 class="text-sm font-medium">期間・グループ化</h4>
       <PeriodFilter v-model:range="period" :limits="limits" />
-      <div class="grid grid-cols-2 gap-2">
+      <div class="grouping-fields grid grid-cols-1 gap-2">
         <UFormField
           label="グループ化"
           class="min-w-0 grid gap-1 text-xs text-muted"
@@ -278,3 +278,14 @@ const subgroupDisabled = computed(
     </p>
   </div>
 </template>
+
+<style scoped>
+.series-builder {
+  container-type: inline-size;
+}
+@container (min-width: 22rem) {
+  .grouping-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+</style>
