@@ -176,20 +176,39 @@ function openDetails() {
 </script>
 <template>
   <section class="space-y-5" aria-label="分析">
-    <div
+    <nav
       v-if="original"
-      class="flex flex-wrap items-center gap-2 text-sm text-muted"
+      aria-label="ウィジェットの場所"
+      class="flex flex-wrap items-center gap-1.5 text-sm text-muted"
     >
       <button
         type="button"
-        class="text-primary hover:underline"
+        class="inline-flex items-center gap-1 text-primary hover:underline"
         @click="emit('back')"
       >
-        ダッシュボード
+        <UIcon name="i-lucide-layout-dashboard" class="size-4" /> ダッシュボード
       </button>
-      / {{ boardName }} / {{ title(original) }} /
-      {{ readOnly ? "詳細" : "編集" }}
-    </div>
+      <UIcon
+        name="i-lucide-chevron-right"
+        class="size-3 shrink-0"
+        aria-hidden="true"
+      />
+      <span>{{ boardName }}</span>
+      <UIcon
+        name="i-lucide-chevron-right"
+        class="size-3 shrink-0"
+        aria-hidden="true"
+      />
+      <span class="font-medium text-default break-words">{{
+        title(original)
+      }}</span>
+      <UIcon
+        name="i-lucide-chevron-right"
+        class="size-3 shrink-0"
+        aria-hidden="true"
+      />
+      <span aria-current="page">{{ readOnly ? "詳細" : "編集" }}</span>
+    </nav>
     <div class="flex flex-wrap gap-3 items-center justify-between">
       <h2
         id="analysis-title"

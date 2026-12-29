@@ -70,11 +70,8 @@ const view = ref<View>("home");
 const linked = shallowRef<AnalysisLink>();
 const analysisMounted = ref(false);
 const analysisRevision = ref(0);
-const primaryView = computed(() =>
-  view.value === "analysis" && original.value ? "home" : view.value,
-);
 const pageIndex = computed(() =>
-  views.findIndex((tab) => tab.id === primaryView.value),
+  views.findIndex((tab) => tab.id === view.value),
 );
 const range = ref<Range>(defaults([]).all);
 const original = shallowRef<Widget>();
@@ -197,7 +194,7 @@ async function loadFile(event: Event) {
   return loadFiles(files, replace);
 }
 function selectPage(next: View) {
-  if (view.value === next && (next !== "analysis" || !original.value)) return;
+  if (view.value === next) return;
   if (next === "analysis") {
     if (analysisMounted.value && !original.value) returnToAnalysis();
     else openAnalysis();
@@ -298,7 +295,7 @@ function navigate(next: View) {
               :key="tab.id"
               type="button"
               class="chobo-page relative z-10 mx-0.5 my-1 flex flex-col items-center justify-center gap-1 whitespace-nowrap rounded-lg py-2.5 text-[10px] font-medium min-[380px]:text-[11px] lg:flex-row lg:text-xs xl:text-sm"
-              :aria-current="primaryView === tab.id ? 'page' : undefined"
+              :aria-current="view === tab.id ? 'page' : undefined"
               @click="selectPage(tab.id)"
             >
               <UIcon :name="tab.icon" class="size-4" /> {{ tab.label }}
