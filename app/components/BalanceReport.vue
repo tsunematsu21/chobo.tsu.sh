@@ -53,7 +53,7 @@ const months = computed(() => props.report.history.map((m) => m.month));
         @drill="drill"
       />
       <template v-else>
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div class="report-metrics">
           <MetricCard
             label="資産"
             :value="report.assets"
@@ -71,8 +71,8 @@ const months = computed(() => props.report.history.map((m) => m.month));
             icon="i-lucide-scale"
           />
         </div>
-        <UCard>
-          <h3 class="font-semibold">月末の帳簿上の純資産</h3>
+        <div class="report-section">
+          <h3 class="report-heading">月末の帳簿上の純資産</h3>
           <p class="text-xs text-muted">
             取引のない月は前月の記帳額を繰り越します。
           </p>
@@ -101,8 +101,8 @@ const months = computed(() => props.report.history.map((m) => m.month));
               </tbody>
             </table>
           </div>
-        </UCard>
-        <div class="grid items-start gap-4 lg:grid-cols-2">
+        </div>
+        <div class="report-columns">
           <AccountList
             v-for="(group, index) in report.groups.slice(0, 2)"
             :key="group.name"
@@ -119,8 +119,8 @@ const months = computed(() => props.report.history.map((m) => m.month));
             @drill="drill"
           />
         </div>
-        <UCard as="section" aria-label="純資産の内訳">
-          <h3 class="font-semibold">純資産の内訳</h3>
+        <section class="report-section" aria-label="純資産の内訳">
+          <h3 class="report-heading">純資産の内訳</h3>
           <p class="mt-1 text-xs text-muted">
             資本（期首残高・調整など）と累積収支を合計します。
           </p>
@@ -182,7 +182,7 @@ const months = computed(() => props.report.history.map((m) => m.month));
                 : "その他の科目を確認してください。"
             }}
           </p>
-        </UCard>
+        </section>
         <AccountList
           v-for="group in report.groups.slice(4)"
           :key="group.name"

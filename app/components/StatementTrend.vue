@@ -126,9 +126,8 @@ function drill(entry: (typeof trend.value.series)[number]) {
 </script>
 
 <template>
-  <UCard
-    as="section"
-    class="min-w-0"
+  <section
+    class="report-section"
     :aria-label="byMerchant ? '取引先別の月別推移' : 'カテゴリ別の月別推移'"
   >
     <div class="mb-5 grid gap-3 sm:grid-cols-2">
@@ -165,7 +164,7 @@ function drill(entry: (typeof trend.value.series)[number]) {
     </div>
     <div>
       <div class="flex items-center justify-between gap-2">
-        <h3 class="font-semibold">
+        <h3 class="report-heading">
           {{ byMerchant ? "取引先別の月別推移" : "カテゴリ別の月別推移" }}
         </h3>
         <UBadge color="neutral" variant="subtle">円</UBadge>
@@ -326,5 +325,5 @@ function drill(entry: (typeof trend.value.series)[number]) {
           : `この条件に該当する${flowLabel}はありません。`
       }}
     </p>
-  </UCard>
+  </section>
 </template>

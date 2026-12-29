@@ -44,7 +44,7 @@ const months = computed(() => monthKeys(props.range));
         @drill="$emit('drill', $event)"
       />
       <template v-else>
-        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div class="report-metrics">
           <MetricCard
             label="入金"
             :value="report.inflow"
@@ -102,8 +102,8 @@ const months = computed(() => monthKeys(props.range));
             {{ formatYen(report.mixedChange) }}</UButton
           >
         </div>
-        <UCard>
-          <h3 class="font-semibold">月別の入出金</h3>
+        <div class="report-section">
+          <h3 class="report-heading">月別の入出金</h3>
           <p class="text-xs text-muted">
             対象口座の記録がある月のみ。月を展開すると振替・期首残高を含む明細へのリンクを表示します。
           </p>
@@ -151,8 +151,8 @@ const months = computed(() => monthKeys(props.range));
               </tbody>
             </table>
           </div>
-        </UCard>
-        <div class="grid items-start gap-4 lg:grid-cols-2">
+        </div>
+        <div class="report-columns">
           <AccountList
             title="入金の内訳"
             donut-label="入金合計"

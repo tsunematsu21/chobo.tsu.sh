@@ -8,7 +8,7 @@ defineProps<{
 </script>
 
 <template>
-  <UCard :ui="{ body: 'p-4 sm:p-5' }">
+  <div class="min-w-0">
     <div class="flex items-center justify-between gap-2">
       <p class="text-sm font-medium text-muted">{{ label }}</p>
       <UIcon
@@ -35,5 +35,5 @@ defineProps<{
     >
       <AnimatedYen :value="value" />
     </p>
-  </UCard>
+  </div>
 </template>

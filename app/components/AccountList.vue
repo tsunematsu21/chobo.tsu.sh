@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { UCard } from "#components";
 import { accountLabels } from "../utils/account-label";
 import { compositionColor, compositionGradient } from "../utils/composition";
 import { formatYen, type Transaction } from "../utils/ledger";
@@ -79,12 +78,11 @@ const scale = computed(() => {
 });
 </script>
 <template>
-  <component
-    :is="embedded ? 'div' : UCard"
+  <div
     v-if="entries.length || bars"
-    class="min-w-0"
+    :class="embedded ? 'min-w-0' : 'report-section'"
   >
-    <h3 v-if="!embedded" class="font-semibold">{{ title }}</h3>
+    <h3 v-if="!embedded" class="report-heading">{{ title }}</h3>
     <p v-if="subtitle" class="mb-4 text-xs text-muted">{{ subtitle }}</p>
     <CompositionDonut
       v-if="pie && donutLabel"
@@ -125,7 +123,7 @@ const scale = computed(() => {
         >
         <details class="group min-w-0 flex-1 py-3 text-sm">
           <summary
-            class="block w-full cursor-pointer list-none rounded-lg hover:bg-muted/40 [&::-webkit-details-marker]:hidden"
+            class="block w-full cursor-pointer list-none rounded-lg hover:bg-elevated [&::-webkit-details-marker]:hidden"
           >
             <span class="flex items-center gap-2">
               <span
@@ -183,7 +181,7 @@ const scale = computed(() => {
               />
             </span>
           </summary>
-          <div class="mt-3 rounded-lg bg-muted/40 p-3">
+          <div class="mt-3 border-l-2 border-accented bg-default p-3">
             <p v-if="entry.name" class="mb-2 break-all text-xs text-muted">
               {{ entry.name }}
             </p>
@@ -227,5 +225,5 @@ const scale = computed(() => {
         </details>
       </div>
     </div>
-  </component>
+  </div>
 </template>

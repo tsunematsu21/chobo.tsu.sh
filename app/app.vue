@@ -793,13 +793,13 @@ function toggle(id: number) {
                 </button>
               </nav>
             </div>
-            <h2 class="text-2xl font-semibold tracking-tight">
+            <h2 class="text-3xl font-semibold tracking-tight text-highlighted">
               {{ reportTitle }}
             </h2>
           </div>
           <h2
             v-else-if="view === 'transactions'"
-            class="text-2xl font-semibold tracking-tight"
+            class="text-3xl font-semibold tracking-tight text-highlighted"
           >
             取引一覧
           </h2>
@@ -853,7 +853,7 @@ function toggle(id: number) {
               class="space-y-5"
               aria-label="収支の概要"
             >
-              <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <div class="report-metrics">
                 <MetricCard
                   label="収入"
                   :value="summary.income"
@@ -896,13 +896,13 @@ function toggle(id: number) {
                   ></template
                 >
               </UAlert>
-              <UCard>
+              <div class="report-section">
                 <div
                   class="mb-4 flex flex-wrap items-baseline justify-between gap-2"
                 >
                   <div class="w-full">
                     <div class="flex items-center justify-between gap-2">
-                      <h3 class="font-semibold">月別収支</h3>
+                      <h3 class="report-heading">月別収支</h3>
                       <UBadge variant="subtle" color="neutral">円</UBadge>
                     </div>
                     <p class="text-xs text-muted">
@@ -975,8 +975,8 @@ function toggle(id: number) {
                     </tbody>
                   </table>
                 </div>
-              </UCard>
-              <div class="grid items-start gap-4 lg:grid-cols-2">
+              </div>
+              <div class="report-columns">
                 <IncomeExpenseCard
                   title="収入"
                   :entries="earnings"
@@ -1085,7 +1085,7 @@ function toggle(id: number) {
                 class="size-4 accent-primary"
               >未分類だけ</label
             >
-            <UCard :ui="{ body: 'p-0 sm:p-0' }">
+            <div class="border-y border-accented">
               <div
                 v-if="visibleTransactions.length"
                 class="divide-y divide-default"
@@ -1093,7 +1093,7 @@ function toggle(id: number) {
                 <div v-for="t in visibleTransactions" :key="t.id">
                   <button
                     type="button"
-                    class="flex w-full items-center gap-3 p-3 text-left hover:bg-muted/50 sm:p-4"
+                    class="flex w-full items-center gap-3 px-1 py-4 text-left hover:bg-elevated aria-expanded:bg-elevated"
                     :aria-expanded="expanded.includes(t.id)"
                     @click="toggle(t.id)"
                   >
@@ -1195,7 +1195,7 @@ function toggle(id: number) {
                   </button>
                   <div
                     v-if="expanded.includes(t.id)"
-                    class="bg-muted/40 px-4 py-3"
+                    class="border-l-2 border-accented bg-default px-4 py-3"
                   >
                     <div
                       v-for="(p, i) in t.postings"
@@ -1223,7 +1223,7 @@ function toggle(id: number) {
               <p v-else class="py-10 text-center text-sm text-muted">
                 該当する取引がありません。
               </p>
-            </UCard>
+            </div>
             <div v-if="pages > 1" class="flex items-center justify-between">
               <UButton
                 color="neutral"

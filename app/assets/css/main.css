@@ -236,3 +236,67 @@ html {
 [data-slot="tooltipRow"][data-active="true"] [data-slot="tooltipValue"] {
   font-weight: 700;
 }
+
+/* Reports share the page surface. Rules separate figures, charts and breakdowns. */
+.report-heading {
+  color: var(--ui-text-highlighted);
+  font-size: 1.125rem;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+.report-section,
+.report-metrics {
+  min-width: 0;
+  border-top: 1px solid var(--ui-border-accented);
+  padding-block: 1.5rem 0.5rem;
+}
+
+.report-metrics,
+.report-columns {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.report-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.report-metrics > :nth-child(2) {
+  border-left: 1px solid var(--ui-border);
+  padding-left: 1.25rem;
+}
+
+.report-metrics > :last-child {
+  border-top: 1px solid var(--ui-border);
+  padding-top: 1rem;
+}
+
+@media (min-width: 640px) {
+  .report-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2rem;
+  }
+  .report-metrics > :not(:first-child) {
+    border-top: 0;
+    border-left: 1px solid var(--ui-border);
+    padding: 0 0 0 2rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .report-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem;
+    border-top: 1px solid var(--ui-border-accented);
+    padding-block: 2rem 0.5rem;
+  }
+  .report-columns > .report-section {
+    padding-block: 0;
+    border-top: 0;
+  }
+  .report-columns > .report-section + .report-section {
+    padding-left: 2rem;
+    border-left: 1px solid var(--ui-border);
+  }
+}
