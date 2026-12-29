@@ -16,7 +16,7 @@ defineEmits<{
 }>();
 const approved = defineModel<boolean>("approved", { required: true });
 function summary(file: Journal) {
-  return `${file.rows[0]?.date} ～ ${file.rows.at(-1)?.date} · ${file.rows.length.toLocaleString("ja-JP")} 件`;
+  return `${file.rows[0]?.date} ～ ${file.rows.at(-1)?.date} · ${file.rows.length.toLocaleString("ja-JP")}件`;
 }
 </script>
 
@@ -68,7 +68,7 @@ function summary(file: Journal) {
         <JoinNotice v-model="approved" :notices="notices" />
         <p v-if="error" role="alert" class="text-error">{{ error }}</p>
         <p v-if="remaining > 1" class="text-xs text-muted">
-          このあと {{ remaining - 1 }} 件の確認があります。
+          残り{{ remaining - 1 }}件の確認があります。
         </p>
         <div class="flex flex-wrap gap-2">
           <UButton

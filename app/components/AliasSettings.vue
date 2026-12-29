@@ -59,12 +59,7 @@ const matches = computed(() => {
     );
 });
 function reset() {
-  if (
-    !window.confirm(
-      "すべての表示名の変更と保存設定を削除し、標準表示に戻しますか？",
-    )
-  )
-    return;
+  if (!window.confirm("表示名と保存設定をすべてリセットしますか？")) return;
   resetAliases();
   drafts.clear();
   query.value = "";
@@ -75,7 +70,7 @@ function reset() {
   <UModal
     v-model:open="open"
     title="勘定科目の表示名"
-    description="科目ごとに表示名を変更できます。"
+    description="表示名を変更できます。"
   >
     <UButton
       icon="i-lucide-settings"
@@ -89,13 +84,13 @@ function reset() {
         <USwitch
           v-model="aliases.enabled"
           label="表示名を使う"
-          description="オフにすると元のパスを表示します。"
+          description="オフにすると元の科目パスを表示します。"
           @update:model-value="aliases.saved && persistAliases()"
         />
         <USwitch
           :model-value="aliases.saved"
           label="このブラウザに保存"
-          description="このオリジンの localStorage に変更した名前・元パスと表示設定を保存します。個人名や口座情報にご注意ください。オフで保存値を削除します。"
+          description="変更した表示名・科目パス・表示設定を保存します。オフにすると削除します。個人名や口座情報の保存にはご注意ください。"
           @update:model-value="persistAliases"
         />
         <p v-if="aliases.error" role="alert" class="text-error text-sm">
@@ -105,20 +100,20 @@ function reset() {
           <UInput
             ref="search"
             v-model="query"
-            aria-label="科目を検索"
-            placeholder="科目名・表示名で検索"
+            aria-label="勘定科目を検索"
+            placeholder="勘定科目名・表示名で検索"
             class="min-w-0 flex-1"
             size="lg"
           />
           <UButton color="error" variant="ghost" @click="reset"
-            >全リセット</UButton
+            >すべてリセット</UButton
           >
         </div>
         <p v-if="!matches.length" class="text-sm text-muted">
           {{
             query
-              ? "該当する科目がありません"
-              : "帳簿を読み込むと科目が表示されます"
+              ? "条件に合う勘定科目はありません。"
+              : "帳簿を読み込むと勘定科目が表示されます。"
           }}
         </p>
         <form
@@ -133,12 +128,12 @@ function reset() {
         >
           <p class="break-all text-muted">
             {{ path }}
-            <span v-if="!paths.has(path)" class="text-xs">（未読込）</span>
+            <span v-if="!paths.has(path)" class="text-xs">（未読み込み）</span>
           </p>
           <UInput
             :model-value="drafts.get(path) ?? editableName(path)"
             :aria-label="`${path} の表示名`"
-            placeholder="元の科目名を使用"
+            placeholder="元の勘定科目名"
             class="w-full"
             size="lg"
             :ui="{ base: 'min-h-11 pe-12', trailing: 'pe-0' }"

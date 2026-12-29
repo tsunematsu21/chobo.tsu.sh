@@ -1,7 +1,6 @@
 import {
   type Chart,
   chartReason,
-  conditionLabel,
   criteria,
   type Definition,
   type Drill,
@@ -51,20 +50,8 @@ export function calculate(
   if (op === "add") return { value: a + b };
   if (op === "difference") return { value: a - b };
   const divisor = op === "ratio" ? b : a;
-  if (!divisor) return { value: null, reason: "ゼロ除算" };
+  if (!divisor) return { value: null, reason: "0では割れません" };
   return { value: (100 * (op === "ratio" ? a : a - b)) / divisor };
-}
-export function describe(config: Definition, period: Range, options: string[]) {
-  const labels = seriesLabels(config);
-  return [
-    ...config.lines.map(
-      (l) =>
-        `${labels.get(l.id)} ${lineName(l)} ｜ ${conditionLabel(criteria(l.scope, config), period, options)}`,
-    ),
-    ...config.formulas.map(
-      (f) => `${labels.get(f.id)} ${f.name} = ${expression(f, labels)}`,
-    ),
-  ].join("　/　");
 }
 type Cell = { value: number | null; reason?: string };
 type Column = {
@@ -168,12 +155,12 @@ export function evaluateWidget(
       b = inputs.get(f.right);
     if (!a || !b) {
       errors.push(
-        `${displayLabels.get(f.id)} の計算に使う項目を選択してください。`,
+        `${displayLabels.get(f.id)}：計算に使う項目を選んでください。`,
       );
       continue;
     }
     if (a.unit !== b.unit) {
-      errors.push(`${displayLabels.get(f.id)} は円と件数を計算できません。`);
+      errors.push(`${displayLabels.get(f.id)}：異なる単位は計算できません。`);
       continue;
     }
     const unit = f.op === "ratio" || f.op === "savings" ? "%" : a.unit;
@@ -199,7 +186,7 @@ export function evaluateWidget(
     columns.length === 1 && config.subgroup === "none" ? [] : columns;
   function reason(chart: Chart) {
     if (chart === "table" || chart === "number") return "";
-    if (mixed) return "単位の異なる項目は表か数値で確認できます。";
+    if (mixed) return "単位が異なる項目は表・数値で表示できます。";
     if (columns.length > 1 && (chart === "pie" || chart === "line"))
       return "複数の項目は棒・表・数値で表示できます。";
     const first = results[0]?.line;
@@ -240,7 +227,7 @@ export function evaluateWidget(
           method === "sum" || method === "running"
             ? reverse
               ? "符号反転"
-              : "帳簿の符号"
+              : "借方＋・貸方−"
             : methods[method];
         return `${lineName(line)}（${sign}・${unit}）`;
       })

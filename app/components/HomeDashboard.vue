@@ -316,7 +316,7 @@ function menu(widget: Widget, i: number) {
     >
       <nav
         ref="toolbar"
-        aria-label="ダッシュボードの切替"
+        aria-label="ダッシュボードの切り替え"
         class="flex flex-wrap gap-1"
       >
         <div
@@ -368,8 +368,8 @@ function menu(widget: Widget, i: number) {
     <p v-if="!widgets.length" class="py-10 text-center text-muted">
       {{
         active
-          ? "ウィジェットを追加して集計を表示しましょう。"
-          : "タブを追加してダッシュボードを作成しましょう。"
+          ? "まだ白紙のダッシュボード。気になる数字を並べてみましょう。"
+          : "まずはタブを追加して、ダッシュボードを作りましょう。"
       }}
     </p>
     <p class="sr-only" role="status">{{ announcement }}</p>
@@ -504,12 +504,8 @@ function menu(widget: Widget, i: number) {
         </div>
       </template>
     </div>
-    <div
-      class="mt-6 flex flex-wrap items-center justify-between gap-3 text-xs text-muted"
-    >
-      <p>設定は再読み込みや帳簿の消去でリセットされます。</p>
+    <div v-if="managing" class="mt-6 flex justify-end">
       <UButton
-        v-if="managing"
         icon="i-lucide-rotate-ccw"
         color="neutral"
         variant="ghost"
@@ -535,16 +531,16 @@ function menu(widget: Widget, i: number) {
             class="rounded-lg border border-default bg-default p-3"
           >
           <span v-if="duplicate" class="text-error"
-            >同じ名前のタブがあります。</span
+            >そのタブ名は使われています。</span
           >
         </label>
         <p v-else-if="action === 'delete'" class="break-all">
-          「{{ subject?.name }}」と、中のウィジェット{{
+          「{{ subject?.name }}」とウィジェット{{
             subject?.widgets.length
           }}件を削除しますか？
         </p>
         <p v-else-if="action === 'reset'">
-          すべてのタブとウィジェットの変更を破棄し、初期状態に戻しますか？
+          すべてのタブとウィジェットを初期状態に戻しますか？
         </p>
         <p v-else-if="selectedWidget">
           「{{ title(selectedWidget) }}」を削除しますか？
@@ -575,7 +571,7 @@ function menu(widget: Widget, i: number) {
       </form>
     </dialog>
   </section>
-  <p v-else>取引記録がありません。</p>
+  <p v-else>帳簿に取引がありません。</p>
 </template>
 
 <style scoped>

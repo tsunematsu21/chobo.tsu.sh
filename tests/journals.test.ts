@@ -75,9 +75,9 @@ it("warns about overlaps and later openings independently and keeps every row", 
   const c = await read(3, { ...opening, tdate: food.tdate });
   expect(joinWarnings([b, a])).toEqual([
     "取引期間が重なっています。",
-    "後続ファイルに開始残高があります。",
+    "後続ファイルに期首残高があります。",
   ]);
-  expect(joinWarnings([c, a])).toEqual(["後続ファイルに開始残高があります。"]);
+  expect(joinWarnings([c, a])).toEqual(["後続ファイルに期首残高があります。"]);
   expect(joinWarnings([a, await read(4, salary)])).toEqual([
     "取引期間が重なっています。",
   ]);
@@ -98,7 +98,7 @@ it("requires valid inputs and a safe combined total", async () => {
     entry(salary.tdate, "income:work", 3_000_000_000_000_000),
   );
   const empty = await read(2);
-  expect(() => joinJournals([big, empty])).toThrow(/読込済み/);
+  expect(() => joinJournals([big, empty])).toThrow(/読み込み済み/);
   expect(() => joinJournals([big, big])).toThrow(/上限/);
 });
 it.each(["", "[]", "{", "{}"])("isolates invalid input %s", async (text) => {

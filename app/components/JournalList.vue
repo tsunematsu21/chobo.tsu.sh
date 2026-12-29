@@ -29,7 +29,7 @@ function selectable(j: Journal) {
 <template>
   <div v-if="journals.length" class="space-y-2 text-left text-xs">
     <p v-if="journals.length > 1 && !loading" class="leading-5 text-muted">
-      チェックで連結候補を選びます。追加分は表示中の帳簿に連結します。
+      連結するファイルを選びます。追加分は表示中の帳簿に連結します。
     </p>
     <ul
       aria-label="ファイル一覧"
@@ -48,7 +48,7 @@ function selectable(j: Journal) {
             class="size-4 shrink-0 accent-primary"
             :value="j.id"
             :disabled="loading"
-            :aria-label="`${identifier(j)} を連結対象にする`"
+            :aria-label="`${identifier(j)}を連結対象にする`"
           >
           <span class="block min-w-0 space-y-1">
             <span class="block break-all text-sm font-semibold"
@@ -67,9 +67,11 @@ function selectable(j: Journal) {
               class="flex flex-wrap gap-x-3 whitespace-nowrap tabular-nums text-muted"
             >
               <span>{{ j.rows[0]?.date }} ～ {{ j.rows.at(-1)?.date }}</span>
-              <span>{{ j.rows.length.toLocaleString("ja-JP") }} 件</span>
+              <span>{{ j.rows.length.toLocaleString("ja-JP") }}件</span>
             </span>
-            <span v-else class="block text-muted" role="status">読込中…</span>
+            <span v-else class="block text-muted" role="status"
+              >読み込み中…</span
+            >
           </span>
         </component>
         <div
@@ -83,7 +85,7 @@ function selectable(j: Journal) {
             variant="subtle"
             color="primary"
             >{{
-              active.length > 1 ? "連結中" : "表示中"
+              active.length > 1 ? "連結表示" : "表示中"
             }}</UBadge
           >
           <UButton
@@ -92,7 +94,7 @@ function selectable(j: Journal) {
             color="neutral"
             variant="outline"
             :disabled="loading"
-            :aria-label="`${identifier(j)} を単独表示`"
+            :aria-label="`${identifier(j)}を単独表示`"
             @click="$emit('select', j)"
             >単独表示</UButton
           >
@@ -101,9 +103,9 @@ function selectable(j: Journal) {
             color="neutral"
             variant="ghost"
             :disabled="loading"
-            :aria-label="`${identifier(j)} を削除`"
+            :aria-label="`${identifier(j)}を閉じる`"
             @click="$emit('remove', j.id)"
-            >削除</UButton
+            >閉じる</UButton
           >
         </div>
       </li>

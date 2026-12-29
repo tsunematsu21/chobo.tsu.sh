@@ -457,7 +457,7 @@ it("uses each raw transaction once in formula evidence and deduplicates overlapp
 it("explains invalid divisions and incompatible units, and recomputes formulas from hidden sources", () => {
   expect(calculate("ratio", 5, 0)).toMatchObject({
     value: null,
-    reason: "ゼロ除算",
+    reason: "0では割れません",
   });
   expect(calculate("savings", 0, 1).value).toBeNull();
   expect(calculate("add", 2, -2).value).toBe(0);
@@ -466,7 +466,7 @@ it("explains invalid divisions and incompatible units, and recomputes formulas f
   const b = c.lines[1];
   if (!b) throw new Error("missing source");
   b.scope.method = "count";
-  expect(evaluateWidget(demo, all.range, c).errors[0]).toContain("円と件数");
+  expect(evaluateWidget(demo, all.range, c).errors[0]).toContain("異なる単位");
   c.formulas = [];
   for (const l of c.lines) l.visible = true;
   const mixed = evaluateWidget(demo, all.range, c);
@@ -521,7 +521,7 @@ it("does not create phantom account columns or include unrelated evidence when h
   );
   const column = result.series.find((s) => s.sources.includes("B"));
   expect(result.evidence({ key: "2026-03", series: column?.key })).toBe(
-    "支出（帳簿の符号・円）",
+    "支出（借方＋・貸方−・円）",
   );
   c.group = "account";
   c.subgroup = "none";
