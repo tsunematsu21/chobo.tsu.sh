@@ -16,7 +16,9 @@ function fullLabel(item: Choice) {
   <div
     v-if="items.length"
     class="flex min-h-0 min-w-0 flex-col gap-1"
-    :class="inMenu && 'shrink-0 border-b border-default px-2 py-2'"
+    :class="
+      inMenu ? 'shrink-0 border-b border-default px-2 py-2' : 'max-h-full'
+    "
   >
     <p v-if="inMenu" class="shrink-0 text-xs font-medium text-muted">
       選択中 {{ items.length }}件
