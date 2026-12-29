@@ -1,0 +1,69 @@
+<script setup lang="ts">
+import { accountLabel } from "../utils/account-label";
+import { formatYen } from "../utils/ledger";
+import type { WidgetResult } from "../utils/series";
+
+const props = defineProps<{
+  entries: ReturnType<WidgetResult["details"]>;
+  showDebit: boolean;
+}>();
+const expanded = ref<number[]>([]);
+watch(
+  () => props.entries,
+  () => {
+    expanded.value = [];
+  },
+);
+function toggle(id: number) {
+  expanded.value = expanded.value.includes(id)
+    ? expanded.value.filter((n) => n !== id)
+    : [...expanded.value, id];
+}
+</script>
+<template>
+  <div class="divide-y divide-default">
+    <div v-for="{ row, parts, accounts } in entries" :key="row.id">
+      <button
+        type="button"
+        class="flex w-full items-center gap-2 py-3 text-left text-sm hover:bg-elevated"
+        :aria-expanded="expanded.includes(row.id)"
+        @click="toggle(row.id)"
+      >
+        <span class="min-w-0 grow break-words"
+          ><span class="block text-xs text-muted">{{ row.date }}</span>{{
+            row.description
+          }}<span class="block text-xs text-muted">{{
+            [...accounts].map((a) => accountLabel(a)).join(" / ")
+          }}</span></span
+        >
+        <strong class="max-w-[48%] text-right tabular-nums break-words">{{
+          showDebit
+            ? `借方計 ${formatYen(row.postings.reduce((sum, posting) => sum + Math.max(0, posting.amount), 0))}`
+            : parts.join(" / ")
+        }}</strong>
+        <UIcon
+          :name="
+            expanded.includes(row.id)
+              ? 'i-lucide-chevron-up'
+              : 'i-lucide-chevron-down'
+          "
+          class="shrink-0"
+        />
+      </button>
+      <div
+        v-if="expanded.includes(row.id)"
+        class="ml-3 border-l border-default pl-3 pb-3 text-sm"
+      >
+        <p class="text-xs text-muted">仕訳全体（帳簿の符号）</p>
+        <p
+          v-for="(posting, i) in row.postings"
+          :key="i"
+          class="flex justify-between gap-2 break-all py-1"
+        >
+          <span>{{ posting.account }}</span
+          ><span>{{ formatYen(posting.amount) }}</span>
+        </p>
+      </div>
+    </div>
+  </div>
+</template>

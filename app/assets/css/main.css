@@ -103,7 +103,7 @@
 .chobo-page-nav::before {
   inset-block: 4px;
   left: 2px;
-  width: calc(20% - 4px);
+  width: calc(100% / 3 - 4px);
   border-radius: 0.5rem;
   transform: translateX(calc(var(--page-index) * (100% + 4px)));
 }
@@ -139,11 +139,10 @@
   color: var(--chobo-unfavorable);
 }
 
-/* Keep the two mobile navigation levels adjacent and leave the final
+/* Keep the final
    content and keyboard-focus targets above the dock and safe area. */
 :root {
   --chobo-main-dock: 4.25rem;
-  --chobo-sub-dock: 3.75rem;
   --chobo-dock-clearance: calc(
     var(--chobo-main-dock) +
     env(safe-area-inset-bottom, 0px) +
@@ -151,35 +150,11 @@
   );
 }
 @media (width < 64rem) {
-  html:has(.chobo-subpage-dock) {
-    --chobo-dock-clearance: calc(
-      var(--chobo-main-dock) +
-      var(--chobo-sub-dock) +
-      env(safe-area-inset-bottom, 0px) +
-      1rem
-    );
-  }
   .chobo-page-nav {
     height: calc(var(--chobo-main-dock) + env(safe-area-inset-bottom, 0px));
   }
   .chobo-page-nav::before {
     bottom: calc(4px + env(safe-area-inset-bottom, 0px));
-  }
-  html:has(.chobo-subpage-dock) .chobo-page-nav {
-    box-shadow: none;
-  }
-  .chobo-subpage-dock {
-    position: fixed;
-    z-index: 30;
-    inset-inline: 0;
-    bottom: calc(var(--chobo-main-dock) + env(safe-area-inset-bottom, 0px));
-    height: var(--chobo-sub-dock);
-    display: flex;
-    align-items: center;
-    padding-inline: 1rem;
-    background: var(--ui-bg);
-    border-top: 1px solid var(--ui-border);
-    box-shadow: 0 -4px 16px rgb(0 0 0 / 7%);
   }
   html:has(.chobo-loaded-content) {
     scroll-padding-bottom: var(--chobo-dock-clearance);
@@ -235,4 +210,76 @@ html {
 }
 [data-slot="tooltipRow"][data-active="true"] [data-slot="tooltipValue"] {
   font-weight: 700;
+}
+
+/* Reports share the page surface. Rules separate figures, charts and breakdowns. */
+.report-heading {
+  color: var(--ui-text-highlighted);
+  font-size: 1.125rem;
+  line-height: 1.5;
+  font-weight: 600;
+}
+
+.report-section,
+.report-metrics {
+  min-width: 0;
+  border-top: 1px solid var(--ui-border-accented);
+  padding-block: 1.5rem 0.5rem;
+}
+
+.report-metrics,
+.report-columns {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.report-metrics {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.report-metrics > :nth-child(2) {
+  border-left: 1px solid var(--ui-border);
+  padding-left: 1.25rem;
+}
+
+.report-metrics > :last-child {
+  border-top: 1px solid var(--ui-border);
+  padding-top: 1rem;
+}
+
+@media (min-width: 640px) {
+  .report-metrics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2rem;
+  }
+  .report-metrics > :not(:first-child) {
+    border-top: 0;
+    border-left: 1px solid var(--ui-border);
+    padding: 0 0 0 2rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .report-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2rem;
+    border-top: 1px solid var(--ui-border-accented);
+    padding-block: 2rem 0.5rem;
+  }
+  .report-columns > .report-section {
+    padding-block: 0;
+    border-top: 0;
+  }
+  .report-columns > .report-section + .report-section {
+    padding-left: 2rem;
+    border-left: 1px solid var(--ui-border);
+  }
+}
+
+/* Keep unavailable select options readable in every palette. */
+[role="option"][data-disabled] {
+  opacity: 1;
+  color: var(--ui-text-muted);
+  background: var(--ui-bg-muted);
+  cursor: not-allowed;
 }

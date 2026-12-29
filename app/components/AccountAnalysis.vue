@@ -106,7 +106,7 @@ watch([side, () => props.rows, () => props.months, () => props.selected], () =>
     class="space-y-4"
     :aria-label="`${kind === 'balance' ? '資産・負債' : '資金の流れ'}の詳細分析`"
   >
-    <UCard>
+    <div class="report-section">
       <fieldset
         :aria-label="
           kind === 'balance' ? '資産・負債の分析軸' : '入金・出金の分析軸'
@@ -124,7 +124,7 @@ watch([side, () => props.rows, () => props.months, () => props.selected], () =>
           {{ label }}
         </button>
       </fieldset>
-      <h3 class="font-semibold">
+      <h3 class="report-heading">
         {{ currentLabel }}の{{
           kind === "balance"
             ? "月末残高推移（勘定科目別）"
@@ -238,6 +238,6 @@ watch([side, () => props.rows, () => props.months, () => props.selected], () =>
           />
         </div>
       </div>
-    </UCard>
+    </div>
   </div>
 </template>

@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { formatYen } from "../utils/ledger";
 
-const props = defineProps<{ value: number }>();
+const props = defineProps<{ value: number; signed?: boolean }>();
+function label(amount: number) {
+  return (
+    (props.signed && Math.round(amount) > 0 ? "+" : "") + formatYen(amount)
+  );
+}
 const displayed = ref(props.value);
 let frame: number | undefined;
 let motion: MediaQueryList | undefined;
@@ -49,7 +54,7 @@ watch(
 
 <template>
   <span>
-    <span class="sr-only">{{ formatYen(value) }}</span
-    ><span aria-hidden="true">{{ formatYen(displayed) }}</span>
+    <span class="sr-only">{{ label(value) }}</span
+    ><span aria-hidden="true">{{ label(displayed) }}</span>
   </span>
 </template>

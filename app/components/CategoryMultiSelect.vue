@@ -2,6 +2,7 @@
 import { uiCopy } from "../utils/ui-copy";
 
 const props = defineProps<{
+  quickPick?: boolean;
   options: { key: string; label: string; prefix?: string }[];
 }>();
 const open = ref(false);
@@ -95,29 +96,45 @@ watch(open, (next) => {
             class="w-full"
           />
           <div class="max-h-[min(16rem,40dvh)] overflow-y-auto">
-            <label
+            <div
               v-for="option in matching"
               :key="option.key"
-              class="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-muted/40"
+              class="flex items-center gap-1"
             >
-              <input
-                type="checkbox"
-                :checked="checked.has(option.key)"
-                :value="option.key"
-                class="size-4 shrink-0 accent-primary"
-                @change="
-                  toggle(
-                    option.key,
-                    ($event.target as HTMLInputElement).checked,
-                  )
+              <label
+                class="flex flex-1 min-w-0 min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-muted/40"
+              >
+                <input
+                  type="checkbox"
+                  :checked="checked.has(option.key)"
+                  :value="option.key"
+                  class="size-4 shrink-0 accent-primary"
+                  @change="
+                    toggle(
+                      option.key,
+                      ($event.target as HTMLInputElement).checked,
+                    )
+                  "
+                ><span class="sr-only">{{ option.label }}</span><AccountCaption
+                  aria-hidden="true"
+                  class="break-all"
+                  :prefix="option.prefix"
+                  :label="option.label"
+                />
+              </label>
+              <button
+                v-if="quickPick"
+                type="button"
+                class="min-h-11 shrink-0 rounded px-2 text-xs font-medium text-primary hover:bg-elevated"
+                :aria-label="`${option.label}のみ選択`"
+                @click="
+                  selected = [option.key];
+                  open = false;
                 "
-              ><span class="sr-only">{{ option.label }}</span><AccountCaption
-                aria-hidden="true"
-                class="break-all"
-                :prefix="option.prefix"
-                :label="option.label"
-              />
-            </label>
+              >
+                これだけ
+              </button>
+            </div>
             <p v-if="!matching.length" class="py-2 text-xs text-muted">
               {{
                 options.length

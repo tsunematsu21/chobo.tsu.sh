@@ -86,8 +86,8 @@ function hasDetails(group: AccountGroup) {
 </script>
 
 <template>
-  <UCard class="min-w-0" as="section" :aria-label="`${title}の内訳`">
-    <h3 class="font-semibold">{{ title }}の内訳</h3>
+  <section class="report-section" :aria-label="`${title}の内訳`">
+    <h3 class="report-heading">{{ title }}の内訳</h3>
     <p class="mb-4 text-xs text-muted">
       選択した期間{{ expense ? "・返金込み" : "" }}
     </p>
@@ -107,7 +107,7 @@ function hasDetails(group: AccountGroup) {
         class="group py-3"
       >
         <summary
-          class="block w-full cursor-pointer list-none rounded-lg text-left hover:bg-muted/40 [&::-webkit-details-marker]:hidden"
+          class="block w-full cursor-pointer list-none rounded-lg text-left hover:bg-elevated [&::-webkit-details-marker]:hidden"
         >
           <span class="flex items-center gap-2 text-sm">
             <span
@@ -153,7 +153,7 @@ function hasDetails(group: AccountGroup) {
             />
           </span>
         </summary>
-        <div class="mt-3 rounded-lg bg-muted/40 p-3">
+        <div class="mt-3 border-l-2 border-accented bg-default p-3">
           <p
             v-if="group.accounts.length === 1"
             class="mb-2 break-all text-xs text-muted"
@@ -166,7 +166,7 @@ function hasDetails(group: AccountGroup) {
               v-for="entry in group.accounts"
               :key="entry.name"
               type="button"
-              class="flex w-full items-center justify-between gap-2 py-2 text-left hover:bg-muted/40"
+              class="flex w-full items-center justify-between gap-2 py-2 text-left hover:bg-elevated"
               :aria-label="`${accountLabel(entry.name)} ${entry.name}の${uiCopy.viewDetails}`"
               @click="accountDrill(entry)"
             >
@@ -233,5 +233,5 @@ function hasDetails(group: AccountGroup) {
     <p v-else class="py-8 text-center text-sm text-muted">
       この期間に{{ title }}はありません。
     </p>
-  </UCard>
+  </section>
 </template>
