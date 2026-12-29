@@ -54,6 +54,23 @@ const rows = parseLedger([
 ]);
 
 describe("home overview", () => {
+  it("ends the six-month trend at the selection and carries only recorded balances", () => {
+    const report = homeSummary(rows, "2026-03", scope);
+    expect(report.trend.map(({ month, count }) => [month, count])).toEqual([
+      ["2025-10", 0],
+      ["2025-11", 0],
+      ["2025-12", 1],
+      ["2026-01", 2],
+      ["2026-02", 4],
+      ["2026-03", 0],
+    ]);
+    expect(report.balance.history.map(({ net }) => net)).toEqual([
+      1000, 1150, 1060, 1060,
+    ]);
+    expect(report.trend.at(-2)?.entries.map(({ amount }) => amount)).toEqual([
+      60, 30,
+    ]);
+  });
   it("uses the latest recorded month, not the current date", () => {
     expect(defaults(rows).latest).toBe("2026-04");
   });

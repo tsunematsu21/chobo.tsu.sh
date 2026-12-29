@@ -8,11 +8,17 @@ export function homeSummary(
   cashAccounts: string[],
 ) {
   const current = within(rows, singleMonth(month));
-  const [previous, summary] = monthlyReport(rows, {
-    start: shift(month, -1),
+  const trend = monthlyReport(rows, {
+    start: shift(month, -5),
     end: month,
   });
-  const balance = balances(rows, month, []);
+  const previous = trend.at(-2);
+  const summary = trend.at(-1);
+  const balance = balances(
+    rows,
+    month,
+    trend.map((row) => row.month),
+  );
   const scope = cashAccounts.filter(defaultCash);
   const flow = cashFlow(current, scope);
   const prior = new Map(
@@ -37,6 +43,7 @@ export function homeSummary(
           .slice(0, 3)
       : [];
   return {
+    trend,
     summary: summary?.count ? summary : null,
     balance,
     scope,

@@ -25,193 +25,383 @@ function move(offset: number) {
   const next = props.months[index.value + offset];
   if (next) month.value = next;
 }
+const summary = computed(() => data.value.summary);
+const spending = computed(() => summary.value?.entries.slice(0, 5) ?? []);
+const ratio = computed(() => {
+  const row = summary.value;
+  if (!row || row.income <= 0 || row.expense < 0) return null;
+  return {
+    over: row.expense > row.income,
+    width:
+      (100 * Math.min(row.expense, row.income)) /
+      Math.max(row.expense, row.income),
+  };
+});
 </script>
 
 <template>
-  <section v-if="month" class="space-y-5" aria-label="ホーム">
-    <div>
-      <h2 class="text-2xl font-semibold tracking-tight">家計の概要</h2>
-      <p class="mt-1 text-sm text-muted">
-        取り込んだ帳簿から選択月の家計を振り返ります。
-      </p>
-    </div>
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-1">
-        <UButton
-          icon="i-lucide-chevron-left"
-          aria-label="前の月"
-          color="neutral"
-          variant="ghost"
-          :disabled="index <= 0"
-          @click="move(-1)"
-        />
-        <UPopover
-          v-model:open="monthOpen"
-          :content="{ align: 'center', sideOffset: 6 }"
-        >
-          <UButton
-            :aria-label="`表示月 ${month}`"
-            trailing-icon="i-lucide-chevron-down"
-            color="neutral"
-            variant="outline"
-            class="min-h-11 text-lg font-semibold tabular-nums"
-            >{{ month.replace("-", "年") }}月</UButton
-          >
-          <template #content>
-            <div class="w-[min(19rem,calc(100vw-2rem))] p-3">
-              <MonthGrid
-                :value="month"
-                :months="months"
-                label="表示月を選択"
-                @select="
-                  month = $event;
-                  monthOpen = false;
-                "
-              />
-            </div>
-          </template>
-        </UPopover>
-        <UButton
-          icon="i-lucide-chevron-right"
-          aria-label="次の月"
-          color="neutral"
-          variant="ghost"
-          :disabled="index >= months.length - 1"
-          @click="move(1)"
-        />
+  <section v-if="month" class="space-y-4 py-2 sm:space-y-5" aria-label="ホーム">
+    <div class="flex flex-wrap items-center justify-between gap-3 pb-1">
+      <div>
+        <h2 class="text-3xl font-semibold tracking-tight text-highlighted">
+          家計の概要
+        </h2>
+        <p class="mt-2 text-sm text-muted">
+          取り込んだ帳簿から選択月の家計を振り返ります。
+        </p>
       </div>
-      <div class="text-xs leading-5 text-muted sm:text-right">
-        <p>記録日 {{ rows[0]?.date }} ～ {{ rows.at(-1)?.date }}</p>
-        <p>
-          記録ベース · リアルタイムの残高や集計期間の網羅性は確認できません。
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <div class="flex items-center gap-1">
+          <UButton
+            icon="i-lucide-chevron-left"
+            aria-label="前の月"
+            color="neutral"
+            variant="ghost"
+            :disabled="index <= 0"
+            @click="move(-1)"
+          />
+          <UPopover
+            v-model:open="monthOpen"
+            :content="{ align: 'center', sideOffset: 6 }"
+          >
+            <UButton
+              :aria-label="`表示月 ${month}`"
+              trailing-icon="i-lucide-chevron-down"
+              color="neutral"
+              variant="outline"
+              class="min-h-11 text-lg font-semibold tabular-nums"
+              >{{ month.replace("-", "年") }}月</UButton
+            >
+            <template #content>
+              <div class="w-[min(19rem,calc(100vw-2rem))] p-3">
+                <MonthGrid
+                  :value="month"
+                  :months="months"
+                  label="表示月を選択"
+                  @select="
+                    month = $event;
+                    monthOpen = false;
+                  "
+                />
+              </div>
+            </template>
+          </UPopover>
+          <UButton
+            icon="i-lucide-chevron-right"
+            aria-label="次の月"
+            color="neutral"
+            variant="ghost"
+            :disabled="index >= months.length - 1"
+            @click="move(1)"
+          />
+        </div>
+
+        <p class="text-xs leading-5 text-muted">
+          記録日<br class="hidden sm:block">
+          {{ rows[0]?.date }} ～ {{ rows.at(-1)?.date }}
         </p>
       </div>
     </div>
-    <div class="grid gap-4 md:grid-cols-2">
-      <UCard>
+    <div class="panels grid gap-4 sm:gap-5">
+      <article class="panel hero">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="font-semibold">当月の収支</h3>
-          <UButton
-            variant="ghost"
-            trailing-icon="i-lucide-arrow-right"
+          <h3>差引収支</h3>
+          <button
+            type="button"
+            class="report"
             @click="emit('open', 'overview')"
-            >収支を見る</UButton
           >
+            収支を見る <UIcon name="i-lucide-arrow-right" />
+          </button>
         </div>
-        <template v-if="data.summary">
-          <p class="mt-4 text-sm text-muted">差引収支</p>
-          <p
-            class="mt-1 break-all text-3xl font-semibold tabular-nums"
-            :class="
-              data.summary.net < 0
-                ? 'chobo-unfavorable'
-                : data.summary.net > 0
-                  ? 'chobo-favorable'
-                  : 'text-highlighted'
-            "
-          >
-            <AnimatedYen :value="data.summary.net" />
+        <template v-if="summary">
+          <p class="my-3 flex items-center gap-3">
+            <AnimatedYen signed :value="summary.net" class="figure headline" />
+            <span
+              v-if="summary.net"
+              class="rounded-full bg-default px-2.5 py-1 text-xs font-semibold whitespace-nowrap"
+              :class="summary.net > 0 ? 'chobo-favorable' : 'chobo-unfavorable'"
+              >{{
+                summary.net > 0 ? "黒字" : "赤字"
+              }}</span
+            >
           </p>
-          <dl class="mt-5 grid grid-cols-2 gap-3 border-t border-default pt-4">
+          <dl class="mt-auto grid grid-cols-2 gap-3">
             <div>
-              <dt class="text-sm text-muted">収入</dt>
-              <dd class="break-all text-xl font-semibold tabular-nums">
-                <AnimatedYen :value="data.summary.income" />
-              </dd>
+              <dt>収入</dt>
+              <dd class="figure"><AnimatedYen :value="summary.income" /></dd>
             </div>
-            <div>
-              <dt class="text-sm text-muted">支出</dt>
-              <dd class="break-all text-xl font-semibold tabular-nums">
-                <AnimatedYen :value="data.summary.expense" />
-              </dd>
+            <div class="border-l border-current/30 pl-5">
+              <dt>支出</dt>
+              <dd class="figure"><AnimatedYen :value="summary.expense" /></dd>
             </div>
           </dl>
+          <div v-if="ratio" class="mt-5">
+            <div
+              class="h-2 overflow-hidden rounded-full bg-current/25"
+              aria-hidden="true"
+            >
+              <div
+                class="h-full bg-current"
+                :style="{ width: `${ratio.width}%` }"
+              />
+            </div>
+            <p class="mt-2 text-xs">
+              {{
+                ratio.over ? "支出のうち収入で賄えた割合" : "収入に占める支出"
+              }} {{ ratio.width.toFixed(1) }}%<span v-if="ratio.over">
+                · 支出超過 {{ formatYen(-summary.net) }}</span
+              >
+            </p>
+          </div>
         </template>
-        <p v-else class="mt-5 text-muted">この月の取引記録はありません。</p>
-      </UCard>
-      <UCard>
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="font-semibold">選択月までの残高</h3>
-          <UButton
-            variant="ghost"
-            trailing-icon="i-lucide-arrow-right"
-            @click="emit('open', 'balance')"
-            >資産・負債を見る</UButton
-          >
-        </div>
-        <p class="mt-4 text-sm text-muted">純資産</p>
-        <p
-          class="mt-1 break-all text-3xl font-semibold text-highlighted tabular-nums"
-        >
-          <AnimatedYen :value="data.balance.net" />
-        </p>
-        <dl class="mt-5 grid grid-cols-2 gap-3 border-t border-default pt-4">
-          <div>
-            <dt class="text-sm text-muted">資産</dt>
-            <dd class="break-all text-xl font-semibold tabular-nums">
+        <p v-else class="my-auto py-8">この月の取引記録はありません。</p>
+      </article>
+      <article class="panel">
+        <h3>
+          純資産 <span class="text-xs font-normal text-muted">選択月末</span>
+        </h3>
+        <AnimatedYen
+          :value="data.balance.net"
+          class="figure mt-3 text-highlighted"
+        />
+        <UChart
+          v-if="data.balance.history.length > 1"
+          type="line"
+          :data="data.balance.history"
+          index="month"
+          :categories="[{ key: 'net', label: '純資産' }]"
+          :colors="['var(--ui-primary)']"
+          :height="56"
+          :x-axis="false"
+          :y-axis="false"
+          :grid="false"
+          :format="formatYen"
+          :transition="false"
+          aria-label="直近の月末純資産（最大6か月）"
+          class="my-2"
+        />
+        <dl class="mt-auto space-y-1 py-2 text-sm">
+          <div class="flex flex-wrap justify-between gap-1">
+            <dt>資産</dt>
+            <dd class="break-all font-semibold">
               <AnimatedYen :value="data.balance.assets" />
             </dd>
           </div>
-          <div>
-            <dt class="text-sm text-muted">負債</dt>
-            <dd class="break-all text-xl font-semibold tabular-nums">
+          <div class="flex flex-wrap justify-between gap-1">
+            <dt>負債</dt>
+            <dd class="break-all font-semibold">
               <AnimatedYen :value="data.balance.liabilities" />
             </dd>
           </div>
         </dl>
-        <p v-if="!data.balance.opening" class="mt-3 text-xs text-warning">
+        <p v-if="!data.balance.opening" class="text-xs text-warning">
           期首残高の仕訳を確認できません。
         </p>
-      </UCard>
-      <UCard>
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="font-semibold">当月の資金増減</h3>
-          <UButton
-            variant="ghost"
-            trailing-icon="i-lucide-arrow-right"
-            @click="emit('open', 'cash')"
-            >資金の流れを見る</UButton
-          >
-        </div>
-        <p class="mt-3 text-sm text-muted">預金・現金口座（期首残高を含む）</p>
-        <p
-          v-if="data.cashChange !== null"
-          class="mt-1 break-all text-2xl font-semibold tabular-nums"
-        >
-          <AnimatedYen :value="data.cashChange" />
-        </p>
-        <p v-else class="mt-2 text-muted">
+        <button type="button" class="report" @click="emit('open', 'balance')">
+          資産・負債を見る <UIcon name="i-lucide-arrow-right" />
+        </button>
+      </article>
+      <article class="panel cash">
+        <h3>当月の現預金増減</h3>
+        <template v-if="data.cashChange !== null">
+          <AnimatedYen
+            signed
+            :value="data.cashChange"
+            class="figure mt-3"
+            :class="
+              data.cashChange > 0
+                ? 'chobo-favorable'
+                : data.cashChange < 0
+                  ? 'chobo-unfavorable'
+                  : ''
+            "
+          />
+          <p class="mt-3 text-sm">
+            {{
+              data.cashChange > 0
+                ? "現預金が増加"
+                : data.cashChange < 0
+                  ? "現預金が減少"
+                  : "増減なし"
+            }}
+          </p>
+        </template>
+        <p v-else class="mt-3 text-sm">
           {{
             data.scope.length
               ? "この月の対象口座に記録はありません。"
               : "対象口座がありません。"
           }}
         </p>
-      </UCard>
-      <UCard v-if="data.changes.length">
-        <h3 class="font-semibold">
-          カテゴリ別の支出増減
-          <span class="text-xs font-normal text-muted"
-            >前月との差・記録ベース</span
+        <p class="mt-auto py-3 text-xs leading-relaxed">
+          預金・現金口座の合計<br>期首残高を含みます。
+        </p>
+        <button type="button" class="report" @click="emit('open', 'cash')">
+          資金の流れを見る <UIcon name="i-lucide-arrow-right" />
+        </button>
+      </article>
+      <HomeTrend :rows="data.trend" class="panel trend" />
+      <article class="panel expenses">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3>
+            当月の支出内訳
+            <span class="text-xs font-normal text-muted">上位5件まで</span>
+          </h3>
+          <button
+            type="button"
+            class="report"
+            @click="emit('open', 'overview')"
           >
-        </h3>
-        <dl class="mt-3 space-y-2 text-sm">
+            全件を見る <UIcon name="i-lucide-arrow-right" />
+          </button>
+        </div>
+        <dl v-if="spending.length" class="mt-4 space-y-3 text-sm">
           <div
-            v-for="item in data.changes"
+            v-for="item in spending"
             :key="item.key"
-            class="flex justify-between gap-3"
+            class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5"
           >
-            <dt class="break-all">{{ changeLabel(item.key) }}</dt>
+            <dt class="break-all">{{ item.name }}</dt>
+            <dd class="font-semibold">{{ formatYen(item.amount) }}</dd>
             <dd
-              class="shrink-0 font-semibold tabular-nums"
-              :class="item.change > 0 ? 'chobo-unfavorable' : 'chobo-favorable'"
+              v-if="summary?.ratios && summary.expense > 0"
+              aria-hidden="true"
+              class="col-span-2 h-1.5 overflow-hidden rounded-full bg-elevated"
             >
-              {{ item.change > 0 ? "+" : "" }}{{ formatYen(item.change) }}
+              <div
+                class="h-full rounded-full bg-primary"
+                :style="{ width: `${(100 * item.amount) / summary.expense}%` }"
+              />
             </dd>
           </div>
         </dl>
-      </UCard>
+        <p v-else class="my-auto py-6 text-sm text-muted">
+          {{
+            summary
+              ? "支出の記録はありません。"
+              : "この月の取引記録はありません。"
+          }}
+        </p>
+      </article>
     </div>
+    <article v-if="data.changes.length" class="panel">
+      <h3>
+        カテゴリ別の支出増減
+        <span class="text-xs font-normal text-muted"
+          >前月との差・記録ベース</span
+        >
+      </h3>
+      <dl
+        class="mt-4 grid divide-y divide-default text-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+      >
+        <div
+          v-for="item in data.changes"
+          :key="item.key"
+          class="flex flex-wrap items-center justify-between gap-2 py-3 sm:px-5 sm:py-1 sm:first:pl-0 sm:last:pr-0"
+        >
+          <dt class="break-all">{{ changeLabel(item.key) }}</dt>
+          <dd
+            class="text-lg font-semibold"
+            :class="item.change > 0 ? 'chobo-unfavorable' : 'chobo-favorable'"
+          >
+            {{ item.change > 0 ? "+" : "" }}{{ formatYen(item.change) }}
+          </dd>
+        </div>
+      </dl>
+    </article>
+    <p class="text-xs leading-5 text-muted">
+      記録ベース · リアルタイムの残高や集計期間の網羅性は確認できません。
+    </p>
   </section>
   <p v-else>取引記録がありません。</p>
 </template>
+
+<style scoped>
+.panels {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.hero,
+.trend,
+.expenses {
+  grid-column: 1 / -1;
+}
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  container-type: inline-size;
+  background: var(--ui-bg);
+  border: 1px solid var(--ui-border);
+  border-radius: 20px;
+  padding: clamp(16px, 1.7vw, 24px);
+  font-variant-numeric: tabular-nums;
+}
+.hero {
+  color: var(--ui-text-inverted);
+  background: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--ui-primary), var(--ui-text-highlighted) 32%),
+    var(--ui-primary)
+  );
+  border-color: transparent;
+}
+.cash {
+  background: color-mix(in srgb, var(--ui-bg), var(--chobo-favorable) 10%);
+}
+h3 {
+  font-weight: 600;
+  line-height: 1.5;
+}
+.figure {
+  font-size: clamp(1rem, 12cqi, 2rem);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.headline {
+  font-size: clamp(2rem, 12cqi, 3.875rem);
+}
+.hero dt {
+  font-size: 0.875rem;
+}
+.hero dd {
+  font-size: clamp(1rem, 5.6cqi, 1.625rem);
+  margin-top: 0.375rem;
+}
+.report {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  align-self: flex-start;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--ui-primary);
+}
+.hero .report {
+  color: inherit;
+}
+.report:hover {
+  text-decoration: underline;
+}
+@media (max-width: 374px) {
+  .panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 1024px) {
+  .panels {
+    grid-template-columns: minmax(0, 2.75fr) repeat(2, minmax(0, 1fr));
+  }
+  .hero,
+  .trend {
+    grid-column: 1;
+  }
+  .expenses {
+    grid-column: 2 / -1;
+  }
+}
+</style>
