@@ -27,7 +27,7 @@ function description(row: Month) {
 <template>
   <article>
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h3 class="font-semibold">
+      <h3 class="text-lg font-semibold text-highlighted">
         収支推移 <span class="text-xs font-normal text-muted">直近6か月</span>
       </h3>
       <div class="flex gap-3 text-xs">

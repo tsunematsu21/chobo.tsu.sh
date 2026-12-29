@@ -37,11 +37,15 @@ const ratio = computed(() => {
       Math.max(row.expense, row.income),
   };
 });
+// Reserve space for the sign and currency when figures get long.
+function amountStyle(value: number) {
+  return { "--characters": formatYen(Math.abs(value)).length + 1 };
+}
 </script>
 
 <template>
-  <section v-if="month" class="space-y-4 py-2 sm:space-y-5" aria-label="ホーム">
-    <div class="flex flex-wrap items-center justify-between gap-3 pb-1">
+  <section v-if="month" class="py-2" aria-label="ホーム">
+    <div class="flex flex-wrap items-center justify-between gap-3 pb-6">
       <div>
         <h2 class="text-3xl font-semibold tracking-tight text-highlighted">
           家計の概要
@@ -102,7 +106,7 @@ const ratio = computed(() => {
         </p>
       </div>
     </div>
-    <div class="panels grid gap-4 sm:gap-5">
+    <div class="band metrics">
       <article class="panel hero">
         <div class="flex items-center justify-between gap-2">
           <h3>差引収支</h3>
@@ -115,34 +119,47 @@ const ratio = computed(() => {
           </button>
         </div>
         <template v-if="summary">
-          <p class="my-3 flex items-center gap-3">
-            <AnimatedYen signed :value="summary.net" class="figure headline" />
+          <p class="mt-1 mb-6 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <AnimatedYen
+              signed
+              :value="summary.net"
+              class="figure headline"
+              :style="amountStyle(summary.net)"
+            />
             <span
               v-if="summary.net"
-              class="rounded-full bg-default px-2.5 py-1 text-xs font-semibold whitespace-nowrap"
+              class="text-sm font-semibold whitespace-nowrap"
               :class="summary.net > 0 ? 'chobo-favorable' : 'chobo-unfavorable'"
               >{{
                 summary.net > 0 ? "黒字" : "赤字"
               }}</span
             >
           </p>
-          <dl class="mt-auto grid grid-cols-2 gap-3">
+          <dl
+            :class="
+              Math.max(Math.abs(summary.income), Math.abs(summary.expense)) >=
+              10000000
+                ? 'split-long'
+                : ''
+            "
+            class="mt-auto grid grid-cols-2 gap-3"
+          >
             <div>
               <dt>収入</dt>
               <dd class="figure"><AnimatedYen :value="summary.income" /></dd>
             </div>
-            <div class="border-l border-current/30 pl-5">
+            <div class="border-l border-default pl-5">
               <dt>支出</dt>
               <dd class="figure"><AnimatedYen :value="summary.expense" /></dd>
             </div>
           </dl>
           <div v-if="ratio" class="mt-5">
             <div
-              class="h-2 overflow-hidden rounded-full bg-current/25"
+              class="h-1.5 overflow-hidden rounded-full bg-accented"
               aria-hidden="true"
             >
               <div
-                class="h-full bg-current"
+                class="h-full bg-primary"
                 :style="{ width: `${ratio.width}%` }"
               />
             </div>
@@ -164,6 +181,7 @@ const ratio = computed(() => {
         <AnimatedYen
           :value="data.balance.net"
           class="figure mt-3 text-highlighted"
+          :style="amountStyle(data.balance.net)"
         />
         <UChart
           v-if="data.balance.history.length > 1"
@@ -202,13 +220,14 @@ const ratio = computed(() => {
           資産・負債を見る <UIcon name="i-lucide-arrow-right" />
         </button>
       </article>
-      <article class="panel cash">
+      <article class="panel">
         <h3>当月の現預金増減</h3>
         <template v-if="data.cashChange !== null">
           <AnimatedYen
             signed
             :value="data.cashChange"
             class="figure mt-3"
+            :style="amountStyle(data.cashChange)"
             :class="
               data.cashChange > 0
                 ? 'chobo-favorable'
@@ -241,8 +260,10 @@ const ratio = computed(() => {
           資金の流れを見る <UIcon name="i-lucide-arrow-right" />
         </button>
       </article>
-      <HomeTrend :rows="data.trend" class="panel trend" />
-      <article class="panel expenses">
+    </div>
+    <div class="band analysis">
+      <HomeTrend :rows="data.trend" class="panel" />
+      <article class="panel">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h3>
             当月の支出内訳
@@ -267,7 +288,7 @@ const ratio = computed(() => {
             <dd
               v-if="summary?.ratios && summary.expense > 0"
               aria-hidden="true"
-              class="col-span-2 h-1.5 overflow-hidden rounded-full bg-elevated"
+              class="col-span-2 h-1.5 overflow-hidden rounded-full bg-accented"
             >
               <div
                 class="h-full rounded-full bg-primary"
@@ -285,7 +306,7 @@ const ratio = computed(() => {
         </p>
       </article>
     </div>
-    <article v-if="data.changes.length" class="panel">
+    <article v-if="data.changes.length" class="panel border-t border-default">
       <h3>
         カテゴリ別の支出増減
         <span class="text-xs font-normal text-muted"
@@ -318,57 +339,60 @@ const ratio = computed(() => {
 </template>
 
 <style scoped>
-.panels {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.hero,
-.trend,
-.expenses {
-  grid-column: 1 / -1;
+.band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--ui-border-accented);
 }
 .panel {
   display: flex;
   flex-direction: column;
   min-width: 0;
   container-type: inline-size;
-  background: var(--ui-bg);
-  border: 1px solid var(--ui-border);
-  border-radius: 20px;
-  padding: clamp(16px, 1.7vw, 24px);
+  padding-block: 1.5rem;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
-.hero {
-  color: var(--ui-text-inverted);
-  background: linear-gradient(
-    115deg,
-    color-mix(in srgb, var(--ui-primary), var(--ui-text-highlighted) 32%),
-    var(--ui-primary)
-  );
-  border-color: transparent;
-}
-.cash {
-  background: color-mix(in srgb, var(--ui-bg), var(--chobo-favorable) 10%);
+.panel + .panel {
+  border-top: 1px solid var(--ui-border);
 }
 h3 {
+  color: var(--ui-text-highlighted);
+  font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.5;
 }
 .figure {
-  font-size: clamp(1rem, 12cqi, 2rem);
+  font-size: clamp(1rem, 150cqi / var(--characters), 2rem);
   font-weight: 650;
   letter-spacing: -0.035em;
   line-height: 1.2;
-  overflow-wrap: anywhere;
 }
 .headline {
-  font-size: clamp(2rem, 12cqi, 3.875rem);
+  color: var(--ui-text-highlighted);
+  font-size: clamp(1.5rem, 135cqi / var(--characters), 4.25rem);
 }
 .hero dt {
+  color: var(--ui-text-muted);
   font-size: 0.875rem;
 }
 .hero dd {
   font-size: clamp(1rem, 5.6cqi, 1.625rem);
   margin-top: 0.375rem;
+}
+@container (max-width: 30rem) {
+  .split-long {
+    display: flex;
+    flex-direction: column;
+  }
+  .split-long > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    border: none;
+    padding: 0;
+  }
 }
 .report {
   display: inline-flex;
@@ -381,27 +405,28 @@ h3 {
   cursor: pointer;
   color: var(--ui-primary);
 }
-.hero .report {
-  color: inherit;
-}
 .report:hover {
   text-decoration: underline;
 }
-@media (max-width: 374px) {
-  .panels {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 @media (min-width: 1024px) {
-  .panels {
-    grid-template-columns: minmax(0, 2.75fr) repeat(2, minmax(0, 1fr));
+  .band {
+    --gutter: clamp(1.5rem, 2.5vw, 2.5rem);
+    padding-block: 2rem;
+    column-gap: var(--gutter);
   }
-  .hero,
-  .trend {
-    grid-column: 1;
+  .metrics {
+    grid-template-columns: 2fr 1.2fr 1.1fr;
   }
-  .expenses {
-    grid-column: 2 / -1;
+  .analysis {
+    grid-template-columns: 1.4fr 1fr;
+  }
+  .band .panel {
+    padding-block: 0;
+  }
+  .panel + .panel {
+    border-top: none;
+    border-left: 1px solid var(--ui-border);
+    padding-left: var(--gutter);
   }
 }
 </style>
