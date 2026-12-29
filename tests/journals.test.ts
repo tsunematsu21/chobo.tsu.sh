@@ -107,6 +107,38 @@ it.each(["", "[]", "{", "{}"])("isolates invalid input %s", async (text) => {
   expect(bad.rows).toEqual([]);
 });
 
+it("rejects malformed UTF-8 without silently changing an account name", async () => {
+  const original = await read(1, food);
+  const json = JSON.stringify([food]);
+  const bytes = new TextEncoder().encode(json);
+  // Corrupt one ASCII byte in the account root. Non-fatal decoding still
+  // creates syntactically valid JSON, but would change the accounting scope.
+  bytes[json.indexOf("expenses:food")] = 0xff;
+  const bad = await readJournal(new File([bytes], "same.json"), 2);
+  expect(bad.error).toContain("UTF-8");
+  expect(bad.rows).toEqual([]);
+  expect(bad.identity).toBeUndefined();
+  expect(classifyImports([original], [bad])).toMatchObject({
+    accepted: [bad],
+    conflicts: [],
+    keepPrevious: true,
+  });
+  expect(defaultSelection([original], [1], [bad], true)).toEqual([original]);
+});
+
+it("accepts valid UTF-8 with Japanese text, a replacement character and an optional BOM", async () => {
+  const item = { ...food, tdescription: "架空の食費（�）" };
+  const json = JSON.stringify([item]);
+  for (const prefix of ["", "\uFEFF"]) {
+    const file = new File([prefix + json], "valid.json");
+    const result = await readJournal(file, 1);
+    expect(result.error).toBeUndefined();
+    expect(result.rows[0]?.description).toBe(item.tdescription);
+    expect(result.identity).toBeDefined();
+    expect(totals(result.rows).expense).toBe(20);
+  }
+});
+
 it("defaults to valid imports and adds only to the displayed selection", async () => {
   const a = await read(1, opening);
   const b = await read(2, salary);
