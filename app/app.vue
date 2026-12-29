@@ -265,11 +265,11 @@ function navigate(next: View) {
         class="border-b border-default bg-default lg:sticky lg:top-0 lg:z-30 lg:h-[4.5rem]"
       >
         <div
-          class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-8 sm:py-4 lg:h-full lg:flex-nowrap lg:py-0"
+          class="mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-8 sm:py-4 lg:h-full lg:flex-nowrap lg:py-0"
           :class="
             loaded
-              ? 'lg:grid lg:grid-cols-[minmax(max-content,1fr)_minmax(0,3.5fr)_minmax(max-content,1fr)]'
-              : ''
+              ? 'max-w-[100rem] lg:grid lg:grid-cols-[minmax(max-content,1fr)_minmax(0,3.5fr)_minmax(max-content,1fr)]'
+              : 'max-w-7xl'
           "
         >
           <div class="flex shrink-0 items-center gap-2 sm:gap-3">
@@ -473,7 +473,7 @@ function navigate(next: View) {
         class="mx-auto px-4 sm:px-8"
         :class="[
           loaded ? 'chobo-loaded-content pt-3 sm:pt-5' : 'py-6 sm:py-9',
-          loaded && view !== 'home' ? 'max-w-[100rem]' : 'max-w-7xl',
+          loaded ? 'max-w-[100rem]' : 'max-w-7xl',
         ]"
       >
         <input

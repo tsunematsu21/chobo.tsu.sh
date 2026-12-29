@@ -31,6 +31,32 @@ const result = computed(() =>
   ),
 );
 const detail = computed(() => result.value.details(props.linked?.drill));
+const pageSizes = [25, 50, 100] as const;
+const pageSize = ref<(typeof pageSizes)[number]>(50);
+const page = ref(1);
+const resultsTop = ref<HTMLElement>();
+const start = computed(() => (page.value - 1) * pageSize.value);
+const end = computed(() =>
+  Math.min(start.value + pageSize.value, detail.value.length),
+);
+const pageEntries = computed(() => detail.value.slice(start.value, end.value));
+function scrollResults() {
+  void nextTick(() => resultsTop.value?.scrollIntoView({ block: "start" }));
+}
+function setPage(value: number) {
+  page.value = value;
+  scrollResults();
+}
+function setPageSize(value: (typeof pageSizes)[number]) {
+  pageSize.value = value;
+  page.value = 1;
+  scrollResults();
+}
+watch(detail, () => {
+  page.value = 1;
+  if (resultsTop.value && resultsTop.value.getBoundingClientRect().top < 120)
+    scrollResults();
+});
 const showDebit = computed(() => {
   const c = props.linked?.definition;
   return (
@@ -95,16 +121,10 @@ function reset() {
         >絞り込みを解除</UButton
       >
     </div>
-    <div
-      class="grid min-w-0 rounded-xl border border-default bg-default"
-      :class="{
-        'lg:grid-cols-[minmax(18rem,25%)_minmax(0,1fr)]':
-          !linked && showFilters,
-      }"
-    >
+    <div class="min-w-0 rounded-xl border border-default bg-default">
       <div
         v-if="!linked"
-        class="col-span-full border-b border-default px-4 py-2 sm:px-5"
+        class="border-b border-default bg-default rounded-t-xl px-4 py-2 sm:px-5 lg:sticky lg:top-[4.5rem] lg:z-10"
       >
         <div class="flex flex-wrap items-center gap-2">
           <h3 class="text-sm font-medium">絞り込み条件</h3>
@@ -145,51 +165,106 @@ function reset() {
         </div>
       </div>
       <div
-        v-if="!linked"
-        v-show="showFilters"
-        id="transaction-filters"
-        class="min-w-0 space-y-4 border-b border-default p-4 sm:p-5 lg:border-b-0 lg:border-r"
+        class="grid min-w-0"
+        :class="{
+          'lg:grid-cols-[minmax(18rem,25%)_minmax(0,1fr)]':
+            !linked && showFilters,
+        }"
       >
-        <PeriodFilter v-model:range="period" :limits="limits" />
-        <QueryControls
-          v-model="scope"
-          line-id="transaction-list"
-          :rows="rows"
-          :options="options"
-          filter-only
-        />
-      </div>
-      <div class="min-w-0 space-y-3 p-4 sm:p-5">
-        <h3 class="text-base font-medium" aria-live="polite">
-          {{
-            invalid ? "取引明細" : `${detail.length.toLocaleString("ja-JP")}件`
-          }}
-        </h3>
-        <p v-if="invalid" class="text-sm text-warning">
-          金額の下限は上限以下にしてください。
-        </p>
-        <template v-else>
-          <p v-if="linked" class="text-xs text-muted">
-            {{ result.evidence(linked.drill) }}
+        <div
+          v-if="!linked"
+          v-show="showFilters"
+          id="transaction-filters"
+          class="min-w-0 space-y-4 border-b border-default p-4 sm:p-5 lg:sticky lg:top-[7.5rem] lg:self-start lg:max-h-[calc(100dvh-7.5rem)] lg:overflow-y-auto lg:border-b-0 lg:border-r"
+        >
+          <PeriodFilter v-model:range="period" :limits="limits" />
+          <QueryControls
+            v-model="scope"
+            line-id="transaction-list"
+            :rows="rows"
+            :options="options"
+            filter-only
+          />
+        </div>
+        <div
+          ref="resultsTop"
+          class="min-w-0 space-y-3 p-4 sm:p-5 scroll-mt-4 lg:scroll-mt-[7.5rem]"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-medium" aria-live="polite">
+              {{
+                invalid
+                  ? "取引明細"
+                  : `${detail.length.toLocaleString("ja-JP")}件`
+              }}
+            </h3>
+            <fieldset
+              v-if="!invalid"
+              class="flex flex-wrap items-center gap-1"
+              aria-label="1ページの表示件数"
+            >
+              <span class="text-xs text-muted mr-1">表示件数</span>
+              <UButton
+                v-for="size in pageSizes"
+                :key="size"
+                size="sm"
+                :variant="pageSize === size ? 'soft' : 'ghost'"
+                :color="pageSize === size ? 'primary' : 'neutral'"
+                :aria-pressed="pageSize === size"
+                @click="setPageSize(size)"
+                >{{ size }}件</UButton
+              >
+            </fieldset>
+          </div>
+          <p v-if="invalid" class="text-sm text-warning">
+            金額の下限は上限以下にしてください。
           </p>
-          <p v-else class="text-xs text-muted">
-            {{ rangeLabel(period) }} · 仕訳全体の借方計
-          </p>
-          <p
-            v-if="
-              linked?.definition.lines.some(
-                (line) => line.scope.method === 'running',
-              )
-            "
-            class="text-xs text-muted"
-          >
-            選択月末までの仕訳を、期間開始前も含めて表示します。
-          </p>
-          <p v-if="!detail.length" class="py-8 text-center text-sm text-muted">
-            該当する取引がありません。
-          </p>
-          <TransactionRows v-else :entries="detail" :show-debit="showDebit" />
-        </template>
+          <template v-else>
+            <p v-if="linked" class="text-xs text-muted">
+              {{ result.evidence(linked.drill) }}
+            </p>
+            <p v-else class="text-xs text-muted">
+              {{ rangeLabel(period) }} · 仕訳全体の借方計
+            </p>
+            <p
+              v-if="
+                linked?.definition.lines.some(
+                  (line) => line.scope.method === 'running',
+                )
+              "
+              class="text-xs text-muted"
+            >
+              選択月末までの仕訳を、期間開始前も含めて表示します。
+            </p>
+            <p
+              v-if="!detail.length"
+              class="py-8 text-center text-sm text-muted"
+            >
+              該当する取引がありません。
+            </p>
+            <template v-else>
+              <p class="text-xs text-muted" aria-live="polite">
+                {{ (start + 1).toLocaleString("ja-JP") }}〜{{
+                  end.toLocaleString("ja-JP")
+                }}件を表示
+              </p>
+              <TransactionRows :entries="pageEntries" :show-debit="showDebit" />
+              <div
+                v-if="detail.length > pageSize"
+                class="flex flex-wrap items-center justify-center border-t border-default pt-3"
+              >
+                <UPagination
+                  :page="page"
+                  :items-per-page="pageSize"
+                  :total="detail.length"
+                  :sibling-count="0"
+                  size="sm"
+                  @update:page="setPage"
+                />
+              </div>
+            </template>
+          </template>
+        </div>
       </div>
     </div>
   </section>
