@@ -2,7 +2,7 @@
 import { useDashboard, type Widget } from "./composables/useDashboard";
 import { useJournalFiles } from "./composables/useJournalFiles";
 import { accountPaths, indexCategories } from "./utils/account-label";
-import { restoreAliases } from "./utils/aliases";
+import { aliases, restoreAliases } from "./utils/aliases";
 import type { AnalysisLink, DetailViewState } from "./utils/analysis-link";
 import { demoLedger } from "./utils/demo";
 import type { Definition, Drill } from "./utils/explore";
@@ -336,7 +336,10 @@ function navigate(next: View) {
           <div
             class="flex shrink-0 items-center gap-0.5 sm:gap-1 lg:justify-self-end"
           >
-            <AliasSettings :paths="loadedPaths" />
+            <AliasSettings
+              v-if="loaded || aliases.saved || aliases.error"
+              :paths="loadedPaths"
+            />
             <ColorSchemePicker />
             <UPopover
               v-model:open="themeMenuOpen"
