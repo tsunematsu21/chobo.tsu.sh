@@ -10,6 +10,7 @@ import {
 } from "../utils/statement-trend";
 import { type Detail, shares } from "../utils/statements";
 import { uiCopy } from "../utils/ui-copy";
+import { useSeriesVisibility } from "./-useSeriesVisibility";
 
 const props = defineProps<{
   rows: Transaction[];
@@ -32,7 +33,7 @@ const byMerchant = computed(() => dimension.value === "merchant");
 const flowLabel = computed(() => (flow.value === "expense" ? "支出" : "収入"));
 const selectedCategories = ref<string[] | null>(null);
 const searchTerms = ref<string[]>([]);
-const hidden = ref(new Set<string>());
+const { hidden, toggle, setVisible, resetHidden } = useSeriesVisibility();
 const chartPanel = ref<HTMLElement>();
 const groups = computed(
   () => statementTrend(props.rows, props.range, flow.value, "category").series,
@@ -93,29 +94,19 @@ watch([() => props.rows, () => props.range], () => {
       available.has(key),
     );
   }
-  hidden.value = new Set();
+  resetHidden();
 });
 watch([flow, dimension], () => {
   selectedCategories.value = null;
   searchTerms.value = [];
-  hidden.value = new Set();
+  resetHidden();
 });
-watch(selectedCategories, () => {
-  hidden.value = new Set();
-});
-function toggle(id: string, checked: boolean) {
-  const next = new Set(hidden.value);
-  if (checked) next.delete(id);
-  else next.add(id);
-  hidden.value = next;
-}
+watch(selectedCategories, () => resetHidden());
 function setMatching(checked: boolean) {
-  const next = new Set(hidden.value);
-  for (const entry of matching.value) {
-    if (checked) next.delete(entry.id);
-    else next.add(entry.id);
-  }
-  hidden.value = next;
+  setVisible(
+    matching.value.map((entry) => entry.id),
+    checked,
+  );
 }
 function drill(entry: (typeof trend.value.series)[number]) {
   emit("drill", {

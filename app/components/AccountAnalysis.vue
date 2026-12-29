@@ -9,6 +9,7 @@ import { compositionColor } from "../utils/composition";
 import { compactYen, formatYen, type Transaction } from "../utils/ledger";
 import { type Account, type Detail, shares } from "../utils/statements";
 import { uiCopy } from "../utils/ui-copy";
+import { useSeriesVisibility } from "./-useSeriesVisibility";
 
 const props = defineProps<{
   kind: "balance" | "cash";
@@ -24,7 +25,7 @@ const labels = computed(() =>
 );
 const currentLabel = computed(() => labels.value[side.value] ?? "");
 const entries = computed(() => props.groups[side.value]);
-const hidden = ref(new Set<string>());
+const { hidden, toggle, resetHidden } = useSeriesVisibility();
 const chartPanel = ref<HTMLElement>();
 const accountLabel = computed(() =>
   accountLabels(
@@ -50,16 +51,20 @@ const colors = computed(
 const chartCategories = computed(() =>
   visible.value.map(({ key, label, color }) => ({ key, label, color })),
 );
-const monthEntries = computed(() =>
-  props.kind === "balance"
-    ? monthlyBalanceAccounts(props.rows, props.months, side.value)
-    : monthlyCashAccounts(
-        props.rows,
-        props.months,
-        props.selected ?? [],
-        side.value,
-      ),
-);
+const monthlyAmounts = computed(() => {
+  const months =
+    props.kind === "balance"
+      ? monthlyBalanceAccounts(props.rows, props.months, side.value)
+      : monthlyCashAccounts(
+          props.rows,
+          props.months,
+          props.selected ?? [],
+          side.value,
+        );
+  return months.map(
+    (entries) => new Map(entries.map(({ name, amount }) => [name, amount])),
+  );
+});
 const data = computed<
   Array<{ label: string } & Record<string, string | number>>
 >(() => {
@@ -67,18 +72,16 @@ const data = computed<
     (month) => month.slice(0, 4) === props.months[0]?.slice(0, 4),
   );
   return props.months.map((month, index) => {
-    const amounts = new Map(
-      (monthEntries.value[index] ?? []).map((entry) => [
-        entry.name,
-        entry.amount,
-      ]),
-    );
+    const amounts = monthlyAmounts.value[index];
     return {
       label: singleYear
         ? `${Number(month.slice(5))}月`
         : month.replace("-", "/"),
       ...Object.fromEntries(
-        visible.value.map((entry) => [entry.key, amounts.get(entry.name) ?? 0]),
+        visible.value.map((entry) => [
+          entry.key,
+          amounts?.get(entry.name) ?? 0,
+        ]),
       ),
     };
   });
@@ -93,18 +96,9 @@ const displayed = computed(() =>
 const amountLabel = computed(() =>
   props.kind === "balance" ? "月末残高" : "期間合計",
 );
-watch(
-  [side, () => props.rows, () => props.months, () => props.selected],
-  () => {
-    hidden.value = new Set();
-  },
+watch([side, () => props.rows, () => props.months, () => props.selected], () =>
+  resetHidden(),
 );
-function toggle(name: string, checked: boolean) {
-  const next = new Set(hidden.value);
-  if (checked) next.delete(name);
-  else next.add(name);
-  hidden.value = next;
-}
 </script>
 
 <template>
@@ -206,14 +200,14 @@ function toggle(name: string, checked: boolean) {
               <button
                 type="button"
                 class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
-                @click="hidden = new Set()"
+                @click="resetHidden()"
               >
                 {{ uiCopy.showAll }}
               </button>
               <button
                 type="button"
                 class="inline-flex min-h-9 items-center rounded px-1 underline underline-offset-4 hover:bg-muted/40"
-                @click="hidden = new Set(entries.map((entry) => entry.name))"
+                @click="resetHidden(entries.map((entry) => entry.name))"
               >
                 {{ uiCopy.hideAll }}
               </button>
