@@ -63,6 +63,8 @@ export function homeSummary(
     summary: summary?.count ? summary : null,
     balance,
     scope,
+    inflows: flow.inflows,
+    outflows: flow.outflows,
     cashChange: hasActivity ? flow.net : null,
     opening: flow.opening.ids.length ? flow.opening.amount : null,
     mixed: flow.mixed.ids.length > 0,

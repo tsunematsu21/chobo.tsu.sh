@@ -132,3 +132,23 @@ it("edits definitions in place, reorders by id and resets the dashboard", () => 
   board.reset();
   expect(board.widgets.value).toHaveLength(5);
 });
+it("isolates widget edits between presets and restores all tabs on reset", () => {
+  const board = useDashboard();
+  const kinds = () => board.widgets.value.map((widget) => widget.kind);
+  const original = kinds();
+  board.activeBoard.value = "assets";
+  const assets = ["balance", "assets", "liabilities"];
+  expect(kinds()).toEqual(assets);
+  board.changeTemplate(0, "cash");
+  board.save({ kind: "overview" });
+  board.move(0, 1);
+  board.remove(2);
+  board.activeBoard.value = "all";
+  expect(kinds()).toEqual(original);
+  board.activeBoard.value = "assets";
+  expect(kinds()).toEqual(["cash", "overview", "liabilities"]);
+  board.reset();
+  expect(board.activeBoard.value).toBe("all");
+  board.activeBoard.value = "assets";
+  expect(kinds()).toEqual(assets);
+});

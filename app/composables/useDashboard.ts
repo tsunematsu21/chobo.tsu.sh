@@ -1,10 +1,21 @@
-import { ref } from "vue";
+import { computed, ref } from "vue";
 import type { Display, Query } from "../utils/query";
 
+export const boards = {
+  all: "全体",
+  income: "収支",
+  assets: "資産・負債",
+  cash: "資金の流れ",
+};
+export type Board = keyof typeof boards;
 export const templates = {
   overview: "収支",
   balance: "月末純資産",
   cash: "現預金の入出金差",
+  assets: "資産の内訳",
+  liabilities: "負債の内訳",
+  inflows: "入金の内訳",
+  outflows: "出金の内訳",
 };
 export type Template = keyof typeof templates;
 export type Analysis = {
@@ -17,40 +28,64 @@ export type Widget = ({ kind: Template } | Analysis) & { id: number };
 
 export function useDashboard() {
   let serial = 0;
-  const widgets = ref<Widget[]>([]);
+  const activeBoard = ref<Board>("all");
   const editingId = ref<number>();
-  function reset() {
-    const base: Query = {
-      range: { start: "", end: "", all: true },
-      sources: null,
-      categories: null,
-      flow: "all",
-      merchant: "",
-      terms: [],
-      unclassified: false,
+  function initialBoards(): Record<Board, Widget[]> {
+    const preset = (kind: Template): Widget => ({ id: ++serial, kind });
+    function analysis(
+      metric: Display["metric"],
+      group: Display["group"],
+      chart: Display["chart"],
+    ): Widget {
+      return {
+        id: ++serial,
+        kind: "query",
+        followMonth: group !== "month",
+        display: { metric, group, chart },
+        query: {
+          range: { start: "", end: "", all: true },
+          sources: null,
+          categories: null,
+          flow: metric === "expense" || metric === "income" ? metric : "all",
+          merchant: "",
+          terms: [],
+          unclassified: false,
+        },
+      };
+    }
+    return {
+      all: [
+        preset("overview"),
+        preset("balance"),
+        preset("cash"),
+        analysis("expense", "category", "bar"),
+        analysis("net", "month", "line"),
+      ],
+      income: [
+        preset("overview"),
+        analysis("income", "month", "bar"),
+        analysis("expense", "month", "bar"),
+        analysis("expense", "category", "bar"),
+        analysis("expense", "merchant", "bar"),
+      ],
+      assets: [preset("balance"), preset("assets"), preset("liabilities")],
+      cash: [preset("cash"), preset("inflows"), preset("outflows")],
     };
-    editingId.value = undefined;
-    widgets.value = [
-      { id: ++serial, kind: "overview" },
-      { id: ++serial, kind: "balance" },
-      { id: ++serial, kind: "cash" },
-      {
-        id: ++serial,
-        kind: "query",
-        followMonth: true,
-        query: { ...base, flow: "expense" },
-        display: { metric: "expense", group: "category", chart: "bar" },
-      },
-      {
-        id: ++serial,
-        kind: "query",
-        followMonth: false,
-        query: base,
-        display: { metric: "net", group: "month", chart: "line" },
-      },
-    ];
   }
-  reset();
+  const layouts = ref(initialBoards());
+  const widgets = computed(() => layouts.value[activeBoard.value]);
+  function reset() {
+    activeBoard.value = "all";
+    editingId.value = undefined;
+    layouts.value = initialBoards();
+  }
+  function changeTemplate(index: number, kind: Template) {
+    const widget = widgets.value[index];
+    if (widget && widget.kind !== "query") widget.kind = kind;
+  }
+  function remove(index: number) {
+    widgets.value.splice(index, 1);
+  }
   function move(index: number, delta: number) {
     const target = index + delta;
     if (target < 0 || target >= widgets.value.length) return;
@@ -66,5 +101,14 @@ export function useDashboard() {
     else widgets.value[index] = widget;
     editingId.value = undefined;
   }
-  return { widgets, editingId, reset, save, move };
+  return {
+    activeBoard,
+    widgets,
+    editingId,
+    reset,
+    save,
+    move,
+    remove,
+    changeTemplate,
+  };
 }

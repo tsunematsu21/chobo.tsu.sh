@@ -202,3 +202,15 @@ describe("monthly review", () => {
     });
   });
 });
+it("keeps opening balances and credit purchases out of cash breakdowns", () => {
+  expect(homeSummary(rows, "2025-12", scope).inflows).toEqual([]);
+  const january = homeSummary(rows, "2026-01", scope);
+  expect(january.inflows).toMatchObject([
+    { name: "income:salary", amount: 200 },
+  ]);
+  expect(january.outflows).toEqual([]);
+  const february = homeSummary(rows, "2026-02", scope);
+  expect(february.outflows.reduce((sum, item) => sum + item.amount, 0)).toBe(
+    40,
+  );
+});

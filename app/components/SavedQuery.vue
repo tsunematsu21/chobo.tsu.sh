@@ -46,6 +46,6 @@ const conditions = computed(() => {
       }}{{ rangeLabel({ ...range, all: false }) }} ·
       {{ conditions }}
     </p>
-    <QueryResult :result="result" :display="widget.display" />
+    <QueryResult embedded :result="result" :display="widget.display" />
   </div>
 </template>

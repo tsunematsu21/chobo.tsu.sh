@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useDashboard, type Widget } from "./composables/useDashboard";
+import { boards, useDashboard, type Widget } from "./composables/useDashboard";
 import { useJournalFiles } from "./composables/useJournalFiles";
 import {
   accountLabel,
@@ -149,7 +149,10 @@ const activeRange = computed(() => drillRange.value ?? range.value);
 const selectedSources = ref<string[] | null>(null);
 const categoryFilter = ref<string[] | null>(null);
 const {
+  activeBoard,
   widgets,
+  changeTemplate,
+  remove,
   reset: resetDashboard,
   editingId,
   save,
@@ -878,7 +881,10 @@ function toggle(id: number) {
             :months="monthKeys(limits.all)"
             :cash-accounts="cashAccounts"
             @open="openReport"
-            v-model:widgets="widgets"
+            :widgets="widgets"
+            v-model:board="activeBoard"
+            @remove="remove"
+            @change-template="changeTemplate"
             @move="move"
             @analyze="openAnalysis"
             @add="save({ kind: $event })"
@@ -1225,6 +1231,21 @@ function toggle(id: number) {
                     v-model="followMonth"
                     class="size-4 accent-primary"
                   >ダッシュボードの表示月に連動
+                </label>
+                <label class="text-sm text-muted" v-if="!editingId"
+                  >追加先
+                  <select
+                    v-model="activeBoard"
+                    class="ml-2 rounded-lg bg-default border border-default p-2 text-default"
+                  >
+                    <option
+                      v-for="(label, key) in boards"
+                      :key="key"
+                      :value="key"
+                    >
+                      {{ label }}
+                    </option>
+                  </select>
                 </label>
                 <UButton
                   class="min-h-11"

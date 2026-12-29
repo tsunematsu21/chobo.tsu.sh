@@ -12,6 +12,7 @@ import {
 const props = defineProps<{
   result: ReturnType<typeof summarize>;
   display: Display;
+  embedded?: boolean;
 }>();
 const format = (n: number) =>
   props.display.metric === "count" ? `${n}件` : formatYen(n);
@@ -45,7 +46,7 @@ const months = computed(() =>
 <template>
   <div class="min-w-0 tabular-nums">
     <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h3 class="font-semibold">
+      <h3 v-if="!embedded" class="font-semibold">
         {{ metrics[display.metric] }}
         <span
           v-if="display.chart !== 'number'"

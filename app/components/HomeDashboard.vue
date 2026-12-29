@@ -1,25 +1,41 @@
 <script setup lang="ts">
 import {
+  type Board,
+  boards,
   type Template,
   templates,
   type Widget,
 } from "../composables/useDashboard";
+import { accountLabels } from "../utils/account-label";
 import { homeSummary } from "../utils/home";
 import { formatYen, type Transaction } from "../utils/ledger";
 import { defaults, singleMonth } from "../utils/period";
-import { metrics } from "../utils/query";
+import { groups, metrics } from "../utils/query";
 
 const reports = { overview: "収支", balance: "資産・負債", cash: "資金の流れ" };
+function report(kind: Template) {
+  if (kind === "assets" || kind === "liabilities") return "balance";
+  if (kind === "inflows" || kind === "outflows") return "cash";
+  return kind;
+}
 const props = defineProps<{
+  widgets: Widget[];
   rows: Transaction[];
   months: string[];
   cashAccounts: string[];
 }>();
-const widgets = defineModel<Widget[]>("widgets", { required: true });
-const arranging = ref(false);
+const board = defineModel<Board>("board", { required: true });
+const adding = ref(false);
+const editing = ref<number>();
+watch(board, () => {
+  editing.value = undefined;
+  adding.value = false;
+});
 const month = defineModel<string>("month", { required: true });
 const emit = defineEmits<{
   analyze: [widget?: Widget];
+  remove: [index: number];
+  changeTemplate: [index: number, kind: Template];
   move: [index: number, delta: number];
   add: [kind: Template];
   open: [report: "overview" | "balance" | "cash"];
@@ -27,11 +43,26 @@ const emit = defineEmits<{
 const data = computed(() =>
   homeSummary(props.rows, month.value, props.cashAccounts),
 );
+const lists = computed(() => ({
+  assets: data.value.balance.groups[0]?.entries ?? [],
+  liabilities: data.value.balance.groups[1]?.entries ?? [],
+  inflows: data.value.inflows,
+  outflows: data.value.outflows,
+}));
+const labels = computed(() =>
+  accountLabels(
+    Object.values(lists.value).flatMap((entries) =>
+      entries.map((entry) => entry.name),
+    ),
+  ),
+);
 const limits = computed(() => defaults(props.rows));
 function title(widget: Widget) {
-  return widget.kind === "query"
-    ? metrics[widget.display.metric]
-    : templates[widget.kind];
+  if (widget.kind !== "query") return templates[widget.kind];
+  const { metric, group, chart } = widget.display;
+  return chart === "number"
+    ? metrics[metric]
+    : `${metrics[metric]} · ${groups[group]}`;
 }
 const monthOpen = ref(false);
 const index = computed(() => props.months.indexOf(month.value));
@@ -102,87 +133,100 @@ function move(offset: number) {
         </p>
       </div>
     </div>
-    <div class="mb-5 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex flex-wrap gap-2">
-        <UButton icon="i-lucide-plus" class="min-h-10" @click="emit('analyze')"
-          >分析を追加</UButton
-        >
-        <UButton
-          color="neutral"
-          variant="outline"
-          class="min-h-10"
-          :aria-pressed="arranging"
-          @click="arranging = !arranging"
-          >{{
-            arranging ? "完了" : "配置を編集"
-          }}</UButton
-        >
-      </div>
-      <div class="flex flex-wrap gap-1">
-        <UButton
-          v-for="(label, kind) in reports"
-          :key="kind"
-          variant="ghost"
-          class="min-h-10"
-          trailing-icon="i-lucide-arrow-up-right"
-          @click="emit('open', kind)"
-          >{{
-            label
-          }}</UButton
-        >
-      </div>
-    </div>
     <div
-      v-if="arranging || !widgets.length"
-      class="mb-4 flex flex-wrap items-center gap-2 text-sm"
+      class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-default pb-3"
     >
-      定型の指標を追加
+      <nav aria-label="ダッシュボードの切替" class="flex flex-wrap gap-1">
+        <button
+          v-for="(label, key) in boards"
+          :key="key"
+          type="button"
+          class="chobo-segment min-h-10 rounded-lg px-2 text-sm sm:px-4"
+          :aria-pressed="board === key"
+          @click="board = key"
+        >
+          {{ label }}
+        </button>
+      </nav>
+      <UButton
+        icon="i-lucide-plus"
+        class="min-h-10"
+        :aria-expanded="adding"
+        @click="adding = !adding"
+        >ウィジェットを追加</UButton
+      >
+    </div>
+    <div v-if="adding" class="mb-5 flex flex-wrap items-center gap-2">
+      <UButton @click="emit('analyze')">取引・分析から作成</UButton>
       <UButton
         v-for="(label, kind) in templates"
         :key="kind"
-        variant="soft"
-        @click="emit('add', kind)"
-        >＋ {{ label }}</UButton
+        variant="outline"
+        color="neutral"
+        @click="
+          emit('add', kind);
+          adding = false;
+        "
+        >{{
+          label
+        }}</UButton
       >
     </div>
-    <div class="flex flex-wrap gap-x-8 gap-y-2">
+    <p v-if="!widgets.length" class="py-10 text-center text-muted">
+      ウィジェットを追加して表示を始めましょう。
+    </p>
+    <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
       <article
         v-for="(widget, index) in widgets"
         :key="widget.id"
-        class="min-w-0 border-t border-accented py-5 tabular-nums"
-        :class="
-          widget.kind === 'query'
-            ? 'grow basis-full lg:basis-[45%]'
-            : 'grow basis-full sm:basis-[28%]'
-        "
+        class="flex min-w-0 flex-col rounded-2xl border border-default bg-default p-5 tabular-nums"
       >
-        <div v-if="arranging" class="mb-4 flex flex-wrap items-center gap-1">
+        <header
+          class="mb-4 flex items-center justify-between gap-2 border-b border-default pb-3"
+        >
+          <h3 class="font-semibold text-highlighted">{{ title(widget) }}</h3>
           <UButton
-            icon="i-lucide-arrow-up"
+            variant="ghost"
+            color="neutral"
+            icon="i-lucide-settings"
+            :aria-expanded="editing === widget.id"
+            @click="editing = editing === widget.id ? undefined : widget.id"
+            >{{
+              editing === widget.id ? "完了" : "編集"
+            }}</UButton
+          >
+        </header>
+        <div
+          v-if="editing === widget.id"
+          class="mb-4 flex flex-wrap items-center gap-2"
+        >
+          <UButton
             variant="outline"
-            :aria-label="`${title(widget)}を前へ`"
-            :disabled="!index"
+            :disabled="index === 0"
             @click="emit('move', index, -1)"
-          />
+            >前へ</UButton
+          >
           <UButton
-            icon="i-lucide-arrow-down"
             variant="outline"
-            :aria-label="`${title(widget)}を後ろへ`"
             :disabled="index === widgets.length - 1"
             @click="emit('move', index, 1)"
-          />
-          <UButton
-            color="error"
-            variant="ghost"
-            :aria-label="`${title(widget)}を削除`"
-            @click="widgets.splice(index, 1)"
+            >後ろへ</UButton
+          >
+          <UButton color="error" variant="ghost" @click="emit('remove', index)"
             >削除</UButton
           >
           <select
             v-if="widget.kind !== 'query'"
-            v-model="widget.kind"
+            :value="widget.kind"
+            @change="
+              emit(
+                'changeTemplate',
+                index,
+                ($event.target as HTMLSelectElement).value as Template,
+              )
+            "
             aria-label="定型指標"
-            class="min-h-10 rounded border border-default bg-default px-2 text-sm"
+            class="w-full min-h-10 rounded-lg border border-default bg-default px-2 text-sm"
           >
             <option
               v-for="(label, kind) in templates"
@@ -192,6 +236,9 @@ function move(offset: number) {
               {{ label }}
             </option>
           </select>
+          <UButton v-else variant="soft" @click="emit('analyze', widget)"
+            >条件・グラフを編集</UButton
+          >
         </div>
         <template v-if="widget.kind === 'query'">
           <SavedQuery
@@ -206,18 +253,17 @@ function move(offset: number) {
             "
           />
           <UButton
-            class="mt-3 min-h-10"
+            class="mt-auto min-h-10 self-start pt-4"
             variant="link"
             trailing-icon="i-lucide-arrow-right"
             @click="emit('analyze', widget)"
-            >条件を編集・明細を見る</UButton
+            >明細を見る</UButton
           >
         </template>
         <template v-else>
-          <h3 class="font-semibold">
-            {{ templates[widget.kind] }}
-            <span class="text-xs font-normal text-muted">{{ month }}</span>
-          </h3>
+          <p class="text-xs text-muted">
+            {{ month }}{{ report(widget.kind) === "balance" ? " 月末" : "" }}
+          </p>
           <template v-if="widget.kind === 'overview'">
             <template v-if="data.summary">
               <AnimatedYen class="amount" signed :value="data.summary.net" />
@@ -259,7 +305,7 @@ function move(offset: number) {
               {{ formatYen(data.balance.liabilities) }}
             </p>
           </template>
-          <template v-else>
+          <template v-else-if="widget.kind === 'cash'">
             <AnimatedYen
               v-if="data.cashChange !== null"
               class="amount"
@@ -285,6 +331,35 @@ function move(offset: number) {
               期首残高と対象口座間の振替を除く
             </p>
           </template>
+          <template v-else>
+            <dl
+              v-if="lists[widget.kind].length"
+              class="mt-3 max-h-64 divide-y divide-default overflow-auto text-sm"
+            >
+              <div
+                v-for="entry in lists[widget.kind]"
+                :key="entry.name"
+                class="flex justify-between gap-3 py-3"
+              >
+                <dt class="break-all">
+                  {{ entry.name ? labels(entry.name) : "配分不可（取引全体）" }}
+                </dt>
+                <dd class="break-all text-right font-semibold">
+                  {{ formatYen(entry.amount) }}
+                </dd>
+              </div>
+            </dl>
+            <p v-else class="py-4 text-sm text-muted">
+              該当する項目がありません。
+            </p>
+          </template>
+          <UButton
+            class="mt-auto min-h-10 self-start pt-4"
+            variant="link"
+            trailing-icon="i-lucide-arrow-right"
+            @click="emit('open', report(widget.kind))"
+            >{{ reports[report(widget.kind)] }}の詳細を見る</UButton
+          >
         </template>
       </article>
     </div>
