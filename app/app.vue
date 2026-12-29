@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useDashboard, type Widget } from "./composables/useDashboard";
 import { useJournalFiles } from "./composables/useJournalFiles";
 import {
   accountLabel,
@@ -12,7 +13,6 @@ import { demoLedger } from "./utils/demo";
 import {
   compactYen,
   formatYen,
-  matchesTransactionCategories,
   selectedCategoryAmounts,
   type Transaction,
   totals,
@@ -28,8 +28,15 @@ import {
   singleMonth,
   within,
 } from "./utils/period";
+import {
+  canShare,
+  type Display,
+  type FlowFilter,
+  type Query,
+  selectRows,
+  summarize,
+} from "./utils/query";
 
-import { matchesSearchTerms } from "./utils/search";
 import {
   balances,
   cashFlow,
@@ -41,9 +48,8 @@ import {
 
 type View = "home" | "balance" | "cash" | "overview" | "transactions";
 const views = [
-  { id: "home", label: "振り返り", icon: "i-lucide-house" },
-  { id: "balance", label: "資産", icon: "i-lucide-scale" },
-  { id: "transactions", label: "取引", icon: "i-lucide-list" },
+  { id: "home", label: "ダッシュボード", icon: "i-lucide-house" },
+  { id: "transactions", label: "取引・分析", icon: "i-lucide-list" },
 ] as const;
 const reportNames = {
   overview: "収支",
@@ -103,7 +109,7 @@ const {
 );
 const view = ref<View>("home");
 const primaryView = computed(() =>
-  view.value === "overview" || view.value === "cash" ? "home" : view.value,
+  view.value === "transactions" ? "transactions" : "home",
 );
 const pageIndex = computed(() =>
   views.findIndex((tab) => tab.id === primaryView.value),
@@ -111,8 +117,8 @@ const pageIndex = computed(() =>
 const homeMonth = ref("");
 const reportTab = ref<"overview" | "analysis">("overview");
 const reportTitle = computed(() => {
-  if (view.value === "home") return "振り返り";
-  if (view.value === "transactions") return "取引一覧";
+  if (view.value === "home") return "ダッシュボード";
+  if (view.value === "transactions") return "取引・分析";
   return `${reportNames[view.value]}の${reportTab.value === "overview" ? "概要" : "詳細分析"}`;
 });
 const limits = computed(() => defaults(rows.value));
@@ -142,15 +148,27 @@ const drillRange = ref<Range>();
 const activeRange = computed(() => drillRange.value ?? range.value);
 const selectedSources = ref<string[] | null>(null);
 const categoryFilter = ref<string[] | null>(null);
-const categorySelection = computed(() =>
-  categoryFilter.value === null ? null : new Set(categoryFilter.value),
-);
+const {
+  widgets,
+  reset: resetDashboard,
+  editingId,
+  save,
+  move,
+} = useDashboard();
+const flowFilter = ref<FlowFilter>("all");
+const display = ref<Display>({
+  metric: "expense",
+  group: "month",
+  chart: "bar",
+});
+const followMonth = ref(false);
 const searchTerms = ref<string[]>([]);
 const searchReset = ref(0);
 const selectedMerchant = ref("");
 const unclassified = ref(false);
 const page = ref(1);
 const pageSize = 30;
+const transactionHeading = ref<HTMLElement>();
 const sources = computed(() =>
   [...new Set(rows.value.flatMap((t) => t.sources))].sort(),
 );
@@ -161,16 +179,6 @@ const cashAccounts = computed(() =>
 const selectedCash = ref<string[]>([]);
 const detail = shallowRef<Detail & { scope: string }>();
 const detailIds = computed(() => detail.value && new Set(detail.value.ids));
-const analysis = computed(
-  () => view.value === "balance" || view.value === "cash",
-);
-const periodRows = computed(() =>
-  within(
-    rows.value,
-    activeRange.value,
-    analysis.value || detail.value ? null : selectedSources.value,
-  ),
-);
 // Keep the analysis inputs stable while the transaction filters change.
 const reportSources = computed(() =>
   origin.value ? origin.value.sources : selectedSources.value,
@@ -209,38 +217,30 @@ const priorCash = computed(() => {
 });
 const flow = computed(() => cashFlow(reportRows.value, reportCash.value));
 const transactionCategories = computed(() =>
-  transactionCategoryOptions(
-    detailIds.value
-      ? rows.value.filter((t) => detailIds.value?.has(t.id))
-      : periodRows.value,
-  ),
+  transactionCategoryOptions(rows.value),
 );
-const filteredTransactions = computed(() => {
-  const base = periodRows.value;
-  return base
-    .filter(
-      (t) =>
-        (!detailIds.value || detailIds.value.has(t.id)) &&
-        (!selectedMerchant.value || t.merchant === selectedMerchant.value) &&
-        matchesTransactionCategories(t, categorySelection.value) &&
-        (!unclassified.value || t.uncategorized) &&
-        (!searchTerms.value.length ||
-          matchesSearchTerms(
-            [
-              t.date,
-              t.description,
-              ...t.postings.map((p) => p.account),
-              t.income,
-              t.expense,
-              ...t.postings.map((p) => p.amount),
-            ].join(" "),
-            searchTerms.value,
-            "all",
-          )),
-    )
-    .slice()
-    .reverse();
-});
+const merchantOptions = computed(
+  () => new Map(rows.value.map((t) => [t.merchant, t.description])),
+);
+const query = computed<Query>(() => ({
+  range: activeRange.value,
+  sources: detail.value ? null : selectedSources.value,
+  categories: categoryFilter.value,
+  flow: flowFilter.value,
+  merchant: selectedMerchant.value,
+  unclassified: unclassified.value,
+  terms: searchTerms.value,
+}));
+const resultRows = computed(() =>
+  selectRows(rows.value, query.value, detailIds.value),
+);
+const categorySelection = computed(() => resultRows.value.selection);
+const filteredTransactions = computed(() =>
+  resultRows.value.matches.slice().reverse(),
+);
+const result = computed(() =>
+  summarize(resultRows.value, activeRange.value, display.value),
+);
 const pages = computed(() =>
   Math.max(1, Math.ceil(filteredTransactions.value.length / pageSize)),
 );
@@ -269,6 +269,7 @@ watch(
     activeRange,
     selectedSources,
     categoryFilter,
+    flowFilter,
     searchTerms,
     selectedMerchant,
     unclassified,
@@ -315,6 +316,8 @@ onBeforeUnmount(() =>
 );
 function setData(data: Transaction[], name: string, isDemo: boolean) {
   rows.value = data;
+  editingId.value = undefined;
+  flowFilter.value = "all";
   origin.value = undefined;
   selectedCash.value = cashAccounts.value.filter(defaultCash);
   detail.value = undefined;
@@ -343,6 +346,7 @@ function clear() {
   clearDisplay();
 }
 function clearDisplay() {
+  resetDashboard();
   origin.value = undefined;
   fileMenuOpen.value = false;
   priorRange.value = undefined;
@@ -386,28 +390,57 @@ async function loadFile(event: Event) {
 }
 function selectPage(next: (typeof views)[number]["id"]) {
   if (view.value === next) return;
-  if (next === "balance") return openReport("balance");
-  if (next === "transactions") {
-    if (view.value === "home" || view.value === "balance") {
-      range.value = singleMonth(
-        view.value === "balance" ? end.value : homeMonth.value,
-      );
-    }
-    if (view.value !== "overview") selectedSources.value = null;
-    priorRange.value = undefined;
-  }
-  navigate(next);
+  if (next === "transactions") openAnalysis();
+  else navigate("home");
 }
-
-function reviewCategory(category: string, month: string) {
-  range.value = singleMonth(month);
+function openAnalysis(widget?: Widget) {
+  navigate("transactions");
+  const saved = widget?.kind === "query" ? widget : undefined;
+  editingId.value = saved?.id;
   priorRange.value = undefined;
-  selectedSources.value = null;
-  openTransactions({ category });
+  const q = saved?.query;
+  followMonth.value = saved?.followMonth ?? false;
+  range.value = followMonth.value
+    ? singleMonth(homeMonth.value)
+    : q && !q.range.all
+      ? { ...q.range }
+      : limits.value.all;
+  selectedSources.value = q?.sources?.slice() ?? null;
+  categoryFilter.value = q?.categories?.slice() ?? null;
+  searchTerms.value = q?.terms.slice() ?? [];
+  unclassified.value = q?.unclassified ?? false;
+  selectedMerchant.value = q?.merchant ?? "";
+  flowFilter.value = q?.flow ?? "all";
+  display.value = saved
+    ? { ...saved.display }
+    : { metric: "expense", group: "month", chart: "bar" };
 }
-
+function saveAnalysis() {
+  const q = query.value;
+  save({
+    kind: "query",
+    followMonth: followMonth.value,
+    display: { ...display.value },
+    query: {
+      ...q,
+      range: { ...q.range },
+      sources: q.sources?.slice() ?? null,
+      categories: q.categories?.slice() ?? null,
+      terms: q.terms.slice(),
+    },
+  });
+  navigate("home");
+}
+function applyPeriod() {
+  priorRange.value = undefined;
+  if (view.value === "transactions" && !detail.value) {
+    followMonth.value = false;
+    return;
+  }
+  resetFilters();
+}
 function navigate(next: View) {
-  if (view.value === next) return;
+  editingId.value = undefined;
   origin.value = undefined;
   resetFilters();
   view.value = next;
@@ -459,6 +492,7 @@ function resetFilters(
 ) {
   detail.value = undefined;
   drillRange.value = undefined;
+  flowFilter.value = "all";
   selectedMerchant.value = opts.merchant ?? "";
   categoryFilter.value = opts.category ? [`expense:${opts.category}`] : null;
   unclassified.value = opts.unclassified ?? false;
@@ -470,7 +504,11 @@ function resetFilters(
 function openTransactions(
   opts: { merchant?: string; category?: string; unclassified?: boolean } = {},
 ) {
-  if (view.value !== "transactions") origin.value = captureReport();
+  if (view.value !== "transactions") {
+    origin.value = captureReport();
+    followMonth.value = false;
+    display.value = { metric: "count", group: "month", chart: "bar" };
+  }
   resetFilters(opts);
   view.value = "transactions";
 }
@@ -505,9 +543,7 @@ function toggle(id: number) {
             :aria-label="`${origin.title}に戻る`"
             @click="returnToReport"
           >
-            <span class="hidden min-[380px]:inline">{{
-              origin.view === "home" ? "振り返りに戻る" : "分析に戻る"
-            }}</span>
+            <span class="hidden min-[380px]:inline">分析に戻る</span>
           </UButton>
           <div v-else class="flex shrink-0 items-center gap-2 sm:gap-3">
             <div
@@ -527,7 +563,7 @@ function toggle(id: number) {
           <nav
             v-if="loaded"
             aria-label="ダッシュボード画面"
-            class="chobo-page-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-default bg-default pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.07)] lg:relative lg:inset-auto lg:z-auto lg:min-w-0 lg:flex-1 lg:w-full lg:max-w-[39rem] lg:justify-self-center lg:rounded-xl lg:border-0 lg:bg-transparent lg:pb-0 lg:shadow-none"
+            class="chobo-page-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-2 border-t border-default bg-default pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.07)] lg:relative lg:inset-auto lg:z-auto lg:min-w-0 lg:flex-1 lg:w-full lg:max-w-[39rem] lg:justify-self-center lg:rounded-xl lg:border-0 lg:bg-transparent lg:pb-0 lg:shadow-none"
             :style="{ '--page-index': pageIndex }"
           >
             <button
@@ -728,7 +764,7 @@ function toggle(id: number) {
               お金の流れを、ひと目で。
             </h2>
             <p class="mt-3 text-sm leading-7 text-muted">
-              hledgerの帳簿から毎月の収支を振り返り、資産や取引を確認できます。
+              hledgerの帳簿から毎月の収支をダッシュボード、資産や取引を確認できます。
             </p>
           </div>
           <UCard>
@@ -799,7 +835,7 @@ function toggle(id: number) {
               @click="navigate('home')"
             >
               <UIcon name="i-lucide-arrow-left" />
-              {{ homeMonth }} の振り返りに戻る
+              {{ homeMonth }} のダッシュボードに戻る
             </button>
             <div>
               <nav
@@ -831,9 +867,9 @@ function toggle(id: number) {
           </div>
           <h2
             v-else-if="view === 'transactions'"
-            class="text-3xl font-semibold tracking-tight text-highlighted"
+            class="text-xl sm:text-3xl font-semibold tracking-tight text-highlighted"
           >
-            取引一覧
+            {{ editingId ? "ウィジェットの編集" : "取引・分析" }}
           </h2>
           <HomeDashboard
             v-if="view === 'home'"
@@ -842,7 +878,10 @@ function toggle(id: number) {
             :months="monthKeys(limits.all)"
             :cash-accounts="cashAccounts"
             @open="openReport"
-            @category="reviewCategory"
+            v-model:widgets="widgets"
+            @move="move"
+            @analyze="openAnalysis"
+            @add="save({ kind: $event })"
           />
           <PeriodFilter
             v-if="view !== 'home' && limits.latest"
@@ -857,10 +896,7 @@ function toggle(id: number) {
             :cash-accounts="cashAccounts"
             :detail="detail"
             :active="activeRange"
-            @apply="
-              priorRange = undefined;
-              resetFilters();
-            "
+            @apply="applyPeriod"
           />
           <UButton
             v-if="
@@ -1064,15 +1100,21 @@ function toggle(id: number) {
           <section
             v-if="view === 'transactions'"
             class="space-y-4"
-            aria-label="取引一覧"
+            aria-label="取引・分析"
           >
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <p class="text-xs text-muted">
-                {{ filteredTransactions.length }}件 · 選択して仕訳を展開
-              </p>
+              <button
+                class="inline-flex min-h-9 items-center gap-1 text-sm font-semibold text-primary hover:underline"
+                type="button"
+                @click="transactionHeading?.focus()"
+              >
+                明細 {{ filteredTransactions.length }}件へ
+                <UIcon name="i-lucide-arrow-down" />
+              </button>
               <UButton
                 v-if="
                   detail ||
+                  flowFilter !== 'all' ||
                   selectedMerchant ||
                   categoryFilter !== null ||
                   unclassified ||
@@ -1091,33 +1133,126 @@ function toggle(id: number) {
                 >対象口座 {{ detail.scope }}</span
               >
             </p>
-            <div v-if="selectedMerchant" class="text-sm text-muted">
-              取引先:
-              {{
-                rows.find((t) => t.merchant === selectedMerchant)?.description
-              }}
-            </div>
-            <div class="grid items-start gap-3 sm:grid-cols-2">
-              <SearchTerms
-                :key="searchReset"
-                id="transaction-search"
-                v-model="searchTerms"
-                label="取引を検索"
-                placeholder="取引先・日付・勘定科目・金額"
-                mode="all"
-              />
+            <div
+              class="grid grid-cols-2 items-start gap-3 lg:grid-cols-[1fr_1fr_1fr_1.4fr_auto]"
+            >
+              <label class="grid gap-1 text-xs text-muted"
+                >取引種別
+                <select
+                  aria-label="取引種別"
+                  v-model="flowFilter"
+                  class="h-11 w-full rounded-lg border border-default bg-default px-2 text-sm text-default"
+                  @change="
+                    flowFilter !== 'all' &&
+                      (display.metric === 'expense' ||
+                        display.metric === 'income') &&
+                      (display.metric = flowFilter)
+                  "
+                >
+                  <option value="all">すべて</option>
+                  <option value="expense">支出のみ</option>
+                  <option value="income">収入のみ</option>
+                </select>
+              </label>
               <CategoryMultiSelect
                 v-model="categoryFilter"
                 :options="transactionCategories"
+                quick-pick
               />
+              <label class="grid min-w-0 gap-1 text-xs text-muted"
+                >取引先
+                <select
+                  aria-label="取引先"
+                  v-model="selectedMerchant"
+                  class="h-11 w-full min-w-0 rounded-lg border border-default bg-default px-2 text-sm text-default"
+                >
+                  <option value="">すべての取引先</option>
+                  <option
+                    v-if="
+                      selectedMerchant && !merchantOptions.has(selectedMerchant)
+                    "
+                    :value="selectedMerchant"
+                  >
+                    {{ selectedMerchant }}（記録なし）
+                  </option>
+                  <option
+                    v-for="[ key, label ] in merchantOptions"
+                    :key="key"
+                    :value="key"
+                  >
+                    {{ label }}
+                  </option>
+                </select>
+              </label>
+              <label
+                class="flex min-h-11 items-center gap-2 self-end text-sm lg:order-last"
+                ><input
+                  v-model="unclassified"
+                  type="checkbox"
+                  class="size-4 accent-primary"
+                >未分類だけ</label
+              >
+              <div class="col-span-2 min-w-0 lg:col-span-1">
+                <SearchTerms
+                  :key="searchReset"
+                  id="transaction-search"
+                  v-model="searchTerms"
+                  label="取引を検索"
+                  placeholder="取引先・日付・勘定科目・金額"
+                  mode="all"
+                />
+              </div>
             </div>
-            <label class="flex items-center gap-2 text-sm"
-              ><input
-                v-model="unclassified"
-                type="checkbox"
-                class="size-4 accent-primary"
-              >未分類だけ</label
-            >
+            <div v-if="!detail" class="space-y-4 border-y border-accented py-4">
+              <QueryControls
+                v-model="display"
+                :shareable="canShare(result.points)"
+              />
+              <QueryResult :display="display" :result="result" />
+              <p class="text-xs leading-relaxed text-muted">
+                件数は取引ごとに1件。金額は選択した収入・支出の仕訳だけを集計します。
+              </p>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  v-if="
+                    activeRange.start === homeMonth &&
+                    activeRange.end === homeMonth
+                  "
+                  class="flex items-center gap-2 text-sm"
+                >
+                  <input
+                    type="checkbox"
+                    v-model="followMonth"
+                    class="size-4 accent-primary"
+                  >ダッシュボードの表示月に連動
+                </label>
+                <UButton
+                  class="min-h-11"
+                  icon="i-lucide-plus"
+                  :disabled="
+                    result.total === null ||
+                    (display.chart === 'pie' && !canShare(result.points))
+                  "
+                  @click="saveAnalysis"
+                  >{{
+                    editingId ? "ウィジェットを更新" : "ダッシュボードに追加"
+                  }}</UButton
+                >
+                <UButton
+                  v-if="editingId"
+                  color="neutral"
+                  variant="ghost"
+                  @click="navigate('home')"
+                  >編集をキャンセル</UButton
+                >
+              </div>
+            </div>
+            <h3 ref="transactionHeading" tabindex="-1" class="report-heading">
+              取引明細
+              <span class="text-sm text-muted"
+                >{{ filteredTransactions.length }}件</span
+              >
+            </h3>
             <div class="border-y border-accented">
               <div
                 v-if="visibleTransactions.length"
@@ -1169,7 +1304,7 @@ function toggle(id: number) {
                       </p>
                       <p
                         v-if="
-                          categoryFilter !== null &&
+                          categorySelection !== null &&
                           (t.shown.expense !== t.expense ||
                             t.shown.income !== t.income ||
                             t.shown.hasIncome !== t.full.hasIncome ||
