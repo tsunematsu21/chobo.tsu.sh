@@ -92,7 +92,7 @@ export function evaluateWidget(
   for (const { line, report } of results) {
     for (const p of report.points) labels.set(p.key, p.label);
     for (const s of report.series) axes.set(s.key, s.label);
-    for (const note of report.notes) notes.add(`${line.id} · ${note}`);
+    for (const note of report.notes) notes.add(`${lineName(line)} · ${note}`);
   }
   const keys = [...labels.keys()];
   const totals: (Cell & {
@@ -121,7 +121,7 @@ export function evaluateWidget(
     sources: string[],
     cell: (key?: string, axis?: string) => Cell,
   ) {
-    const label = `${id} · ${name}`;
+    const label = name;
     totals.push({ key: id, label, unit, sources, ...cell() });
     function column(axis?: string) {
       const cells = keys.map((key) => cell(key, axis));
@@ -143,13 +143,9 @@ export function evaluateWidget(
   }
   for (const { line, unit } of results) {
     if (!line.visible) continue;
-    append(
-      line.id,
-      `${lineName(line)} · ${line.scope.method === "running" ? "期末累計" : methods[line.scope.method]}`,
-      unit,
-      [line.id],
-      (key, axis) => ({ value: read(line.id, key, axis) }),
-    );
+    append(line.id, lineName(line), unit, [line.id], (key, axis) => ({
+      value: read(line.id, key, axis),
+    }));
   }
   for (const f of config.formulas) {
     if (!f.visible) continue;
@@ -166,7 +162,7 @@ export function evaluateWidget(
     const unit = f.op === "ratio" || f.op === "savings" ? "%" : a.unit;
     append(
       f.id,
-      `${f.name} (${expression(f)})`,
+      f.name.trim() || "計算式",
       unit,
       [...new Set([f.left, f.right])],
       (key, axis) =>

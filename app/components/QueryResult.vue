@@ -8,6 +8,7 @@ const props = defineProps<{
   config: Definition;
   selected?: Drill;
   large?: boolean;
+  showNotes?: boolean;
 }>();
 const emit = defineEmits<{ drill: [key?: Drill] }>();
 const reason = computed(() => props.result.reason(props.config.chart));
@@ -66,9 +67,15 @@ const step = computed(() =>
       </button>
     </div>
     <p v-if="reason" class="text-xs text-muted">{{ reason }}</p>
-    <p v-for="note in result.notes" :key="note" class="mt-1 text-xs text-muted">
-      {{ note }}
-    </p>
+    <details
+      v-if="showNotes && result.notes.length"
+      class="mt-3 text-xs text-muted"
+    >
+      <summary class="cursor-pointer py-1">集計について</summary>
+      <ul class="list-disc pl-5 space-y-1">
+        <li v-for="note in result.notes" :key="note">{{ note }}</li>
+      </ul>
+    </details>
     <template v-if="chart !== 'number' && result.points.length">
       <QueryBars
         v-if="chart === 'bar'"

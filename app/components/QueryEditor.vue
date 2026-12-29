@@ -322,6 +322,7 @@ function toggle(id: number) {
           v-else
           :result="result"
           :config="config"
+          show-notes
           @drill="drill"
         />
         <p

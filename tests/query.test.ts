@@ -525,3 +525,23 @@ it("does not create phantom account columns or include unrelated evidence when h
     ),
   ).toBe(true);
 });
+
+it("uses human-readable result labels without exposing formula references or losing calculation notes", () => {
+  const c = comparison("difference");
+  for (const line of c.lines) line.visible = true;
+  const result = evaluateWidget(demo, all.range, c);
+  expect(result.totals.map(({ key, label }) => [key, label])).toEqual([
+    ["A", "収入"],
+    ["B", "支出"],
+    ["C", "差引収支"],
+  ]);
+  expect(result.series.map((s) => s.label)).toEqual([
+    "収入",
+    "支出",
+    "差引収支",
+  ]);
+  const cash = evaluateWidget(demo, all.range, preset("cash"));
+  expect(cash.notes).toContain("現預金 · 対象内振替は増減ゼロ");
+  expect(cash.notes.every((note) => !note.startsWith("A ·"))).toBe(true);
+  expect(cash.totals[0]?.value).toBe(908200);
+});

@@ -5,7 +5,7 @@ import type { Drill } from "../utils/explore";
 import type { Transaction } from "../utils/ledger";
 import type { Range } from "../utils/period";
 import { rangeLabel } from "../utils/period";
-import { describe, evaluateWidget } from "../utils/series";
+import { evaluateWidget } from "../utils/series";
 
 const props = defineProps<{
   widget: Widget;
@@ -21,10 +21,7 @@ const result = computed(() =>
 const summary = computed(() => rangeLabel(props.range));
 </script>
 <template>
-  <p
-    :title="describe(widget, range, options)"
-    class="mb-3 text-xs text-muted break-all leading-relaxed"
-  >
+  <p class="mb-3 text-xs text-muted break-all leading-relaxed">
     {{ summary }}
   </p>
   <QueryResult

@@ -186,15 +186,19 @@ function menu(widget: Widget, i: number) {
           ><UButton
             color="neutral"
             variant="ghost"
+            class="min-h-10"
             @click="emit('finish', true)"
             >キャンセル</UButton
-          ><UButton @click="emit('finish', false)">完了</UButton></template
+          ><UButton class="min-h-10" @click="emit('finish', false)"
+            >完了</UButton
+          ></template
         >
         <UButton
           v-else
           color="neutral"
           variant="outline"
           icon="i-lucide-pencil"
+          class="min-h-10"
           @click="emit('begin')"
           >ダッシュボードを編集</UButton
         >
