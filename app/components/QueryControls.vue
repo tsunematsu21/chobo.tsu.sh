@@ -61,7 +61,7 @@ function bound(key: "min" | "max", event: Event) {
 </script>
 <template>
   <div class="space-y-4 min-w-0">
-    <div class="space-y-1">
+    <div class="space-y-1" data-filter-field="accounts">
       <p class="text-sm">{{ flow ? "入出金を測る口座" : "勘定科目" }}</p>
       <USelectMenu
         v-model="selection"
@@ -77,7 +77,7 @@ function bound(key: "min" | "max", event: Event) {
       <div class="flex flex-wrap gap-1">
         <button
           type="button"
-          class="max-w-full break-all bg-elevated rounded-md px-2 py-1 text-xs"
+          class="min-h-9 max-w-full break-all bg-elevated rounded-md px-2 py-1 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
           v-for="a in selection"
           :key="a"
           :title="a"
@@ -95,7 +95,11 @@ function bound(key: "min" | "max", event: Event) {
         }}
       </p>
     </div>
-    <UFormField label="取引先" class="grid gap-1 text-sm">
+    <UFormField
+      label="取引先"
+      class="grid gap-1 text-sm"
+      data-filter-field="merchants"
+    >
       <USelectMenu
         v-model="query.merchants"
         :items="merchants"
@@ -119,10 +123,13 @@ function bound(key: "min" | "max", event: Event) {
             flow ? "口座範囲の取引ごとの増減" : "仕訳行ごとの金額"
           }}（絶対値・円）
         </p>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2" data-filter-field="minMax">
           <UInput
             type="number"
             :min="0"
+            class="min-w-0 flex-1"
+            autocomplete="off"
+            inputmode="numeric"
             aria-label="下限"
             placeholder="下限"
             :model-value="query.min"
@@ -130,32 +137,50 @@ function bound(key: "min" | "max", event: Event) {
           />〜<UInput
             type="number"
             :min="0"
+            class="min-w-0 flex-1"
+            autocomplete="off"
+            inputmode="numeric"
             aria-label="上限"
             placeholder="上限"
             :model-value="query.max"
             @input="bound('max', $event)"
           />
         </div>
-        <SearchTerms
-          :id="`memo-${lineId}`"
-          v-model="query.terms"
-          mode="all"
-          label="摘要にすべて含む"
-          placeholder="語句を追加"
-        />
-        <USelectMenu
-          v-model="query.sources"
-          :items="sources"
-          value-key="value"
-          multiple
-          aria-label="支払・入金元"
-          placeholder="すべての支払・入金元"
-          class="w-full min-h-10"
-        />
-        <p class="text-xs text-muted">
-          支払・入金元を含む取引から、上の対象科目だけを集計します。
-        </p>
-        <UCheckbox v-model="query.unclassified" label="未分類の取引のみ" />
+        <div data-filter-field="terms">
+          <SearchTerms
+            :id="`memo-${lineId}`"
+            v-model="query.terms"
+            mode="all"
+            label="摘要にすべて含む"
+            placeholder="語句を追加"
+          />
+        </div>
+        <div data-filter-field="sources" class="space-y-1">
+          <p class="text-sm">支払・入金元</p>
+          <USelectMenu
+            v-model="query.sources"
+            :items="sources"
+            value-key="value"
+            multiple
+            aria-label="支払・入金元"
+            placeholder="すべての支払・入金元"
+            class="w-full min-h-10"
+          />
+          <p class="text-xs text-muted">
+            {{
+              filterOnly
+                ? "選んだ支払・入金元を含む取引を表示します。"
+                : "支払・入金元を含む取引から、上の対象科目だけを集計します。"
+            }}
+          </p>
+        </div>
+        <div data-filter-field="unclassified">
+          <UCheckbox
+            v-model="query.unclassified"
+            label="未分類の取引のみ"
+            class="min-h-10 items-center"
+          />
+        </div>
       </div>
     </details>
     <div v-if="!filterOnly" class="border-t border-default pt-4 space-y-2">

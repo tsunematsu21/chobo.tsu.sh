@@ -4,6 +4,11 @@ import { paths, preset, sourceLine } from "../utils/explore";
 import type { Transaction } from "../utils/ledger";
 import { defaults, type Range, rangeLabel } from "../utils/period";
 import { evaluateWidget } from "../utils/series";
+import {
+  activeTransactionFilters,
+  clearTransactionFilter,
+  type FilterField,
+} from "../utils/transaction-filters";
 
 const props = defineProps<{
   rows: Transaction[];
@@ -14,9 +19,29 @@ const props = defineProps<{
 const emit = defineEmits<{ back: []; clear: [] }>();
 const scope = ref(sourceLine("A", "all").scope);
 const period = ref({ ...props.period });
-const showFilters = ref(true);
+const wideMedia = import.meta.client
+  ? window.matchMedia("(min-width: 64rem)")
+  : undefined;
+const wide = ref(wideMedia?.matches ?? true);
+const showFilters = ref(wide.value);
+function updateWidth(event: MediaQueryListEvent) {
+  wide.value = event.matches;
+}
+onMounted(() => wideMedia?.addEventListener("change", updateWidth));
+onBeforeUnmount(() => wideMedia?.removeEventListener("change", updateWidth));
+const filterPanel = ref<HTMLElement>();
 const limits = computed(() => defaults(props.rows));
 const options = computed(() => paths(props.rows));
+const merchants = computed(
+  () => new Map(props.rows.map((row) => [row.merchant, row.description])),
+);
+const activeFilters = computed(() =>
+  activeTransactionFilters(
+    scope.value,
+    period.value,
+    (key) => merchants.value.get(key) ?? key,
+  ),
+);
 const definition = computed(() => {
   const config = preset("all", "none", "number");
   const line = config.lines[0];
@@ -77,7 +102,50 @@ const invalid = computed(
 );
 function reset() {
   scope.value = sourceLine("A", "all").scope;
-  period.value = { ...props.period };
+  period.value = { ...limits.value.all };
+  focusResults();
+}
+function focusResults() {
+  void nextTick(() =>
+    document
+      .getElementById("transaction-results-title")
+      ?.focus({ preventScroll: true }),
+  );
+}
+function removeFilter(field: FilterField) {
+  if (field === "period") period.value = { ...limits.value.all };
+  else scope.value = clearTransactionFilter(scope.value, field);
+  focusResults();
+}
+function toggleFilters() {
+  showFilters.value = !showFilters.value;
+  void nextTick(() =>
+    document
+      .getElementById("transaction-filter-toggle")
+      ?.focus({ preventScroll: true }),
+  );
+}
+function editFilter(field: FilterField) {
+  showFilters.value = true;
+  void nextTick(() => {
+    const section = filterPanel.value?.querySelector<HTMLElement>(
+      `[data-filter-field="${field}"]`,
+    );
+    if (!section) return;
+    const disclosure = section.closest("details");
+    if (disclosure) disclosure.open = true;
+    const control = section.querySelector<HTMLElement>(
+      "button, input, [role=combobox]",
+    );
+    control?.focus();
+    if (
+      field === "period" ||
+      field === "accounts" ||
+      field === "merchants" ||
+      field === "sources"
+    )
+      control?.click();
+  });
 }
 </script>
 <template>
@@ -130,6 +198,7 @@ function reset() {
     >
       <aside
         v-if="!linked"
+        ref="filterPanel"
         aria-label="絞り込み条件"
         class="min-w-0 lg:sticky lg:overflow-y-auto"
         :class="[
@@ -144,36 +213,36 @@ function reset() {
           class="flex items-center gap-1 px-3 py-2 border-b border-default"
         >
           <h3 class="min-w-0 grow text-sm font-medium">絞り込み条件</h3>
-          <UButton variant="ghost" color="neutral" size="sm" @click="reset"
-            >リセット</UButton
-          >
-          <UTooltip text="絞り込み条件を閉じる">
+          <UTooltip text="絞り込み条件を閉じる" :disabled="!wide">
             <UButton
-              size="sm"
+              id="transaction-filter-toggle"
+              class="min-h-11 min-w-11 lg:size-11 justify-center"
               variant="ghost"
               color="neutral"
               aria-label="絞り込み条件を閉じる"
               aria-controls="transaction-filters"
               :aria-expanded="true"
-              @click="showFilters = false"
+              @click="toggleFilters"
             >
               <UIcon
                 name="i-lucide-panel-left-close"
                 class="hidden size-4 lg:inline-block"
               />
               <UIcon name="i-lucide-chevron-up" class="size-4 lg:hidden" />
+              <span class="lg:hidden">閉じる</span>
             </UButton>
           </UTooltip>
         </div>
-        <UTooltip v-else text="絞り込み条件を開く">
+        <UTooltip v-else text="絞り込み条件を開く" :disabled="!wide">
           <UButton
+            id="transaction-filter-toggle"
             class="min-h-11 w-full justify-center lg:w-11"
             variant="outline"
             color="neutral"
             aria-label="絞り込み条件を開く"
             aria-controls="transaction-filters"
             :aria-expanded="false"
-            @click="showFilters = true"
+            @click="toggleFilters"
           >
             <UIcon
               name="i-lucide-panel-left-open"
@@ -191,7 +260,9 @@ function reset() {
           id="transaction-filters"
           class="space-y-4 p-4"
         >
-          <PeriodFilter v-model:range="period" :limits="limits" />
+          <div data-filter-field="period">
+            <PeriodFilter v-model:range="period" :limits="limits" />
+          </div>
           <QueryControls
             v-model="scope"
             line-id="transaction-list"
@@ -211,7 +282,12 @@ function reset() {
         "
       >
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-base font-medium" aria-live="polite">
+          <h3
+            id="transaction-results-title"
+            tabindex="-1"
+            class="text-base font-medium scroll-mt-36"
+            aria-live="polite"
+          >
             {{
               invalid
                 ? "取引明細"
@@ -236,7 +312,14 @@ function reset() {
             >
           </fieldset>
         </div>
-        <p v-if="invalid" class="text-sm text-warning">
+        <ActiveTransactionFilters
+          v-if="!linked"
+          :filters="activeFilters"
+          @edit="editFilter"
+          @remove="removeFilter"
+          @reset="reset"
+        />
+        <p v-if="invalid" role="alert" class="text-sm text-warning">
           金額の下限は上限以下にしてください。
         </p>
         <template v-else>
@@ -244,7 +327,7 @@ function reset() {
             {{ result.evidence(linked.drill) }}
           </p>
           <p v-else class="text-xs text-muted">
-            {{ rangeLabel(period) }} · 仕訳全体の借方計
+            <span v-if="period.all">全期間 · </span>仕訳全体の借方計
           </p>
           <p
             v-if="
