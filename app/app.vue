@@ -290,7 +290,7 @@ function navigate(next: View) {
         class="border-b border-default bg-default lg:sticky lg:top-0 lg:z-30 lg:h-[4.5rem]"
       >
         <div
-          class="mx-auto flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 sm:gap-3 sm:px-8 sm:py-4 lg:h-full lg:flex-nowrap lg:py-0"
+          class="mx-auto flex flex-wrap items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-8 sm:py-4 lg:h-full lg:flex-nowrap lg:py-0"
           :class="
             loaded
               ? 'max-w-[100rem] lg:grid lg:grid-cols-[minmax(max-content,1fr)_minmax(0,3.5fr)_minmax(max-content,1fr)]'
@@ -299,7 +299,7 @@ function navigate(next: View) {
         >
           <div class="flex shrink-0 items-center gap-2 sm:gap-3">
             <div
-              class="hidden size-8 min-[380px]:grid place-items-center rounded-lg bg-primary/10 text-primary sm:size-10 sm:rounded-xl"
+              class="hidden size-8 sm:grid place-items-center rounded-lg bg-primary/10 text-primary sm:size-10 sm:rounded-xl"
             >
               <UIcon name="i-lucide-book-open" class="size-5 sm:size-6" />
             </div>
@@ -315,14 +315,14 @@ function navigate(next: View) {
           <nav
             v-if="loaded"
             aria-label="メインナビゲーション"
-            class="chobo-page-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-default bg-default pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.07)] lg:relative lg:inset-auto lg:z-auto lg:min-w-0 lg:flex-1 lg:w-full lg:max-w-[39rem] lg:justify-self-center lg:rounded-xl lg:border-0 lg:bg-transparent lg:pb-0 lg:shadow-none"
+            class="chobo-page-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-default bg-default pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.07)] lg:relative lg:inset-auto lg:z-auto lg:min-w-0 lg:flex-1 lg:w-full lg:max-w-[32rem] lg:justify-self-center lg:rounded-xl lg:border-0 lg:bg-transparent lg:pb-0 lg:shadow-none"
             :style="{ '--page-index': pageIndex }"
           >
             <button
               v-for="tab in views"
               :key="tab.id"
               type="button"
-              class="chobo-page relative z-10 mx-0.5 my-1 flex flex-col items-center justify-center gap-1 whitespace-nowrap rounded-lg py-2.5 text-[10px] font-medium min-[380px]:text-[11px] lg:flex-row lg:text-xs xl:text-sm"
+              class="chobo-page relative z-10 mx-0.5 my-1 flex flex-col items-center justify-center gap-1 whitespace-nowrap rounded-lg py-2.5 text-xs font-medium lg:flex-row xl:text-sm"
               :aria-current="view === tab.id ? 'page' : undefined"
               @click="selectPage(tab.id)"
             >
@@ -330,7 +330,7 @@ function navigate(next: View) {
             </button>
           </nav>
           <div
-            class="flex shrink-0 items-center gap-1 sm:gap-2 lg:justify-self-end"
+            class="flex shrink-0 items-center gap-0.5 sm:gap-1 lg:justify-self-end"
           >
             <AliasSettings :paths="loadedPaths" />
             <ColorSchemePicker />
@@ -376,7 +376,7 @@ function navigate(next: View) {
               :content="{ align: 'end', sideOffset: 8 }"
             >
               <UButton
-                class="shrink-0 whitespace-nowrap"
+                class="min-h-11 sm:min-h-10 shrink-0 whitespace-nowrap"
                 :ui="{
                   leadingIcon: 'max-[420px]:hidden',
                   trailingIcon: 'max-[420px]:hidden',
@@ -497,7 +497,7 @@ function navigate(next: View) {
       <main
         class="mx-auto px-4 sm:px-8"
         :class="[
-          loaded ? 'chobo-loaded-content pt-3 sm:pt-5' : 'py-6 sm:py-9',
+          loaded ? 'chobo-loaded-content pt-4 sm:pt-6' : 'py-6 sm:py-9',
           loaded ? 'max-w-[100rem]' : 'max-w-7xl',
         ]"
       >
@@ -579,7 +579,7 @@ function navigate(next: View) {
             </div>
           </UCard>
         </div>
-        <div v-else class="space-y-3 sm:space-y-5">
+        <div v-else class="space-y-5 sm:space-y-6">
           <HomeDashboard
             v-if="view === 'home'"
             v-model:range="range"

@@ -230,11 +230,11 @@ function openDetails() {
       />
       <span aria-current="page">{{ readOnly ? "詳細" : "編集" }}</span>
     </nav>
-    <div class="flex flex-wrap gap-3 items-center justify-between">
+    <div class="chobo-page-heading">
       <h2
         id="analysis-title"
         tabindex="-1"
-        class="font-semibold text-xl sm:text-2xl tracking-tight scroll-mt-36 break-words"
+        class="chobo-page-title scroll-mt-36 break-words"
       >
         {{
           original
@@ -369,7 +369,7 @@ function openDetails() {
       <div v-if="!readOnly" class="border-b border-default pb-2">
         <button
           type="button"
-          class="flex w-full min-h-10 items-center justify-between gap-2 text-left text-sm font-medium"
+          class="flex w-full min-h-11 items-center justify-between gap-2 text-left text-sm font-semibold hover:text-primary"
           :aria-expanded="presetOpen"
           aria-controls="analysis-presets"
           @click="presetOpen = !presetOpen"
@@ -401,24 +401,25 @@ function openDetails() {
     </section>
     <section
       aria-label="分析結果"
-      class="min-w-0 rounded-xl border border-default bg-default space-y-4 p-4 sm:p-5"
+      class="chobo-surface min-w-0 space-y-4 p-4 sm:p-5"
     >
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h3
-          class="text-base font-medium min-w-0 leading-6 break-words text-highlighted"
-        >
+        <h3 class="chobo-section-title min-w-0 break-words">
           {{ title(config) }}
         </h3>
-        <fieldset class="flex min-w-0 flex-wrap gap-1" aria-label="表示形式">
+        <fieldset
+          class="chobo-choice-group flex min-w-0 flex-wrap gap-0.5"
+          aria-label="表示形式"
+        >
           <UButton
             v-for="(label, kind) in chartOptions"
             :key="kind"
-            :variant="config.chart === kind ? 'solid' : 'ghost'"
+            :variant="config.chart === kind ? 'soft' : 'ghost'"
             :color="config.chart === kind ? 'primary' : 'neutral'"
             :aria-pressed="config.chart === kind"
             :disabled="!!reason(kind)"
             :title="reason(kind) || label"
-            class="min-h-10 disabled:opacity-40"
+            class="min-h-11 sm:min-h-9 disabled:opacity-60"
             @click="config.chart = kind"
             >{{
               label
@@ -426,10 +427,14 @@ function openDetails() {
           >
         </fieldset>
       </div>
-      <div v-if="config.chart === 'bar'" class="flex flex-wrap gap-2">
+      <div
+        v-if="config.chart === 'bar'"
+        class="flex flex-wrap items-center gap-2"
+      >
         <USelect
           v-model="config.orientation"
           aria-label="棒の向き"
+          class="min-h-10"
           :items="[
             { label: '自動', value: 'auto' },
             { label: '縦棒', value: 'vertical' },
@@ -446,6 +451,7 @@ function openDetails() {
             :key="String(mode)"
             :aria-pressed="config.stacked === mode"
             :variant="config.stacked === mode ? 'soft' : 'ghost'"
+            class="min-h-10"
             @click="config.stacked = mode"
             >{{
               mode ? "積み上げ" : "横並び"
@@ -509,6 +515,7 @@ function openDetails() {
         </p>
         <UButton
           icon="i-lucide-list"
+          class="min-h-11 sm:min-h-10"
           variant="outline"
           color="neutral"
           :disabled="!!invalid"

@@ -9,9 +9,13 @@ import {
 } from "../utils/period";
 import { uiCopy } from "../utils/ui-copy";
 
-const props = defineProps<{
-  limits: ReturnType<typeof defaults>;
-}>();
+const props = withDefaults(
+  defineProps<{
+    limits: ReturnType<typeof defaults>;
+    showLabel?: boolean;
+  }>(),
+  { showLabel: true },
+);
 const range = defineModel<Range>("range", { required: true });
 const dialog = ref<HTMLDialogElement>();
 const draft = ref<Range>({ start: "", end: "" });
@@ -83,13 +87,14 @@ function apply() {
   <div>
     <UButton
       block
-      class="min-h-10"
+      class="min-h-10 justify-start"
       color="neutral"
       variant="outline"
       icon="i-lucide-calendar-days"
       aria-haspopup="dialog"
+      :aria-label="`期間 ${rangeLabel(range)}`"
       @click="open"
-      >期間　{{ rangeLabel(range) }}</UButton
+      >{{ showLabel ? "期間　" : "" }}{{ rangeLabel(range) }}</UButton
     >
     <dialog
       ref="dialog"

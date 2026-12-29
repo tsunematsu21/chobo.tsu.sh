@@ -155,11 +155,11 @@ function editFilter(field: FilterField) {
       label="分析に戻る"
       @back="emit('back')"
     />
-    <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="chobo-page-heading">
       <h2
         id="transactions-title"
         tabindex="-1"
-        class="text-xl sm:text-2xl font-semibold tracking-tight scroll-mt-36"
+        class="chobo-page-title scroll-mt-36"
       >
         取引一覧
       </h2>
@@ -202,7 +202,7 @@ function editFilter(field: FilterField) {
         aria-label="絞り込み条件"
         class="min-w-0 lg:sticky lg:overflow-y-auto"
         :class="[
-          showFilters ? 'rounded-xl border border-default bg-default' : '',
+          showFilters ? 'chobo-surface' : '',
           canReturn
             ? 'lg:top-36 lg:max-h-[calc(100dvh-10rem)]'
             : 'lg:top-[5.5rem] lg:max-h-[calc(100dvh-6.5rem)]',
@@ -212,7 +212,7 @@ function editFilter(field: FilterField) {
           v-if="showFilters"
           class="flex items-center gap-1 px-3 py-2 border-b border-default"
         >
-          <h3 class="min-w-0 grow text-sm font-medium">絞り込み条件</h3>
+          <h3 class="min-w-0 grow text-sm font-semibold">絞り込み条件</h3>
           <UTooltip text="絞り込み条件を閉じる" :disabled="!wide">
             <UButton
               id="transaction-filter-toggle"
@@ -274,7 +274,7 @@ function editFilter(field: FilterField) {
       </aside>
       <div
         ref="resultsTop"
-        class="min-w-0 space-y-3 rounded-xl border border-default bg-default p-4 sm:p-5"
+        class="chobo-surface min-w-0 space-y-3 p-4 sm:p-5"
         :class="
           canReturn
             ? 'scroll-mt-20 lg:scroll-mt-36'
@@ -285,7 +285,7 @@ function editFilter(field: FilterField) {
           <h3
             id="transaction-results-title"
             tabindex="-1"
-            class="text-base font-medium scroll-mt-36"
+            class="text-lg font-semibold tabular-nums tracking-tight text-highlighted scroll-mt-36"
             aria-live="polite"
           >
             {{
@@ -304,6 +304,7 @@ function editFilter(field: FilterField) {
               v-for="size in pageSizes"
               :key="size"
               size="sm"
+              class="min-h-10 sm:min-h-8"
               :variant="pageSize === size ? 'soft' : 'ghost'"
               :color="pageSize === size ? 'primary' : 'neutral'"
               :aria-pressed="pageSize === size"
@@ -343,7 +344,7 @@ function editFilter(field: FilterField) {
             該当する取引がありません。
           </p>
           <template v-else>
-            <p class="text-xs text-muted" aria-live="polite">
+            <p class="text-xs text-muted tabular-nums" aria-live="polite">
               {{ (start + 1).toLocaleString("ja-JP") }}〜{{
                 end.toLocaleString("ja-JP")
               }}件を表示

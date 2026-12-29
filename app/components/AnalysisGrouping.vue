@@ -49,14 +49,15 @@ const subgroupDisabled = computed(
   <div class="grouping-control">
     <div class="space-y-2">
       <div class="common-fields grid grid-cols-1 items-start gap-3">
-        <UFormField label="期間" class="min-w-0 grid gap-1 text-xs text-muted">
-          <PeriodFilter v-model:range="period" :limits="limits" />
+        <UFormField label="期間" class="min-w-0 grid gap-1 text-sm">
+          <PeriodFilter
+            v-model:range="period"
+            :limits="limits"
+            :show-label="false"
+          />
         </UFormField>
         <div class="grouping-fields grid grid-cols-1 items-start gap-2">
-          <UFormField
-            label="グループ化"
-            class="min-w-0 grid gap-1 text-xs text-muted"
-          >
+          <UFormField label="グループ化" class="min-w-0 grid gap-1 text-sm">
             <USelect
               v-model="config.group"
               :items="primary"
@@ -64,10 +65,7 @@ const subgroupDisabled = computed(
               class="w-full min-h-10"
             />
           </UFormField>
-          <UFormField
-            label="サブグループ化"
-            class="min-w-0 grid gap-1 text-xs text-muted"
-          >
+          <UFormField label="サブグループ化" class="min-w-0 grid gap-1 text-sm">
             <USelect
               v-model="config.subgroup"
               :items="secondary"
@@ -101,7 +99,7 @@ const subgroupDisabled = computed(
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   }
 }
-@container (min-width: 22rem) {
+@container (min-width: 17rem) {
   .grouping-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
