@@ -36,6 +36,16 @@ const months = computed(() =>
     ),
   ),
 );
+const selectableMonths = computed(() =>
+  months.value.filter(
+    (month) =>
+      month >= min.value &&
+      month <= max.value &&
+      (picker.value === "start"
+        ? month <= draft.value.end
+        : month >= draft.value.start),
+  ),
+);
 const valid = computed(
   () =>
     validRange(draft.value) &&
@@ -53,7 +63,7 @@ function setDraft(next: Range) {
 }
 function chooseMonth(month: string) {
   const field = picker.value;
-  if (!field) return;
+  if (!field || !selectableMonths.value.includes(month)) return;
   draft.value = { ...draft.value, [field]: month, all: false };
   picker.value = null;
   void nextTick(() =>
@@ -162,13 +172,13 @@ function apply() {
           <MonthGrid
             :key="picker"
             :value="draft[picker]"
-            :months="months"
+            :months="selectableMonths"
             :label="picker === 'start' ? '開始月を選択' : '終了月を選択'"
             @select="chooseMonth"
           />
         </div>
         <p v-if="!valid" role="alert" class="text-error">
-          終了月は開始月以降を選んでください。
+          有効な集計期間を選んでください。
         </p>
         <div
           class="sticky bottom-0 z-10 flex justify-end gap-2 border-t border-default bg-default pt-3"

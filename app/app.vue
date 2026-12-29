@@ -11,7 +11,7 @@ import { defaults, type Range } from "./utils/period";
 
 type View = "home" | "analysis" | "transactions";
 const views = [
-  { id: "home", label: "ダッシュボード", icon: "i-lucide-house" },
+  { id: "home", label: "ダッシュボード", icon: "i-lucide-layout-dashboard" },
   { id: "analysis", label: "分析", icon: "i-lucide-chart-column" },
   { id: "transactions", label: "取引一覧", icon: "i-lucide-list" },
 ] as const;

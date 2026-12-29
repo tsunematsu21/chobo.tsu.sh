@@ -10,7 +10,6 @@ const props = defineProps<{
 const batchSize = 100;
 const visibleCount = ref(batchSize);
 const sentinel = ref<HTMLElement>();
-const detailList = ref<HTMLElement>();
 const canObserve = ref(false);
 const expanded = ref<number[]>([]);
 let observer: IntersectionObserver | undefined;
@@ -39,7 +38,6 @@ watch(
   () => {
     visibleCount.value = batchSize;
     expanded.value = [];
-    nextTick(() => detailList.value?.scrollTo({ top: 0 }));
   },
 );
 function toggle(id: number) {
@@ -49,7 +47,7 @@ function toggle(id: number) {
 }
 </script>
 <template>
-  <div ref="detailList" class="analysis-details-list divide-y divide-default">
+  <div class="divide-y divide-default">
     <div
       v-for="{ row, parts, accounts } in entries.slice(0, visibleCount)"
       :key="row.id"
@@ -112,12 +110,3 @@ function toggle(id: number) {
     </div>
   </div>
 </template>
-<style scoped>
-@media (min-width: 768px) {
-  .analysis-details-list {
-    max-height: min(68vh, 52rem);
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-  }
-}
-</style>

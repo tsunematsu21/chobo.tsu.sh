@@ -310,7 +310,7 @@ function openDetails() {
         保存時にすべてのタブの表示期間も変更します。
       </p>
     </div>
-    <div class="flex flex-wrap gap-3 items-center">
+    <div v-if="readOnly" class="flex flex-wrap gap-3 items-center">
       <UButton
         variant="soft"
         icon="i-lucide-sliders-horizontal"

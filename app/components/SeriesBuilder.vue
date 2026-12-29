@@ -120,7 +120,10 @@ function toggle(id: string) {
                   :aria-expanded="open === line.id"
                   @click="toggle(line.id)"
                 >
-                  {{ lineName({ ...line, name: "" }) }}
+                  <span class="desktop-label">{{
+                    lineName({ ...line, name: "" })
+                  }}</span>
+                  <span class="mobile-label">{{ lineName(line) }}</span>
                   <UIcon
                     :name="
                       open === line.id
@@ -130,8 +133,17 @@ function toggle(id: string) {
                     class="align-middle ml-1"
                   />
                 </button>
+                <p class="mobile-label text-xs text-muted">
+                  {{ methods[line.scope.method] }}{{
+                    line.scope.reverse &&
+                    (line.scope.method === "sum" ||
+                      line.scope.method === "running")
+                      ? " · 符号反転"
+                      : ""
+                  }}
+                </p>
               </td>
-              <td class="p-2" data-label="表示名">
+              <td class="p-2 desktop-cell" data-label="表示名">
                 <UInput
                   v-model="line.name"
                   :aria-label="`${labels.get(line.id)}の表示名`"
@@ -139,7 +151,7 @@ function toggle(id: string) {
                   class="w-full min-w-0"
                 />
               </td>
-              <td class="p-2" data-label="集計方法">
+              <td class="p-2 desktop-cell" data-label="集計方法">
                 <USelect
                   v-model="line.scope.method"
                   :items="methodItems"
@@ -147,7 +159,7 @@ function toggle(id: string) {
                   class="w-full min-w-0"
                 />
               </td>
-              <td class="p-2" data-label="符号">
+              <td class="p-2 desktop-cell" data-label="符号">
                 <UCheckbox
                   v-if="
                     line.scope.method === 'sum' ||
@@ -203,6 +215,32 @@ function toggle(id: string) {
                   <h4 class="mb-3 font-medium text-muted text-xs">
                     {{ labels.get(line.id) }} の絞り込み・集計条件
                   </h4>
+                  <div class="mobile-fields space-y-3 mb-4">
+                    <UFormField label="表示名（任意）">
+                      <UInput
+                        v-model="line.name"
+                        :placeholder="lineName({ ...line, name: '' })"
+                        :aria-label="`${labels.get(line.id)}の表示名`"
+                        class="w-full"
+                      />
+                    </UFormField>
+                    <UFormField label="集計方法">
+                      <USelect
+                        v-model="line.scope.method"
+                        :items="methodItems"
+                        class="w-full"
+                        :aria-label="`${labels.get(line.id)}の集計方法`"
+                      />
+                    </UFormField>
+                    <UCheckbox
+                      v-if="
+                        line.scope.method === 'sum' ||
+                        line.scope.method === 'running'
+                      "
+                      v-model="line.scope.reverse"
+                      label="符号を反転"
+                    />
+                  </div>
                   <QueryControls
                     v-model="line.scope"
                     :line-id="line.id"
@@ -232,7 +270,8 @@ function toggle(id: string) {
                   :aria-expanded="open === f.id"
                   @click="toggle(f.id)"
                 >
-                  {{ expression(f, labels) }}
+                  <span class="desktop-label">{{ expression(f, labels) }}</span>
+                  <span class="mobile-label">{{ f.name || "計算式" }}</span>
                   <UIcon
                     :name="
                       open === f.id
@@ -242,8 +281,11 @@ function toggle(id: string) {
                     class="align-middle"
                   />
                 </button>
+                <p class="mobile-label text-xs text-muted">
+                  {{ expression(f, labels) }}
+                </p>
               </td>
-              <td class="p-2" data-label="表示名">
+              <td class="p-2 desktop-cell" data-label="表示名">
                 <UInput
                   v-model="f.name"
                   placeholder="計算式"
@@ -251,8 +293,10 @@ function toggle(id: string) {
                   class="w-full"
                 />
               </td>
-              <td class="p-2 text-muted" data-label="集計方法">計算式</td>
-              <td class="p-2 text-muted" data-label="符号">—</td>
+              <td class="p-2 text-muted desktop-cell" data-label="集計方法">
+                計算式
+              </td>
+              <td class="p-2 text-muted desktop-cell" data-label="符号">—</td>
               <td class="p-2" data-label="表示">
                 <USwitch
                   v-model="f.visible"
@@ -285,8 +329,18 @@ function toggle(id: string) {
                 <h4 class="mb-2 font-medium text-muted text-xs">
                   {{ labels.get(f.id) }} の計算式
                 </h4>
+                <div class="mobile-fields mb-3">
+                  <UFormField label="表示名（任意）">
+                    <UInput
+                      v-model="f.name"
+                      placeholder="計算式"
+                      :aria-label="`${labels.get(f.id)}の表示名`"
+                      class="w-full"
+                    />
+                  </UFormField>
+                </div>
                 <div
-                  class="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 max-w-2xl"
+                  class="formula-fields grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] gap-2 max-w-2xl"
                 >
                   <USelect
                     v-model="f.left"
@@ -316,6 +370,10 @@ function toggle(id: string) {
   </div>
 </template>
 <style scoped>
+.mobile-label,
+.mobile-fields {
+  display: none;
+}
 @media (max-width: 820px) {
   .query-table,
   .query-table tbody {
@@ -334,22 +392,28 @@ function toggle(id: string) {
   }
   .query-table tr:not(.detail-row) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
     padding: 0.25rem;
   }
   .query-table tr:not(.detail-row) td {
     min-width: 0;
-    display: grid;
-    gap: 0.3rem;
   }
-  .query-table tr:not(.detail-row) td[data-label]::before {
-    content: attr(data-label);
-    font-size: 0.7rem;
-    color: var(--ui-text-muted);
+  .query-table tr:not(.detail-row) td.desktop-cell {
+    display: none;
   }
-  .query-table tr:not(.detail-row) td.actions {
-    grid-column: span 2;
+  .desktop-label {
+    display: none;
+  }
+  span.mobile-label {
+    display: inline;
+  }
+  p.mobile-label,
+  .mobile-fields {
+    display: block;
+  }
+  .formula-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

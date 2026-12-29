@@ -48,12 +48,12 @@ const subgroupDisabled = computed(
 <template>
   <div class="grouping-control">
     <div class="space-y-2">
-      <div class="common-fields grid grid-cols-1 items-end gap-3">
+      <div class="common-fields grid grid-cols-1 items-start gap-3">
         <div class="min-w-0 space-y-1 text-xs text-muted">
           <span>期間</span>
           <PeriodFilter v-model:range="period" :limits="limits" />
         </div>
-        <div class="grouping-fields grid grid-cols-1 gap-2">
+        <div class="grouping-fields grid grid-cols-1 items-start gap-2">
           <UFormField
             label="グループ化"
             class="min-w-0 grid gap-1 text-xs text-muted"
@@ -76,18 +76,20 @@ const subgroupDisabled = computed(
               aria-label="サブグループ化"
               class="w-full min-h-10 disabled:opacity-50"
             />
+            <p v-if="subgroupDisabled" class="text-xs text-muted">
+              {{
+                blocked(config.group, "account") || "月別を選ぶと利用できます。"
+              }}
+            </p>
+            <p
+              v-else-if="blocked(config.group, 'account')"
+              class="text-xs text-muted"
+            >
+              {{ blocked(config.group, "account") }}
+            </p>
           </UFormField>
         </div>
       </div>
-      <p v-if="subgroupDisabled" class="text-xs text-muted">
-        {{ blocked(config.group, "account") || "月別を選ぶと利用できます。" }}
-      </p>
-      <p
-        v-else-if="blocked(config.group, 'account')"
-        class="text-xs text-muted"
-      >
-        {{ blocked(config.group, "account") }}
-      </p>
     </div>
   </div>
 </template>

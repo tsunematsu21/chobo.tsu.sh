@@ -102,14 +102,7 @@ function confirm() {
   );
 }
 
-const zoom = ref<HTMLDialogElement>();
-const enlarged = shallowRef<Widget>();
-function expand(widget: Widget) {
-  enlarged.value = widget;
-  nextTick(() => zoom.value?.showModal());
-}
 function inspect(widget: Widget) {
-  zoom.value?.close();
   emit("detail", widget);
 }
 function tabMenu(id: string) {
@@ -152,14 +145,9 @@ function menu(widget: Widget, i: number) {
     ],
     [
       {
-        label: "詳細表示",
-        icon: "i-lucide-list",
-        onSelect: () => inspect(widget),
-      },
-      {
         label: "拡大表示",
         icon: "i-lucide-maximize-2",
-        onSelect: () => expand(widget),
+        onSelect: () => inspect(widget),
       },
     ],
     ([1, 2, 3] as const).map((width) => ({
@@ -320,27 +308,16 @@ function menu(widget: Widget, i: number) {
             {{ title(widget) }}
           </h3>
           <div v-if="!managing" class="flex shrink-0 items-center gap-0.5">
-            <UTooltip text="詳細表示" :delay-duration="250">
-              <UButton
-                :id="`edit-widget-${widget.id}`"
-                icon="i-lucide-list"
-                variant="ghost"
-                color="neutral"
-                :aria-label="`${title(widget)}の詳細を表示`"
-                class="size-9 sm:size-8 justify-center rounded-md p-0 text-muted hover:text-highlighted"
-                :ui="{ leadingIcon: 'size-4' }"
-                @click="inspect(widget)"
-              />
-            </UTooltip>
             <UTooltip text="拡大表示" :delay-duration="250">
               <UButton
+                :id="`edit-widget-${widget.id}`"
                 icon="i-lucide-maximize-2"
                 variant="ghost"
                 color="neutral"
                 :aria-label="`${title(widget)}を拡大`"
                 class="size-9 sm:size-8 justify-center rounded-md p-0 text-muted hover:text-highlighted"
                 :ui="{ leadingIcon: 'size-4' }"
-                @click="expand(widget)"
+                @click="inspect(widget)"
               />
             </UTooltip>
           </div>
@@ -378,51 +355,6 @@ function menu(widget: Widget, i: number) {
         >初期状態に戻す</UButton
       >
     </div>
-    <dialog
-      ref="zoom"
-      aria-labelledby="zoom-title"
-      class="m-auto w-[min(95vw,80rem)] max-h-[92dvh] overscroll-contain rounded-2xl border border-default bg-default p-6 text-default shadow-xl backdrop:bg-black/40"
-      @close="enlarged = undefined"
-    >
-      <template v-if="enlarged"
-        ><div class="mb-3 flex items-center justify-between gap-3">
-          <h2 id="zoom-title" class="font-semibold break-all text-xl">
-            {{ title(enlarged) }}
-          </h2>
-          <div class="flex shrink-0 items-center gap-1">
-            <UTooltip text="詳細表示" :delay-duration="250" :portal="false">
-              <UButton
-                icon="i-lucide-list"
-                variant="ghost"
-                color="neutral"
-                aria-label="詳細表示"
-                class="size-9 justify-center rounded-md p-0 text-muted hover:text-highlighted"
-                :ui="{ leadingIcon: 'size-4' }"
-                @click="inspect(enlarged)"
-              />
-            </UTooltip>
-            <UTooltip text="閉じる" :delay-duration="250" :portal="false">
-              <UButton
-                icon="i-lucide-x"
-                aria-label="閉じる"
-                color="neutral"
-                variant="ghost"
-                class="size-9 justify-center rounded-md p-0 text-muted hover:text-highlighted"
-                :ui="{ leadingIcon: 'size-4' }"
-                @click="zoom?.close()"
-              />
-            </UTooltip>
-          </div>
-        </div>
-        <SavedQuery
-          large
-          :widget="enlarged"
-          :rows="rows"
-          :range="range"
-          :options="options"
-        /></template
-      >
-    </dialog>
     <dialog
       ref="dialog"
       aria-labelledby="dashboard-action"

@@ -71,16 +71,6 @@ function reset() {
         @click="emit('back')"
         >分析に戻る</UButton
       >
-      <UButton
-        v-else
-        icon="i-lucide-sliders-horizontal"
-        variant="soft"
-        :aria-expanded="showFilters"
-        @click="showFilters = !showFilters"
-        >{{
-          showFilters ? "条件を閉じる" : "条件を開く"
-        }}</UButton
-      >
     </div>
     <div
       v-if="linked"
@@ -105,9 +95,6 @@ function reset() {
         >絞り込みを解除</UButton
       >
     </div>
-    <div v-else-if="!showFilters" class="text-sm text-muted">
-      期間：{{ rangeLabel(period) }}
-    </div>
     <div
       class="grid min-w-0 rounded-xl border border-default bg-default"
       :class="{
@@ -116,15 +103,43 @@ function reset() {
       }"
     >
       <div
-        v-if="!linked && showFilters"
-        class="min-w-0 space-y-4 border-b border-default lg:border-b-0 lg:border-r p-4 sm:p-5"
+        v-if="!linked"
+        class="col-span-full border-b border-default px-4 py-2 sm:px-5"
       >
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center gap-2">
           <h3 class="text-sm font-medium">絞り込み条件</h3>
-          <UButton variant="ghost" color="neutral" size="sm" @click="reset"
-            >リセット</UButton
-          >
+          <div class="flex items-center gap-1">
+            <UButton
+              v-if="showFilters"
+              variant="ghost"
+              color="neutral"
+              size="sm"
+              @click="reset"
+              >リセット</UButton
+            >
+            <UButton
+              size="sm"
+              color="neutral"
+              variant="ghost"
+              :icon="
+                showFilters ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
+              "
+              :aria-expanded="showFilters"
+              aria-controls="transaction-filters"
+              @click="showFilters = !showFilters"
+              >{{
+                showFilters ? "閉じる" : "開く"
+              }}</UButton
+            >
+          </div>
         </div>
+      </div>
+      <div
+        v-if="!linked"
+        v-show="showFilters"
+        id="transaction-filters"
+        class="min-w-0 space-y-4 border-b border-default p-4 sm:p-5 lg:border-b-0 lg:border-r"
+      >
         <PeriodFilter v-model:range="period" :limits="limits" />
         <QueryControls
           v-model="scope"
