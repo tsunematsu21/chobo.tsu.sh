@@ -16,7 +16,7 @@ import {
   title,
 } from "../utils/explore";
 import type { Transaction } from "../utils/ledger";
-import { type Range, rangeLabel } from "../utils/period";
+import type { Range } from "../utils/period";
 import { evaluateWidget, formatted, seriesLabels } from "../utils/series";
 
 const props = defineProps<{
@@ -77,7 +77,6 @@ const hideTotalLabel = computed(() => {
 const key = ref(
   props.restoredDetail ? props.restoredDetail.drill : props.drillKey,
 );
-const showFilters = ref(props.restoredDetail?.showFilters ?? !props.readOnly);
 const boardName = computed(
   () => props.boards.find((b) => b.id === props.board)?.name,
 );
@@ -178,7 +177,6 @@ function edit() {
     definition: copyDefinition(config.value),
     period: { ...period.value },
     drill: key.value ? { ...key.value } : undefined,
-    showFilters: showFilters.value,
   });
 }
 function openDetails() {
@@ -348,54 +346,6 @@ function openDetails() {
         すべてのタブの期間も変更されます。
       </p>
     </div>
-    <div v-if="readOnly" class="flex flex-wrap gap-3 items-center">
-      <UButton
-        variant="soft"
-        icon="i-lucide-sliders-horizontal"
-        :aria-expanded="showFilters"
-        @click="showFilters = !showFilters"
-        >{{
-          showFilters ? "分析条件を閉じる" : "分析条件を開く"
-        }}</UButton
-      >
-    </div>
-    <p v-if="readOnly && showFilters" class="text-xs text-muted">
-      ここでの変更は保存されません。
-    </p>
-    <section v-show="showFilters" aria-label="分析条件" class="space-y-3">
-      <div v-if="!readOnly" class="border-b border-default pb-2">
-        <button
-          type="button"
-          class="flex w-full min-h-11 items-center justify-between gap-2 text-left text-sm font-semibold hover:text-primary"
-          :aria-expanded="presetOpen"
-          aria-controls="analysis-presets"
-          @click="presetOpen = !presetOpen"
-        >
-          <span>プリセットから選ぶ</span>
-          <UIcon
-            :name="presetOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
-          />
-        </button>
-        <div
-          v-show="presetOpen"
-          id="analysis-presets"
-          class="flex flex-wrap items-center gap-2 pt-1"
-        >
-          <UButton
-            v-for="(item, label) in presets"
-            :key="label"
-            color="neutral"
-            variant="outline"
-            class="min-h-10"
-            @click="choosePreset(item)"
-            >{{
-              label
-            }}</UButton
-          >
-        </div>
-      </div>
-      <AnalysisGrouping v-model="config" v-model:period="period" :rows="rows" />
-    </section>
     <section
       aria-label="分析結果"
       class="chobo-surface min-w-0 space-y-4 p-4 sm:p-5"
@@ -456,9 +406,6 @@ function openDetails() {
           >
         </template>
       </div>
-      <p v-if="!showFilters" class="text-xs text-muted">
-        期間：{{ rangeLabel(period) }}
-      </p>
       <div
         v-if="selected"
         class="flex flex-wrap items-center gap-2 rounded-lg bg-elevated px-3 py-2 text-sm"
@@ -520,13 +467,61 @@ function openDetails() {
         >
       </div>
     </section>
-    <section v-show="showFilters" aria-label="集計項目" class="pt-1">
-      <SeriesBuilder
-        :key="revision"
-        v-model="config"
-        :rows="rows"
-        :options="options"
-      />
-    </section>
+    <div class="space-y-4 pt-1">
+      <section aria-label="分析条件" class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="chobo-section-title">分析条件</h3>
+          <p v-if="readOnly" class="text-xs text-muted">
+            ここでの変更は保存されません。
+          </p>
+        </div>
+        <div v-if="!readOnly" class="border-b border-default pb-2">
+          <button
+            type="button"
+            class="flex w-full min-h-11 items-center justify-between gap-2 text-left text-sm font-semibold hover:text-primary"
+            :aria-expanded="presetOpen"
+            aria-controls="analysis-presets"
+            @click="presetOpen = !presetOpen"
+          >
+            <span>プリセットから選ぶ</span>
+            <UIcon
+              :name="
+                presetOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
+              "
+            />
+          </button>
+          <div
+            v-show="presetOpen"
+            id="analysis-presets"
+            class="flex flex-wrap items-center gap-2 pt-1"
+          >
+            <UButton
+              v-for="(item, label) in presets"
+              :key="label"
+              color="neutral"
+              variant="outline"
+              class="min-h-10"
+              @click="choosePreset(item)"
+              >{{
+                label
+              }}</UButton
+            >
+          </div>
+        </div>
+        <AnalysisGrouping
+          v-model="config"
+          v-model:period="period"
+          :rows="rows"
+        />
+      </section>
+      <section aria-label="集計項目">
+        <SeriesBuilder
+          :key="revision"
+          v-model="config"
+          :rows="rows"
+          :options="options"
+        />
+      </section>
+    </div>
   </section>
 </template>
