@@ -3,13 +3,17 @@ import { compositionColor, compositionGradient } from "../utils/composition";
 import type { Definition, Drill } from "../utils/explore";
 import { formatted, type WidgetResult } from "../utils/series";
 
-const props = defineProps<{
-  result: WidgetResult;
-  config: Definition;
-  selected?: Drill;
-  large?: boolean;
-  showNotes?: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    result: WidgetResult;
+    config: Definition;
+    selected?: Drill;
+    large?: boolean;
+    showNotes?: boolean;
+    drillable?: boolean;
+  }>(),
+  { drillable: true },
+);
 const emit = defineEmits<{ drill: [key?: Drill] }>();
 const reason = computed(() => props.result.reason(props.config.chart));
 const chart = computed(() => (reason.value ? "table" : props.config.chart));
@@ -40,6 +44,25 @@ const months = computed(() =>
     };
   }),
 );
+function totalSelected(series: string) {
+  return (
+    props.drillable && !props.selected?.key && props.selected?.series === series
+  );
+}
+function pointSelected(point: string, series?: string) {
+  const selection = props.selected;
+  if (!props.drillable || !selection) return false;
+  if (series === undefined) return selection.key === point;
+  const column = props.result.series.find((s) => s.key === series);
+  return (
+    (!selection.key || selection.key === point) &&
+    (!selection.series ||
+      selection.series === series ||
+      (!selection.key &&
+        column?.axis !== undefined &&
+        series === JSON.stringify([selection.series, column.axis])))
+  );
+}
 const step = computed(() =>
   Math.max(1, Math.ceil(months.value.length / (props.large ? 12 : 4))),
 );
@@ -47,12 +70,19 @@ const step = computed(() =>
 <template>
   <div class="min-w-0 tabular-nums">
     <div class="flex flex-wrap gap-x-6 gap-y-3">
-      <button
+      <component
+        :is="drillable ? 'button' : 'div'"
         v-for="(total, i) in result.totals"
         :key="total.key"
-        type="button"
-        class="min-w-0 text-left hover:text-primary"
-        @click="emit('drill', { series: total.key })"
+        :type="drillable ? 'button' : undefined"
+        class="min-w-0 text-left rounded-sm"
+        :class="{
+          'hover:text-primary': drillable,
+          'ring-2 ring-primary ring-offset-2 ring-offset-default':
+            totalSelected(total.key),
+        }"
+        :aria-pressed="drillable ? totalSelected(total.key) : undefined"
+        @click="drillable && emit('drill', { series: total.key })"
       >
         <span class="block text-xs text-muted break-all"
           ><i
@@ -64,7 +94,7 @@ const step = computed(() =>
         <strong class="block text-xl font-semibold break-all">{{
           total.reason || formatted(total.value, total.unit)
         }}</strong>
-      </button>
+      </component>
     </div>
     <p v-if="reason" class="text-xs text-muted">{{ reason }}</p>
     <details
@@ -83,6 +113,7 @@ const step = computed(() =>
         :result="result"
         :selected="selected"
         :large="large"
+        :drillable="drillable"
         @drill="emit('drill', $event)"
       />
       <div v-else-if="chart === 'line'" class="mt-3">
@@ -110,27 +141,43 @@ const step = computed(() =>
                   stroke-width="2"
                   vector-effect="non-scaling-stroke"
                 />
-                <circle :cx="m.x" :cy="m.y" r="3" fill="currentColor" />
+                <circle
+                  :cx="m.x"
+                  :cy="m.y"
+                  :r="pointSelected(m.key) ? 6 : 3"
+                  fill="currentColor"
+                  :opacity="selected?.key && !pointSelected(m.key) ? 0.4 : 1"
+                />
               </template>
             </g>
           </svg>
 
           <div class="flex text-xs">
-            <button
+            <component
+              :is="drillable ? 'button' : 'div'"
               v-for="(m, i) in months"
               :key="m.key"
-              type="button"
-              :disabled="m.value === null"
-              class="relative h-11 min-w-0 flex-1 rounded-lg enabled:hover:bg-elevated enabled:before:absolute enabled:before:inset-x-0 enabled:before:bottom-full enabled:hover:before:bg-primary/5"
-              :class="large ? 'enabled:before:h-80' : 'enabled:before:h-32'"
-              :aria-pressed="selected?.key === m.key"
+              :type="drillable ? 'button' : undefined"
+              :role="drillable ? undefined : 'img'"
+              :disabled="drillable ? m.value === null : undefined"
+              class="relative h-11 min-w-0 flex-1 before:absolute before:inset-x-0 before:bottom-0 before:rounded-lg"
+              :class="[
+                large
+                  ? 'before:h-[calc(100%_+_20rem)]'
+                  : 'before:h-[calc(100%_+_8rem)]',
+                m.value !== null ? 'hover:before:bg-primary/10' : '',
+                pointSelected(m.key)
+                  ? 'before:bg-primary/10 before:ring-2 before:ring-inset before:ring-primary'
+                  : '',
+              ]"
+              :aria-pressed="drillable ? pointSelected(m.key) : undefined"
               :aria-label="`${m.label} · ${m.value === null ? m.reason || '記録なし' : format(m.value)}`"
               :title="`${m.label} · ${m.value === null ? m.reason || '記録なし' : format(m.value)}`"
-              @click="emit('drill', { key: m.key })"
+              @click="drillable && emit('drill', { key: m.key })"
             >
               <span
                 v-if="i % step === 0"
-                class="pointer-events-none absolute left-0 top-1 block truncate text-muted"
+                class="pointer-events-none absolute z-10 left-0 top-1 block truncate text-muted"
                 :style="{
                   width: `${Math.min(step, months.length - i) * 100}%`,
                 }"
@@ -139,7 +186,7 @@ const step = computed(() =>
                   m.value === null ? m.reason || "記録なし" : format(m.value)
                 }}</span></span
               >
-            </button>
+            </component>
           </div>
         </div>
       </div>
@@ -152,13 +199,20 @@ const step = computed(() =>
         />
 
         <div class="mt-3 max-h-72 overflow-y-auto">
-          <button
+          <component
+            :is="drillable ? 'button' : 'div'"
             v-for="(item, index) in result.points"
             :key="item.key"
-            type="button"
-            :disabled="item.value === null"
-            class="block w-full rounded-lg p-2 text-left text-sm enabled:hover:bg-elevated"
-            @click="emit('drill', { key: item.key })"
+            :type="drillable ? 'button' : undefined"
+            :disabled="drillable ? item.value === null : undefined"
+            class="block w-full rounded-lg p-2 text-left text-sm"
+            :class="{
+              'enabled:hover:bg-elevated': drillable,
+              'bg-primary/10 ring-1 ring-inset ring-primary font-semibold':
+                pointSelected(item.key),
+            }"
+            :aria-pressed="drillable ? pointSelected(item.key) : undefined"
+            @click="drillable && emit('drill', { key: item.key })"
           >
             <div class="flex items-baseline justify-between gap-3">
               <span class="min-w-0 break-all">
@@ -176,7 +230,7 @@ const step = computed(() =>
                 }}
               </span>
             </div>
-          </button>
+          </component>
         </div>
       </template>
       <div v-else-if="chart === 'table'" class="mt-3 text-xs">
@@ -186,11 +240,26 @@ const step = computed(() =>
             :key="point.key"
             class="border-t border-default py-1"
           >
-            <button
-              type="button"
-              :disabled="!result.series.length && point.value === null"
-              class="flex w-full justify-between gap-2 text-left py-1 font-semibold hover:text-primary"
-              @click="emit('drill', { key: point.key })"
+            <component
+              :is="drillable ? 'button' : 'div'"
+              :type="drillable ? 'button' : undefined"
+              :disabled="
+                drillable
+                  ? !result.series.length && point.value === null
+                  : undefined
+              "
+              class="flex w-full justify-between gap-2 text-left py-1 font-semibold rounded-sm"
+              :class="{
+                'hover:text-primary': drillable,
+                'bg-primary/10 ring-1 ring-inset ring-primary':
+                  pointSelected(point.key) && !selected?.series,
+              }"
+              :aria-pressed="
+                drillable
+                  ? pointSelected(point.key) && !selected?.series
+                  : undefined
+              "
+              @click="drillable && emit('drill', { key: point.key })"
             >
               <span class="break-all">{{ point.label }}</span
               ><span>{{
@@ -200,20 +269,33 @@ const step = computed(() =>
                     ? point.reason || "記録なし"
                     : format(point.value)
               }}</span>
-            </button>
-            <button
+            </component>
+            <component
+              :is="drillable ? 'button' : 'div'"
               v-for="s in result.series"
               :key="s.key"
-              type="button"
-              :disabled="s.values[i] == null"
-              class="flex w-full justify-between gap-2 text-left pl-3 py-1 hover:text-primary"
-              @click="emit('drill', { key: point.key, series: s.key })"
+              :type="drillable ? 'button' : undefined"
+              :disabled="drillable ? s.values[i] == null : undefined"
+              class="flex w-full justify-between gap-2 text-left pl-3 py-1 rounded-sm"
+              :class="{
+                'hover:text-primary': drillable,
+                'bg-primary/10 ring-1 ring-inset ring-primary': pointSelected(
+                  point.key,
+                  s.key,
+                ),
+              }"
+              :aria-pressed="
+                drillable ? pointSelected(point.key, s.key) : undefined
+              "
+              @click="
+                drillable && emit('drill', { key: point.key, series: s.key })
+              "
             >
               <span class="break-all">{{ s.label }}</span
               ><span>{{
                 s.reasons[i] || formatted(s.values[i] ?? null, s.unit)
               }}</span>
-            </button>
+            </component>
           </div>
         </div>
       </div>

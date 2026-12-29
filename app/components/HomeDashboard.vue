@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Widget } from "../composables/useDashboard";
-import { type Drill, paths, title } from "../utils/explore";
+import { paths, title } from "../utils/explore";
 import type { Transaction } from "../utils/ledger";
 import { defaults, type Range } from "../utils/period";
 
@@ -25,7 +25,7 @@ const emit = defineEmits<{
   begin: [];
   finish: [cancel: boolean];
   analyze: [widget?: Widget];
-  detail: [widget: Widget, selection?: Drill];
+  detail: [widget: Widget];
   resize: [index: number, width: 1 | 2 | 3];
   duplicate: [index: number];
   move: [index: number, delta: number];
@@ -108,9 +108,9 @@ function expand(widget: Widget) {
   enlarged.value = widget;
   nextTick(() => zoom.value?.showModal());
 }
-function inspect(widget: Widget, selection?: Drill) {
+function inspect(widget: Widget) {
   zoom.value?.close();
-  emit("detail", widget, selection);
+  emit("detail", widget);
 }
 function tabMenu(id: string) {
   return [
@@ -151,6 +151,11 @@ function menu(widget: Widget, i: number) {
       },
     ],
     [
+      {
+        label: "詳細表示",
+        icon: "i-lucide-list",
+        onSelect: () => inspect(widget),
+      },
       {
         label: "拡大表示",
         icon: "i-lucide-maximize-2",
@@ -312,15 +317,26 @@ function menu(widget: Widget, i: number) {
           <h3 class="mr-auto font-semibold text-highlighted break-all">
             {{ title(widget) }}
           </h3>
-          <UButton
-            v-if="!managing"
-            :id="`edit-widget-${widget.id}`"
-            icon="i-lucide-maximize-2"
-            variant="ghost"
-            color="neutral"
-            :aria-label="`${title(widget)}を拡大`"
-            @click="expand(widget)"
-          />
+          <div v-if="!managing" class="flex shrink-0 items-center gap-1">
+            <UButton
+              :id="`edit-widget-${widget.id}`"
+              icon="i-lucide-list"
+              variant="ghost"
+              color="neutral"
+              :aria-label="`${title(widget)}の詳細を表示`"
+              title="詳細表示"
+              @click="inspect(widget)"
+              >詳細</UButton
+            >
+            <UButton
+              icon="i-lucide-maximize-2"
+              variant="ghost"
+              color="neutral"
+              :aria-label="`${title(widget)}を拡大`"
+              title="拡大表示"
+              @click="expand(widget)"
+            />
+          </div>
           <UDropdownMenu v-else :modal="false" :items="menu(widget, i)">
             <UButton
               :id="`edit-widget-${widget.id}`"
@@ -337,7 +353,6 @@ function menu(widget: Widget, i: number) {
           :rows="rows"
           :options="options"
           :range="range"
-          @drill="inspect(widget, $event)"
         />
       </article>
     </div>
@@ -365,13 +380,22 @@ function menu(widget: Widget, i: number) {
           <h2 id="zoom-title" class="font-semibold break-all text-xl">
             {{ title(enlarged) }}
           </h2>
-          <UButton
-            icon="i-lucide-x"
-            aria-label="閉じる"
-            color="neutral"
-            variant="ghost"
-            @click="zoom?.close()"
-          />
+          <div class="flex shrink-0 items-center gap-2">
+            <UButton
+              icon="i-lucide-list"
+              variant="outline"
+              color="neutral"
+              @click="inspect(enlarged)"
+              >詳細</UButton
+            >
+            <UButton
+              icon="i-lucide-x"
+              aria-label="閉じる"
+              color="neutral"
+              variant="ghost"
+              @click="zoom?.close()"
+            />
+          </div>
         </div>
         <SavedQuery
           large
@@ -379,7 +403,6 @@ function menu(widget: Widget, i: number) {
           :rows="rows"
           :range="range"
           :options="options"
-          @drill="inspect(enlarged, $event)"
         /></template
       >
     </dialog>

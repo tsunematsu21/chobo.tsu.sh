@@ -74,7 +74,6 @@ const boardName = computed(
 const page = ref(1);
 const revision = ref(0);
 const expanded = ref<number[]>([]);
-const heading = ref<HTMLElement>();
 
 const size = 30;
 const selected = computed(() => result.value.selection(key.value));
@@ -82,7 +81,6 @@ const selectionLabel = computed(() => {
   const point = selected.value;
   return point
     ? [
-        rangeLabel(period.value),
         point.label,
         point.value == null ? "" : formatted(point.value, point.unit),
       ]
@@ -179,7 +177,6 @@ function drill(next?: Drill) {
   key.value = next;
   page.value = 1;
   expanded.value = [];
-  nextTick(() => heading.value?.focus());
 }
 function toggle(id: number) {
   expanded.value = expanded.value.includes(id)
@@ -506,21 +503,12 @@ function toggle(id: number) {
             ダッシュボードでタブを作成してください。
           </p>
         </div>
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3
-            :class="{ 'bg-elevated rounded-lg p-2': selected }"
-            ref="heading"
-            tabindex="-1"
-            class="font-semibold scroll-mt-28"
+        <h3 class="font-semibold scroll-mt-28" aria-live="polite">
+          取引明細 · {{ detail.length }}件
+          <span v-if="selected" class="text-sm font-normal text-muted"
+            >（絞り込み中）</span
           >
-            取引明細 · {{ detail.length }}件<span v-if="selected"
-              >　{{ selectionLabel }}</span
-            >
-          </h3>
-          <UButton v-if="selected" variant="outline" @click="drill()"
-            >絞り込みを戻す</UButton
-          >
-        </div>
+        </h3>
         <p
           v-if="config.lines.some((line) => line.scope.method === 'running')"
           class="text-xs text-muted"
