@@ -55,30 +55,14 @@ function bound(key: "min" | "max", event: Event) {
     data-filter-field="accounts"
   >
     <p class="text-sm">{{ flow ? "対象口座" : "勘定科目" }}</p>
-    <USelectMenu
+    <MultiSelectField
       v-model="selection"
       :items="accounts"
-      multiple
-      value-key="value"
       :filter-fields="['label', 'description']"
-      :search-input="{ placeholder: '勘定科目を検索' }"
-      :aria-label="flow ? '対象口座' : '勘定科目'"
+      search-placeholder="勘定科目を検索"
+      :label="flow ? '対象口座' : '勘定科目'"
       :placeholder="flow ? '口座を選択' : 'すべての勘定科目'"
-      class="w-full min-h-10"
     />
-    <div class="flex flex-wrap gap-1">
-      <button
-        type="button"
-        class="min-h-9 max-w-full break-all bg-elevated rounded-md px-2 py-1 text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary"
-        v-for="a in selection"
-        :key="a"
-        :title="a"
-        :aria-label="`${a}を外す`"
-        @click="selection = selection.filter((v) => v !== a)"
-      >
-        {{ accountLabel(a) }} ×
-      </button>
-    </div>
     <p v-if="selection.length" class="text-xs text-muted">
       下位の勘定科目も含みます。
     </p>
@@ -86,18 +70,16 @@ function bound(key: "min" | "max", event: Event) {
   <UFormField
     v-else-if="field === 'merchants'"
     label="取引先"
-    class="grid gap-1 text-sm"
+    class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 text-sm"
+    :ui="{ container: 'min-w-0' }"
     data-filter-field="merchants"
   >
-    <USelectMenu
+    <MultiSelectField
       v-model="query.merchants"
       :items="merchants"
-      value-key="value"
-      multiple
-      aria-label="取引先"
+      label="取引先"
       placeholder="すべての取引先"
-      :search-input="{ placeholder: '取引先を検索' }"
-      class="w-full min-h-10"
+      search-placeholder="取引先を検索"
     />
   </UFormField>
   <div
@@ -147,14 +129,11 @@ function bound(key: "min" | "max", event: Event) {
     class="space-y-1"
   >
     <p class="text-sm">支払・入金元</p>
-    <USelectMenu
+    <MultiSelectField
       v-model="query.sources"
       :items="sources"
-      value-key="value"
-      multiple
-      aria-label="支払・入金元"
+      label="支払・入金元"
       placeholder="すべての支払・入金元"
-      class="w-full min-h-10"
     />
     <p class="text-xs text-muted">
       選んだ支払・入金元を含む取引全体が対象です。
