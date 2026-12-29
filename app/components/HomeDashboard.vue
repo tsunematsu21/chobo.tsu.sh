@@ -3,17 +3,30 @@ import type { Widget } from "../composables/useDashboard";
 import { paths, title } from "../utils/explore";
 import type { Transaction } from "../utils/ledger";
 import { defaults, type Range } from "../utils/period";
+import { placeWidget, vacantSlots, widgetLayout } from "../utils/widget-grid";
 import { snappedWidth } from "../utils/widget-width";
 
 const range = defineModel<Range>("range", { required: true });
 const dragging = ref<number>();
 const over = ref<number>();
+const overSlot = ref<number>();
 const options = computed(() => paths(props.rows));
 function drop(i: number) {
-  if (dragging.value !== undefined)
-    emit("move", dragging.value, i - dragging.value);
+  if (dragging.value !== undefined) {
+    const target = props.widgets[i];
+    const slot = layout.value.find((item) => item.id === target?.id)?.slot;
+    if (slot !== undefined && wideGrid()) emit("place", dragging.value, slot);
+    else emit("move", dragging.value, i - dragging.value);
+  }
   dragging.value = undefined;
   over.value = undefined;
+  overSlot.value = undefined;
+}
+function dropInSlot(slot: number) {
+  if (dragging.value !== undefined) emit("place", dragging.value, slot);
+  dragging.value = undefined;
+  over.value = undefined;
+  overSlot.value = undefined;
 }
 const props = defineProps<{
   managing: boolean;
@@ -30,6 +43,7 @@ const emit = defineEmits<{
   resize: [index: number, width: 1 | 2 | 3];
   duplicate: [index: number];
   move: [index: number, delta: number];
+  place: [index: number, slot: number];
   remove: [index: number];
   addBoard: [name: string];
   renameBoard: [name: string, id: string];
@@ -122,15 +136,31 @@ function reorder(event: KeyboardEvent, i: number) {
         : 0;
   if (!delta) return;
   event.preventDefault();
-  if (!props.widgets[i + delta]) return;
   const handle = event.currentTarget as HTMLElement;
-  emit("move", i, delta);
-  nextTick(() => {
-    handle.focus();
+  if (wideGrid()) {
+    const widget = props.widgets[i];
+    const slot = layout.value.find((item) => item.id === widget?.id)?.slot;
+    if (slot === undefined) return;
+    const offset =
+      event.key === "ArrowUp" || event.key === "ArrowDown" ? delta * 3 : delta;
+    const target = Math.max(0, slot + offset);
+    emit("place", i, target);
+    announcement.value = "ウィジェットの位置を変更しました";
+  } else {
+    if (!props.widgets[i + delta]) return;
+    emit("move", i, delta);
     announcement.value = `${props.widgets.length}件中${i + delta + 1}番目に移動しました`;
-  });
+  }
+  nextTick(() => handle.focus());
 }
 const grid = ref<HTMLElement>();
+function wideGrid() {
+  return (
+    !!grid.value &&
+    getComputedStyle(grid.value).gridTemplateColumns.trim().split(/\s+/)
+      .length === 3
+  );
+}
 const resizing = ref<{
   index: number;
   pointer: number;
@@ -138,7 +168,33 @@ const resizing = ref<{
   width: Widget["width"];
   columns: number;
   step: number;
+  previewWidth: Widget["width"];
 }>();
+const layout = computed(() => {
+  const active = resizing.value;
+  const widget = active && props.widgets[active.index];
+  const base = widgetLayout(props.widgets);
+  const original = widget && base.find((item) => item.id === widget.id);
+  return active && widget && original && active.previewWidth !== widget.width
+    ? placeWidget(props.widgets, widget.id, original.slot, active.previewWidth)
+    : base;
+});
+const emptySlots = computed(() => vacantSlots(layout.value));
+function positionStyle(id: number) {
+  const item = layout.value.find((item) => item.id === id);
+  return item
+    ? {
+        "--slot-col": String((item.slot % 3) + 1),
+        "--slot-row": String(Math.floor(item.slot / 3) + 1),
+        "--slot-span": String(item.width),
+      }
+    : {};
+}
+function displayWidth(widget: Widget) {
+  return (
+    layout.value.find((item) => item.id === widget.id)?.width ?? widget.width
+  );
+}
 function startResize(event: PointerEvent, widget: Widget, index: number) {
   if (!props.managing || !event.isPrimary || event.button !== 0 || !grid.value)
     return;
@@ -158,6 +214,7 @@ function startResize(event: PointerEvent, widget: Widget, index: number) {
     width: widget.width,
     columns,
     step,
+    previewWidth: widget.width,
   };
 }
 function moveResize(event: PointerEvent) {
@@ -169,16 +226,15 @@ function moveResize(event: PointerEvent) {
     active.step,
     event.clientX - active.x,
   );
-  if (props.widgets[active.index]?.width !== width)
-    emit("resize", active.index, width);
+  active.previewWidth = width;
 }
 function finishResize(event: PointerEvent, cancel = false) {
   const active = resizing.value;
   if (!active || active.pointer !== event.pointerId) return;
-  if (cancel) emit("resize", active.index, active.width);
-  else {
+  if (!cancel) {
     moveResize(event);
-    const width = props.widgets[active.index]?.width;
+    const width = active.previewWidth;
+    if (width !== active.width) emit("resize", active.index, width);
     announcement.value =
       width === 3 ? "全幅に変更しました" : `${width}列幅に変更しました`;
   }
@@ -325,16 +381,20 @@ function menu(widget: Widget, i: number) {
       }}
     </p>
     <p class="sr-only" role="status">{{ announcement }}</p>
-    <div ref="grid" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div
+      ref="grid"
+      class="dashboard-grid grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+    >
       <article
         v-for="(widget, i) in widgets"
         :key="widget.id"
-        class="relative min-w-0 rounded-xl border border-default bg-default p-4 sm:p-5"
+        class="dashboard-widget relative min-w-0 rounded-xl border border-default bg-default p-4 sm:p-5"
+        :style="positionStyle(widget.id)"
         :class="[
           { 'ring-2 ring-primary': over === i || resizing?.index === i },
-          widget.width === 3
+          displayWidth(widget) === 3
             ? 'col-span-full'
-            : widget.width === 2
+            : displayWidth(widget) === 2
               ? 'md:col-span-2'
               : '',
         ]"
@@ -346,6 +406,7 @@ function menu(widget: Widget, i: number) {
         @dragend="
           dragging = undefined;
           over = undefined;
+          overSlot = undefined;
         "
         @dragover.prevent="dragging !== undefined && (over = i)"
         @drop.prevent="drop(i)"
@@ -400,7 +461,7 @@ function menu(widget: Widget, i: number) {
           v-if="managing"
           type="button"
           draggable="false"
-          class="absolute right-0 bottom-0 z-10 hidden size-9 touch-none cursor-ew-resize select-none items-center justify-center rounded-tl-lg rounded-br-xl text-muted hover:bg-elevated hover:text-primary focus-visible:outline-2 focus-visible:outline-primary md:flex"
+          class="resize-corner absolute right-0 bottom-0 z-10 hidden size-8 touch-none cursor-ew-resize select-none items-end justify-end rounded-br-xl text-muted hover:text-primary focus-visible:outline-2 focus-visible:outline-primary md:flex"
           :aria-label="`${title(widget)}の幅（矢印キーで変更）`"
           role="slider"
           aria-valuemin="1"
@@ -416,7 +477,7 @@ function menu(widget: Widget, i: number) {
           @dragstart.stop.prevent
           @keydown="keyResize($event, widget, i)"
         >
-          <UIcon name="i-lucide-move-horizontal" class="size-4" />
+          <span class="resize-grip" aria-hidden="true" />
         </button>
         <SavedQuery
           :widget="widget"
@@ -425,6 +486,31 @@ function menu(widget: Widget, i: number) {
           :range="range"
         />
       </article>
+      <template v-if="managing">
+        <div
+          v-for="slot in emptySlots"
+          :key="`empty-${slot}`"
+          class="grid-empty hidden min-h-20 rounded-xl border border-dashed border-default xl:block"
+          :class="{ 'border-primary bg-primary/10': overSlot === slot }"
+          :style="{
+            gridColumn: String((slot % 3) + 1),
+            gridRow: String(Math.floor(slot / 3) + 1),
+          }"
+          aria-hidden="true"
+          @dragover.prevent="
+            overSlot = slot;
+            over = undefined;
+          "
+          @dragleave="overSlot = undefined"
+          @drop.prevent="dropInSlot(slot)"
+        >
+          <span
+            v-if="dragging !== undefined"
+            class="flex h-full min-h-20 items-center justify-center text-xs text-muted"
+            >ここに移動</span
+          >
+        </div>
+      </template>
     </div>
     <div
       class="mt-6 flex flex-wrap items-center justify-between gap-3 text-xs text-muted"
@@ -499,3 +585,26 @@ function menu(widget: Widget, i: number) {
   </section>
   <p v-else>取引記録がありません。</p>
 </template>
+
+<style scoped>
+.resize-grip {
+  width: 15px;
+  height: 15px;
+  margin: 4px;
+  background: linear-gradient(
+    135deg,
+    transparent 45%,
+    currentColor 45% 53%,
+    transparent 53% 66%,
+    currentColor 66% 74%,
+    transparent 74%
+  );
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+@media (min-width: 1280px) {
+  .dashboard-widget {
+    grid-column: var(--slot-col) / span var(--slot-span);
+    grid-row: var(--slot-row);
+  }
+}
+</style>

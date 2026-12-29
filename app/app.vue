@@ -94,6 +94,7 @@ const {
   begin,
   finish,
   resize,
+  place,
 } = useDashboard();
 let beforeEdit: Range | undefined;
 function beginDashboard() {
@@ -561,6 +562,7 @@ function navigate(next: View) {
             @finish="finishDashboard"
             @duplicate="duplicate"
             @resize="resize"
+            @place="place"
             @detail="inspect"
             :boards="boards"
             @add-board="addBoard"

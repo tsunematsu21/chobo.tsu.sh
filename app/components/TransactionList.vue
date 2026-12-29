@@ -121,61 +121,74 @@ function reset() {
         >絞り込みを解除</UButton
       >
     </div>
-    <div class="min-w-0 rounded-xl border border-default bg-default">
-      <div
+    <div
+      class="grid min-w-0 items-start gap-4"
+      :class="
+        !linked &&
+        (showFilters
+          ? 'lg:grid-cols-[minmax(17rem,24%)_minmax(0,1fr)]'
+          : 'lg:grid-cols-[2.75rem_minmax(0,1fr)]')
+      "
+    >
+      <aside
         v-if="!linked"
-        class="border-b border-default bg-default rounded-t-xl px-4 py-2 sm:px-5 lg:sticky lg:top-[4.5rem] lg:z-10"
-      >
-        <div class="flex flex-wrap items-center gap-2">
-          <h3 class="text-sm font-medium">絞り込み条件</h3>
-          <div class="flex items-center gap-1">
-            <UButton
-              v-if="showFilters"
-              variant="ghost"
-              color="neutral"
-              size="sm"
-              @click="reset"
-              >リセット</UButton
-            >
-            <UButton
-              size="sm"
-              color="neutral"
-              variant="ghost"
-              :aria-expanded="showFilters"
-              aria-controls="transaction-filters"
-              @click="showFilters = !showFilters"
-            >
-              <UIcon
-                :name="
-                  showFilters
-                    ? 'i-lucide-panel-left-close'
-                    : 'i-lucide-panel-left-open'
-                "
-                class="hidden size-4 lg:inline-block"
-              />
-              <UIcon
-                :name="
-                  showFilters ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
-                "
-                class="size-4 lg:hidden"
-              />
-              {{ showFilters ? "閉じる" : "開く" }}
-            </UButton>
-          </div>
-        </div>
-      </div>
-      <div
-        class="grid min-w-0"
-        :class="{
-          'lg:grid-cols-[minmax(18rem,25%)_minmax(0,1fr)]':
-            !linked && showFilters,
-        }"
+        aria-label="絞り込み条件"
+        class="min-w-0 lg:sticky lg:top-[5.5rem] lg:max-h-[calc(100dvh-6.5rem)] lg:overflow-y-auto"
+        :class="
+          showFilters ? 'rounded-xl border border-default bg-default' : ''
+        "
       >
         <div
-          v-if="!linked"
+          v-if="showFilters"
+          class="flex items-center gap-1 px-3 py-2 border-b border-default"
+        >
+          <h3 class="min-w-0 grow text-sm font-medium">絞り込み条件</h3>
+          <UButton variant="ghost" color="neutral" size="sm" @click="reset"
+            >リセット</UButton
+          >
+          <UTooltip text="絞り込み条件を閉じる">
+            <UButton
+              size="sm"
+              variant="ghost"
+              color="neutral"
+              aria-label="絞り込み条件を閉じる"
+              aria-controls="transaction-filters"
+              :aria-expanded="true"
+              @click="showFilters = false"
+            >
+              <UIcon
+                name="i-lucide-panel-left-close"
+                class="hidden size-4 lg:inline-block"
+              />
+              <UIcon name="i-lucide-chevron-up" class="size-4 lg:hidden" />
+            </UButton>
+          </UTooltip>
+        </div>
+        <UTooltip v-else text="絞り込み条件を開く">
+          <UButton
+            class="min-h-11 w-full justify-center lg:w-11"
+            variant="outline"
+            color="neutral"
+            aria-label="絞り込み条件を開く"
+            aria-controls="transaction-filters"
+            :aria-expanded="false"
+            @click="showFilters = true"
+          >
+            <UIcon
+              name="i-lucide-panel-left-open"
+              class="hidden size-5 lg:inline-block"
+            />
+            <UIcon
+              name="i-lucide-sliders-horizontal"
+              class="size-4 lg:hidden"
+            />
+            <span class="lg:sr-only">絞り込み条件</span>
+          </UButton>
+        </UTooltip>
+        <div
           v-show="showFilters"
           id="transaction-filters"
-          class="min-w-0 space-y-4 border-b border-default p-4 sm:p-5 lg:sticky lg:top-[7.5rem] lg:self-start lg:max-h-[calc(100dvh-7.5rem)] lg:overflow-y-auto lg:border-b-0 lg:border-r"
+          class="space-y-4 p-4"
         >
           <PeriodFilter v-model:range="period" :limits="limits" />
           <QueryControls
@@ -186,85 +199,82 @@ function reset() {
             filter-only
           />
         </div>
-        <div
-          ref="resultsTop"
-          class="min-w-0 space-y-3 p-4 sm:p-5 scroll-mt-4 lg:scroll-mt-[7.5rem]"
-        >
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-base font-medium" aria-live="polite">
-              {{
-                invalid
-                  ? "取引明細"
-                  : `${detail.length.toLocaleString("ja-JP")}件`
-              }}
-            </h3>
-            <fieldset
-              v-if="!invalid"
-              class="flex flex-wrap items-center gap-1"
-              aria-label="1ページの表示件数"
+      </aside>
+      <div
+        ref="resultsTop"
+        class="min-w-0 space-y-3 rounded-xl border border-default bg-default p-4 sm:p-5 scroll-mt-4 lg:scroll-mt-[5.5rem]"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-base font-medium" aria-live="polite">
+            {{
+              invalid
+                ? "取引明細"
+                : `${detail.length.toLocaleString("ja-JP")}件`
+            }}
+          </h3>
+          <fieldset
+            v-if="!invalid"
+            class="flex flex-wrap items-center gap-1"
+            aria-label="1ページの表示件数"
+          >
+            <span class="text-xs text-muted mr-1">表示件数</span>
+            <UButton
+              v-for="size in pageSizes"
+              :key="size"
+              size="sm"
+              :variant="pageSize === size ? 'soft' : 'ghost'"
+              :color="pageSize === size ? 'primary' : 'neutral'"
+              :aria-pressed="pageSize === size"
+              @click="setPageSize(size)"
+              >{{ size }}件</UButton
             >
-              <span class="text-xs text-muted mr-1">表示件数</span>
-              <UButton
-                v-for="size in pageSizes"
-                :key="size"
-                size="sm"
-                :variant="pageSize === size ? 'soft' : 'ghost'"
-                :color="pageSize === size ? 'primary' : 'neutral'"
-                :aria-pressed="pageSize === size"
-                @click="setPageSize(size)"
-                >{{ size }}件</UButton
-              >
-            </fieldset>
-          </div>
-          <p v-if="invalid" class="text-sm text-warning">
-            金額の下限は上限以下にしてください。
+          </fieldset>
+        </div>
+        <p v-if="invalid" class="text-sm text-warning">
+          金額の下限は上限以下にしてください。
+        </p>
+        <template v-else>
+          <p v-if="linked" class="text-xs text-muted">
+            {{ result.evidence(linked.drill) }}
+          </p>
+          <p v-else class="text-xs text-muted">
+            {{ rangeLabel(period) }} · 仕訳全体の借方計
+          </p>
+          <p
+            v-if="
+              linked?.definition.lines.some(
+                (line) => line.scope.method === 'running',
+              )
+            "
+            class="text-xs text-muted"
+          >
+            選択月末までの仕訳を、期間開始前も含めて表示します。
+          </p>
+          <p v-if="!detail.length" class="py-8 text-center text-sm text-muted">
+            該当する取引がありません。
           </p>
           <template v-else>
-            <p v-if="linked" class="text-xs text-muted">
-              {{ result.evidence(linked.drill) }}
+            <p class="text-xs text-muted" aria-live="polite">
+              {{ (start + 1).toLocaleString("ja-JP") }}〜{{
+                end.toLocaleString("ja-JP")
+              }}件を表示
             </p>
-            <p v-else class="text-xs text-muted">
-              {{ rangeLabel(period) }} · 仕訳全体の借方計
-            </p>
-            <p
-              v-if="
-                linked?.definition.lines.some(
-                  (line) => line.scope.method === 'running',
-                )
-              "
-              class="text-xs text-muted"
+            <TransactionRows :entries="pageEntries" :show-debit="showDebit" />
+            <div
+              v-if="detail.length > pageSize"
+              class="flex flex-wrap items-center justify-center border-t border-default pt-3"
             >
-              選択月末までの仕訳を、期間開始前も含めて表示します。
-            </p>
-            <p
-              v-if="!detail.length"
-              class="py-8 text-center text-sm text-muted"
-            >
-              該当する取引がありません。
-            </p>
-            <template v-else>
-              <p class="text-xs text-muted" aria-live="polite">
-                {{ (start + 1).toLocaleString("ja-JP") }}〜{{
-                  end.toLocaleString("ja-JP")
-                }}件を表示
-              </p>
-              <TransactionRows :entries="pageEntries" :show-debit="showDebit" />
-              <div
-                v-if="detail.length > pageSize"
-                class="flex flex-wrap items-center justify-center border-t border-default pt-3"
-              >
-                <UPagination
-                  :page="page"
-                  :items-per-page="pageSize"
-                  :total="detail.length"
-                  :sibling-count="0"
-                  size="sm"
-                  @update:page="setPage"
-                />
-              </div>
-            </template>
+              <UPagination
+                :page="page"
+                :items-per-page="pageSize"
+                :total="detail.length"
+                :sibling-count="0"
+                size="sm"
+                @update:page="setPage"
+              />
+            </div>
           </template>
-        </div>
+        </template>
       </div>
     </div>
   </section>

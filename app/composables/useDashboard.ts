@@ -5,7 +5,12 @@ import {
   type Definition,
   preset as definition,
 } from "../utils/explore";
-export type Widget = Definition & { id: number };
+import {
+  type GridPlacement,
+  placeWidget,
+  widgetLayout,
+} from "../utils/widget-grid";
+export type Widget = Definition & { id: number; slot?: number };
 type Board = { id: string; name: string; widgets: Widget[] };
 
 export function useDashboard() {
@@ -76,6 +81,7 @@ export function useDashboard() {
         widgets: board.widgets.map((widget) => ({
           ...copyDefinition(widget),
           id: widget.id,
+          slot: widget.slot,
         })),
       })),
     };
@@ -116,35 +122,73 @@ export function useDashboard() {
     editingId.value = undefined;
   }
   function remove(index: number) {
+    applyLayout(widgetLayout(widgets.value));
     widgets.value.splice(index, 1);
+  }
+  function applyLayout(layout: GridPlacement[]) {
+    for (const position of layout) {
+      const item = widgets.value.find((widget) => widget.id === position.id);
+      if (item) {
+        item.slot = position.slot;
+        item.width = position.width;
+      }
+    }
+  }
+  function place(index: number, slot: number) {
+    const item = widgets.value[index];
+    if (item) {
+      applyLayout(placeWidget(widgets.value, item.id, slot));
+      widgets.value.sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
+    }
   }
   function move(index: number, delta: number) {
     const target = index + delta;
     if (target < 0 || target >= widgets.value.length) return;
     const [item] = widgets.value.splice(index, 1);
     if (item) widgets.value.splice(target, 0, item);
+    applyLayout(
+      widgetLayout(
+        widgets.value.map((widget) => ({ ...widget, slot: undefined })),
+      ),
+    );
   }
   function resize(index: number, width: Definition["width"]) {
     const widget = widgets.value[index];
-    if (widget) widget.width = width;
+    const position = widgetLayout(widgets.value).find(
+      (item) => item.id === widget?.id,
+    );
+    if (widget && position)
+      applyLayout(placeWidget(widgets.value, widget.id, position.slot, width));
   }
   function duplicate(index: number) {
     const source = widgets.value[index];
-    if (source)
-      widgets.value.splice(index + 1, 0, {
-        ...copyDefinition(source),
-        id: ++serial,
-      });
+    if (!source) return;
+    const custom = widgets.value.some((item) => item.slot !== undefined);
+    const id = ++serial;
+    widgets.value.splice(index + 1, 0, { ...copyDefinition(source), id });
+    if (custom) {
+      const slot = (source.slot ?? 0) + source.width;
+      applyLayout(placeWidget(widgets.value, id, slot));
+    }
   }
   function save(config: Definition) {
     if (!current.value) return;
     const index = widgets.value.findIndex(
       (item) => item.id === editingId.value,
     );
-    if (editingId.value === undefined)
-      widgets.value.unshift({ ...copyDefinition(config), id: ++serial });
-    else if (index >= 0)
-      widgets.value[index] = { ...copyDefinition(config), id: editingId.value };
+    if (editingId.value === undefined) {
+      const custom = widgets.value.some((item) => item.slot !== undefined);
+      const id = ++serial;
+      widgets.value.unshift({ ...copyDefinition(config), id });
+      if (custom) applyLayout(placeWidget(widgets.value, id, 0));
+    } else if (index >= 0) {
+      widgets.value[index] = {
+        ...copyDefinition(config),
+        id: editingId.value,
+        slot: widgets.value[index]?.slot,
+      };
+      applyLayout(widgetLayout(widgets.value));
+    }
     editingId.value = undefined;
   }
   return {
@@ -163,6 +207,7 @@ export function useDashboard() {
     move,
     duplicate,
     resize,
+    place,
     save,
   };
 }
