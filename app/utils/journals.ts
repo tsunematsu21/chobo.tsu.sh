@@ -16,7 +16,14 @@ export async function readJournal(file: File, id: number): Promise<Journal> {
     if (file.size > 50 * 1024 * 1024)
       throw new Error("50MB以下のJSONを選んでください。");
     const bytes = await file.arrayBuffer();
-    const text = new TextDecoder().decode(bytes);
+    let text: string;
+    try {
+      text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      journal.error =
+        "UTF-8として読み込めません。hledgerからJSONを書き出し直してください。";
+      return journal;
+    }
     if (!text.trim()) throw new Error("空のファイルです。");
     const rows = parseLedgerText(text);
     if (rows.length)
