@@ -194,7 +194,8 @@ const subgroupDisabled = computed(
             v-model="line.name"
             :aria-label="`${labels.get(line.id)}の表示名`"
             :placeholder="lineName({ ...line, name: '' })"
-            class="w-full min-h-10"
+            class="w-full"
+            :ui="{ base: 'h-10' }"
           />
         </UFormField>
         <QueryControls
@@ -231,7 +232,8 @@ const subgroupDisabled = computed(
           v-model="f.name"
           placeholder="計算式"
           :aria-label="`${labels.get(f.id)}の表示名`"
-          class="w-full min-h-10"
+          class="w-full"
+          :ui="{ base: 'h-10' }"
         />
       </UFormField>
       <div class="grid grid-cols-[1fr_auto_1fr] gap-1">

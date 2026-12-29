@@ -21,7 +21,7 @@ const result = computed(() =>
 const summary = computed(() => rangeLabel(props.range));
 </script>
 <template>
-  <p class="mb-3 text-xs text-muted break-all leading-relaxed">
+  <p v-if="large" class="mb-3 text-xs text-muted break-all leading-relaxed">
     {{ summary }}
   </p>
   <QueryResult

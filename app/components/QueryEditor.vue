@@ -224,32 +224,36 @@ function toggle(id: number) {
         >
       </div>
     </div>
-    <div v-if="original && !readOnly">
-      <div class="flex flex-wrap gap-2 items-end border-y border-default py-4">
-        <UFormField
-          label="ウィジェット名"
-          class="grid min-w-0 grow gap-1 text-sm"
-        >
-          <UInput
-            v-model="config.name"
-            aria-label="ウィジェット名"
-            :placeholder="automaticName"
-            maxlength="60"
-            class="w-full min-h-10"
-          />
-        </UFormField>
+    <div v-if="original && !readOnly" class="border-y border-default py-4">
+      <label for="widget-name-edit" class="block text-sm font-medium mb-2">
+        ウィジェット名
+      </label>
+      <div class="flex flex-wrap items-center gap-2">
+        <UInput
+          id="widget-name-edit"
+          v-model="config.name"
+          :placeholder="automaticName"
+          maxlength="60"
+          class="min-w-0 flex-1"
+          :ui="{ base: 'h-10' }"
+        />
         <UButton
+          class="h-10 shrink-0"
           :disabled="!destination || !!invalid || !!reason(config.chart)"
           @click="emit('save', config, period, destination)"
           >保存</UButton
         >
-        <UButton variant="ghost" color="neutral" @click="emit('back')"
+        <UButton
+          class="h-10 shrink-0"
+          variant="ghost"
+          color="neutral"
+          @click="emit('back')"
           >キャンセル</UButton
         >
-        <p v-if="periodChanged" class="text-xs w-full text-muted">
-          保存時にすべてのタブの表示期間も変更します。
-        </p>
       </div>
+      <p v-if="periodChanged" class="mt-2 text-xs text-muted">
+        保存時にすべてのタブの表示期間も変更します。
+      </p>
     </div>
     <div class="flex flex-wrap gap-3 items-center">
       <UButton
@@ -456,7 +460,8 @@ function toggle(id: number) {
                     aria-label="ウィジェット名"
                     :placeholder="automaticName"
                     maxlength="60"
-                    class="w-full min-h-10"
+                    class="w-full"
+                    :ui="{ base: 'h-10' }"
                   />
                   <span class="text-xs font-normal text-muted"
                     >空欄の場合は分析条件から自動で命名します。</span

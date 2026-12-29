@@ -179,12 +179,7 @@ const step = computed(() =>
           </button>
         </div>
       </template>
-      <details
-        v-if="chart !== 'pie'"
-        :open="chart === 'table'"
-        class="mt-3 text-xs"
-      >
-        <summary class="cursor-pointer text-muted py-1">値を表で確認</summary>
+      <div v-else-if="chart === 'table'" class="mt-3 text-xs">
         <div class="max-h-72 overflow-y-auto">
           <div
             v-for="(point, i) in result.points"
@@ -221,7 +216,7 @@ const step = computed(() =>
             </button>
           </div>
         </div>
-      </details></template
-    >
+      </div>
+    </template>
   </div>
 </template>
