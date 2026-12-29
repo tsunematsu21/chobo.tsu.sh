@@ -11,6 +11,7 @@ const props = withDefaults(
     large?: boolean;
     showNotes?: boolean;
     drillable?: boolean;
+    hideTotalLabel?: boolean;
   }>(),
   { drillable: true },
 );
@@ -84,16 +85,26 @@ const step = computed(() =>
         :aria-pressed="drillable ? totalSelected(total.key) : undefined"
         @click="drillable && emit('drill', { series: total.key })"
       >
-        <span class="block text-xs text-muted break-all"
+        <span
+          v-if="!hideTotalLabel"
+          class="mb-0.5 block text-xs font-medium text-muted break-words"
           ><i
             v-if="config.subgroup === 'none' && result.series.length"
             class="inline-block mr-1 size-2 rounded-full"
             :style="{ background: compositionColor(i) }"
           />{{ total.label }}</span
         >
-        <strong class="block text-xl font-semibold break-all">{{
-          total.reason || formatted(total.value, total.unit)
-        }}</strong>
+        <strong
+          class="block font-semibold tracking-tight leading-tight text-highlighted break-words"
+          :class="
+            large || drillable
+              ? 'text-2xl sm:text-3xl'
+              : 'text-2xl sm:text-[1.625rem]'
+          "
+          >{{
+            total.reason || formatted(total.value, total.unit)
+          }}</strong
+        >
       </component>
     </div>
     <p v-if="reason" class="text-xs text-muted">{{ reason }}</p>
@@ -160,7 +171,7 @@ const step = computed(() =>
               :type="drillable ? 'button' : undefined"
               :role="drillable ? undefined : 'img'"
               :disabled="drillable ? m.value === null : undefined"
-              class="relative h-11 min-w-0 flex-1 before:absolute before:inset-x-0 before:bottom-0 before:rounded-lg"
+              class="relative h-11 min-w-0 flex-1 text-center before:absolute before:inset-x-0 before:bottom-0 before:rounded-lg"
               :class="[
                 large
                   ? 'before:h-[calc(100%_+_20rem)]'
@@ -233,7 +244,11 @@ const step = computed(() =>
           </component>
         </div>
       </template>
-      <div v-else-if="chart === 'table'" class="mt-3 text-xs">
+      <div
+        v-else-if="chart === 'table'"
+        class="mt-3"
+        :class="drillable || large ? 'text-sm' : 'text-xs'"
+      >
         <div class="max-h-72 overflow-y-auto">
           <div
             v-for="(point, i) in result.points"

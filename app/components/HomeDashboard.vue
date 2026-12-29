@@ -181,7 +181,7 @@ function menu(widget: Widget, i: number) {
   <section v-if="rows.length" aria-label="ダッシュボード" class="py-2">
     <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
       <h2
-        class="text-xl sm:text-3xl font-semibold tracking-tight text-highlighted"
+        class="text-xl sm:text-2xl font-semibold tracking-tight text-highlighted"
       >
         ダッシュボード
       </h2>
@@ -275,11 +275,11 @@ function menu(widget: Widget, i: number) {
       }}
     </p>
     <p class="sr-only" role="status">{{ announcement }}</p>
-    <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       <article
         v-for="(widget, i) in widgets"
         :key="widget.id"
-        class="min-w-0 rounded-2xl border border-default bg-default p-5"
+        class="min-w-0 rounded-xl border border-default bg-default p-4 sm:p-5"
         :class="[
           { 'ring-2 ring-primary': over === i },
           widget.width === 3
@@ -301,7 +301,7 @@ function menu(widget: Widget, i: number) {
         @drop.prevent="drop(i)"
       >
         <header
-          class="flex items-center gap-2 mb-3"
+          class="flex items-center gap-2 mb-2"
           :class="{ 'cursor-grab active:cursor-grabbing': managing }"
         >
           <button
@@ -314,28 +314,35 @@ function menu(widget: Widget, i: number) {
           >
             <UIcon name="i-lucide-grip-vertical" class="size-4" />
           </button>
-          <h3 class="mr-auto font-semibold text-highlighted break-all">
+          <h3
+            class="mr-auto min-w-0 text-sm font-medium leading-5 text-highlighted break-words"
+          >
             {{ title(widget) }}
           </h3>
-          <div v-if="!managing" class="flex shrink-0 items-center gap-1">
-            <UButton
-              :id="`edit-widget-${widget.id}`"
-              icon="i-lucide-list"
-              variant="ghost"
-              color="neutral"
-              :aria-label="`${title(widget)}の詳細を表示`"
-              title="詳細表示"
-              @click="inspect(widget)"
-              >詳細</UButton
-            >
-            <UButton
-              icon="i-lucide-maximize-2"
-              variant="ghost"
-              color="neutral"
-              :aria-label="`${title(widget)}を拡大`"
-              title="拡大表示"
-              @click="expand(widget)"
-            />
+          <div v-if="!managing" class="flex shrink-0 items-center gap-0.5">
+            <UTooltip text="詳細表示" :delay-duration="250">
+              <UButton
+                :id="`edit-widget-${widget.id}`"
+                icon="i-lucide-list"
+                variant="ghost"
+                color="neutral"
+                :aria-label="`${title(widget)}の詳細を表示`"
+                class="size-9 sm:size-8 justify-center rounded-md p-0 text-muted hover:text-highlighted"
+                :ui="{ leadingIcon: 'size-4' }"
+                @click="inspect(widget)"
+              />
+            </UTooltip>
+            <UTooltip text="拡大表示" :delay-duration="250">
+              <UButton
+                icon="i-lucide-maximize-2"
+                variant="ghost"
+                color="neutral"
+                :aria-label="`${title(widget)}を拡大`"
+                class="size-9 sm:size-8 justify-center rounded-md p-0 text-muted hover:text-highlighted"
+                :ui="{ leadingIcon: 'size-4' }"
+                @click="expand(widget)"
+              />
+            </UTooltip>
           </div>
           <UDropdownMenu v-else :modal="false" :items="menu(widget, i)">
             <UButton
@@ -344,7 +351,9 @@ function menu(widget: Widget, i: number) {
               color="neutral"
               variant="ghost"
               :aria-label="`${title(widget)}のメニュー`"
-              class="scroll-mt-36"
+              class="scroll-mt-36 size-9 sm:size-8 justify-center rounded-md p-0 text-muted hover:text-highlighted"
+              :ui="{ leadingIcon: 'size-4' }"
+              title="ウィジェットの操作"
             />
           </UDropdownMenu>
         </header>
@@ -380,21 +389,29 @@ function menu(widget: Widget, i: number) {
           <h2 id="zoom-title" class="font-semibold break-all text-xl">
             {{ title(enlarged) }}
           </h2>
-          <div class="flex shrink-0 items-center gap-2">
-            <UButton
-              icon="i-lucide-list"
-              variant="outline"
-              color="neutral"
-              @click="inspect(enlarged)"
-              >詳細</UButton
-            >
-            <UButton
-              icon="i-lucide-x"
-              aria-label="閉じる"
-              color="neutral"
-              variant="ghost"
-              @click="zoom?.close()"
-            />
+          <div class="flex shrink-0 items-center gap-1">
+            <UTooltip text="詳細表示" :delay-duration="250" :portal="false">
+              <UButton
+                icon="i-lucide-list"
+                variant="ghost"
+                color="neutral"
+                aria-label="詳細表示"
+                class="size-9 justify-center rounded-md p-0 text-muted hover:text-highlighted"
+                :ui="{ leadingIcon: 'size-4' }"
+                @click="inspect(enlarged)"
+              />
+            </UTooltip>
+            <UTooltip text="閉じる" :delay-duration="250" :portal="false">
+              <UButton
+                icon="i-lucide-x"
+                aria-label="閉じる"
+                color="neutral"
+                variant="ghost"
+                class="size-9 justify-center rounded-md p-0 text-muted hover:text-highlighted"
+                :ui="{ leadingIcon: 'size-4' }"
+                @click="zoom?.close()"
+              />
+            </UTooltip>
           </div>
         </div>
         <SavedQuery

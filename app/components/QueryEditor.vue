@@ -204,7 +204,7 @@ function toggle(id: number) {
       <h2
         id="analysis-title"
         tabindex="-1"
-        class="font-semibold text-xl sm:text-2xl scroll-mt-24 break-all"
+        class="font-semibold text-xl sm:text-2xl tracking-tight scroll-mt-24 break-words"
       >
         {{
           original
@@ -276,7 +276,7 @@ function toggle(id: number) {
     >
       <div
         v-show="showFilters"
-        class="min-w-0 space-y-4 rounded-2xl border border-default bg-default p-5"
+        class="min-w-0 space-y-4 rounded-xl border border-default bg-default p-4 sm:p-5"
       >
         <div class="flex items-center justify-between gap-2">
           <h3 class="font-semibold">分析条件</h3>
@@ -323,105 +323,117 @@ function toggle(id: number) {
         />
       </div>
       <div class="min-w-0 space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h3 class="font-semibold min-w-0 break-words">{{ title(config) }}</h3>
-          <fieldset class="flex min-w-0 flex-wrap gap-1" aria-label="表示形式">
-            <UButton
-              v-for="(label, kind) in chartOptions"
-              :key="kind"
-              :variant="config.chart === kind ? 'solid' : 'ghost'"
-              :color="config.chart === kind ? 'primary' : 'neutral'"
-              :aria-pressed="config.chart === kind"
-              :disabled="!!reason(kind)"
-              :title="reason(kind) || label"
-              class="min-h-10 disabled:opacity-40"
-              @click="config.chart = kind"
-              >{{
-                label
-              }}</UButton
-            >
-          </fieldset>
-        </div>
-        <div v-if="config.chart === 'bar'" class="flex flex-wrap gap-2">
-          <USelect
-            v-model="config.orientation"
-            aria-label="棒の向き"
-            :items="[
-              { label: '自動', value: 'auto' },
-              { label: '縦棒', value: 'vertical' },
-              { label: '横棒', value: 'horizontal' },
-            ]"
-          />
-          <template
-            v-if="
-              result.series.length > 1 && !result.mixed && result.unit !== '%'
-            "
-          >
-            <UButton
-              v-for="mode in [false, true]"
-              :key="String(mode)"
-              :aria-pressed="config.stacked === mode"
-              :variant="config.stacked === mode ? 'soft' : 'ghost'"
-              @click="config.stacked = mode"
-              >{{
-                mode ? "積み上げ" : "横並び"
-              }}</UButton
-            >
-          </template>
-        </div>
-        <p class="text-xs text-muted">
-          {{ rangeLabel(period) }} ·
-          {{ result.mixed ? "単位別に表示" : result.unit }} ·
-          数値やグラフを選ぶと明細を表示
-        </p>
-        <div
-          v-if="selected"
-          class="flex flex-wrap items-center gap-2 rounded-lg bg-elevated px-3 py-2 text-sm"
+        <section
+          aria-label="分析結果"
+          class="space-y-4 rounded-xl border border-default bg-default p-4 sm:p-5"
         >
-          <span class="font-medium break-all"
-            >選択中　{{ selectionLabel }}</span
-          >
-          <UButton
-            size="sm"
-            class="ml-auto"
-            variant="ghost"
-            icon="i-lucide-x"
-            @click="drill()"
-            >選択を解除</UButton
-          >
-        </div>
-        <p v-if="invalid" class="text-sm text-warning">{{ invalid }}</p>
-        <QueryResult
-          :selected="key"
-          v-else
-          :result="result"
-          :config="config"
-          show-notes
-          @drill="drill"
-        />
-        <details
-          v-if="
-            !readOnly &&
-            (reason('line') ||
-              reason('pie') ||
-              reason('bar') ||
-              reason('table'))
-          "
-          class="text-xs text-muted"
-        >
-          <summary class="cursor-pointer">選べない表示形式について</summary>
-          <p class="mt-2">
-            {{
-              [
-                ...new Set(
-                  Object.keys(chartOptions)
-                    .map((kind) => reason(kind as Chart))
-                    .filter(Boolean),
-                ),
-              ].join(" ")
-            }}
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h3
+              class="text-base font-medium min-w-0 leading-6 break-words text-highlighted"
+            >
+              {{ title(config) }}
+            </h3>
+            <fieldset
+              class="flex min-w-0 flex-wrap gap-1"
+              aria-label="表示形式"
+            >
+              <UButton
+                v-for="(label, kind) in chartOptions"
+                :key="kind"
+                :variant="config.chart === kind ? 'solid' : 'ghost'"
+                :color="config.chart === kind ? 'primary' : 'neutral'"
+                :aria-pressed="config.chart === kind"
+                :disabled="!!reason(kind)"
+                :title="reason(kind) || label"
+                class="min-h-10 disabled:opacity-40"
+                @click="config.chart = kind"
+                >{{
+                  label
+                }}</UButton
+              >
+            </fieldset>
+          </div>
+          <div v-if="config.chart === 'bar'" class="flex flex-wrap gap-2">
+            <USelect
+              v-model="config.orientation"
+              aria-label="棒の向き"
+              :items="[
+                { label: '自動', value: 'auto' },
+                { label: '縦棒', value: 'vertical' },
+                { label: '横棒', value: 'horizontal' },
+              ]"
+            />
+            <template
+              v-if="
+                result.series.length > 1 && !result.mixed && result.unit !== '%'
+              "
+            >
+              <UButton
+                v-for="mode in [false, true]"
+                :key="String(mode)"
+                :aria-pressed="config.stacked === mode"
+                :variant="config.stacked === mode ? 'soft' : 'ghost'"
+                @click="config.stacked = mode"
+                >{{
+                  mode ? "積み上げ" : "横並び"
+                }}</UButton
+              >
+            </template>
+          </div>
+          <p class="text-xs text-muted">
+            {{ rangeLabel(period) }} ·
+            {{ result.mixed ? "単位別に表示" : result.unit }} ·
+            数値やグラフを選ぶと明細を表示
           </p>
-        </details>
+          <div
+            v-if="selected"
+            class="flex flex-wrap items-center gap-2 rounded-lg bg-elevated px-3 py-2 text-sm"
+          >
+            <span class="font-medium break-all"
+              >選択中　{{ selectionLabel }}</span
+            >
+            <UButton
+              size="sm"
+              class="ml-auto"
+              variant="ghost"
+              icon="i-lucide-x"
+              @click="drill()"
+              >選択を解除</UButton
+            >
+          </div>
+          <p v-if="invalid" class="text-sm text-warning">{{ invalid }}</p>
+          <QueryResult
+            :selected="key"
+            v-else
+            :result="result"
+            :config="config"
+            show-notes
+            @drill="drill"
+          />
+          <details
+            v-if="
+              !readOnly &&
+              (reason('line') ||
+                reason('pie') ||
+                reason('bar') ||
+                reason('table'))
+            "
+            class="text-xs text-muted"
+          >
+            <summary class="cursor-pointer">選べない表示形式について</summary>
+            <p class="mt-2">
+              {{
+                [
+                  ...new Set(
+                    Object.keys(chartOptions)
+                      .map((kind) => reason(kind as Chart))
+                      .filter(Boolean),
+                  ),
+                ].join(" ")
+              }}
+            </p>
+          </details>
+        </section>
 
         <div
           v-if="!original"
@@ -503,7 +515,10 @@ function toggle(id: number) {
             ダッシュボードでタブを作成してください。
           </p>
         </div>
-        <h3 class="font-semibold scroll-mt-28" aria-live="polite">
+        <h3
+          class="text-base font-medium scroll-mt-28 tracking-tight"
+          aria-live="polite"
+        >
           取引明細 · {{ detail.length }}件
           <span v-if="selected" class="text-sm font-normal text-muted"
             >（絞り込み中）</span

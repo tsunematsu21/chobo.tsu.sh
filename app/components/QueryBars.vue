@@ -95,7 +95,11 @@ function style(start: number, end: number, j: number) {
 }
 </script>
 <template>
-  <div ref="area" class="mt-4 min-w-0 space-y-3 text-xs tabular-nums">
+  <div
+    ref="area"
+    class="mt-4 min-w-0 space-y-3 text-xs tabular-nums"
+    :class="drillable || large ? 'sm:text-sm' : ''"
+  >
     <div
       v-if="multi && config.subgroup !== 'none'"
       class="flex max-h-24 flex-wrap gap-x-4 gap-y-2 overflow-auto"
@@ -107,7 +111,7 @@ function style(start: number, end: number, j: number) {
         />{{ s.label }}</span
       >
     </div>
-    <div class="text-muted">
+    <div class="text-xs text-muted">
       {{ axis(chart.min) }} ～ {{ axis(chart.max) }} ·
       {{ result.unit }}
     </div>
