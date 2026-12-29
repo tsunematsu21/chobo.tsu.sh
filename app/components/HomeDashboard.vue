@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Widget } from "../composables/useDashboard";
-import { paths, title } from "../utils/explore";
+import { type Drill, paths, title } from "../utils/explore";
 import type { Transaction } from "../utils/ledger";
 import { defaults, type Range } from "../utils/period";
 
@@ -16,18 +16,20 @@ function drop(i: number) {
 }
 const props = defineProps<{
   widgets: Widget[];
-  boards: { id: string; name: string }[];
+  boards: { id: string; name: string; widgets: Widget[] }[];
   rows: Transaction[];
 }>();
 const board = defineModel<string>("board", { required: true });
 const emit = defineEmits<{
-  analyze: [widget?: Widget, key?: string];
+  analyze: [widget?: Widget];
+  detail: [widget: Widget, selection?: Drill];
+  resize: [index: number, width: 1 | 2 | 3];
   duplicate: [index: number];
   move: [index: number, delta: number];
   remove: [index: number];
   addBoard: [name: string];
-  renameBoard: [name: string];
-  deleteBoard: [];
+  renameBoard: [name: string, id: string];
+  deleteBoard: [id: string];
   reset: [];
 }>();
 const limits = computed(() => defaults(props.rows));
@@ -44,6 +46,10 @@ const name = ref("");
 const selected = ref(0);
 const selectedWidget = computed(() => props.widgets[selected.value]);
 const active = computed(() => props.boards.find((b) => b.id === board.value));
+const subjectId = ref("");
+const subject = computed(() =>
+  props.boards.find((b) => b.id === subjectId.value),
+);
 const naming = computed(
   () => action.value === "add" || action.value === "rename",
 );
@@ -51,14 +57,15 @@ const duplicate = computed(() =>
   props.boards.some(
     (b) =>
       b.name === name.value.trim() &&
-      (action.value === "add" || b.id !== board.value),
+      (action.value === "add" || b.id !== subjectId.value),
   ),
 );
 const toolbar = ref<HTMLElement>();
-async function ask(next: keyof typeof actions, index = 0) {
+async function ask(next: keyof typeof actions, index = 0, id = board.value) {
+  subjectId.value = id;
   action.value = next;
   selected.value = index;
-  name.value = next === "rename" ? (active.value?.name ?? "") : "";
+  name.value = next === "rename" ? (subject.value?.name ?? "") : "";
   await nextTick();
   dialog.value?.showModal();
   dialog.value?.querySelector("input")?.select();
@@ -71,10 +78,10 @@ function confirm() {
       emit("addBoard", name.value);
       break;
     case "rename":
-      emit("renameBoard", name.value);
+      emit("renameBoard", name.value, subjectId.value);
       break;
     case "delete":
-      emit("deleteBoard");
+      emit("deleteBoard", subjectId.value);
       break;
     case "remove":
       emit("remove", selected.value);
@@ -92,6 +99,40 @@ function confirm() {
   );
 }
 
+const zoom = ref<HTMLDialogElement>();
+const enlarged = shallowRef<Widget>();
+function expand(widget: Widget) {
+  enlarged.value = widget;
+  nextTick(() => zoom.value?.showModal());
+}
+function inspect(widget: Widget, selection?: Drill) {
+  zoom.value?.close();
+  emit("detail", widget, selection);
+}
+function tabMenu(id: string) {
+  return [
+    { label: "名前を変更", onSelect: () => ask("rename", 0, id) },
+    { label: "削除", onSelect: () => ask("delete", 0, id) },
+  ];
+}
+const announcement = ref("");
+function reorder(event: KeyboardEvent, i: number) {
+  const delta =
+    event.key === "ArrowLeft" || event.key === "ArrowUp"
+      ? -1
+      : event.key === "ArrowRight" || event.key === "ArrowDown"
+        ? 1
+        : 0;
+  if (!delta) return;
+  event.preventDefault();
+  if (!props.widgets[i + delta]) return;
+  const handle = event.currentTarget as HTMLElement;
+  emit("move", i, delta);
+  nextTick(() => {
+    handle.focus();
+    announcement.value = `${props.widgets.length}件中${i + delta + 1}番目に移動しました`;
+  });
+}
 function menu(widget: Widget, i: number) {
   return [
     [
@@ -108,16 +149,16 @@ function menu(widget: Widget, i: number) {
     ],
     [
       {
-        label: "前へ移動",
-        disabled: i === 0,
-        onSelect: () => emit("move", i, -1),
-      },
-      {
-        label: "後ろへ移動",
-        disabled: i === props.widgets.length - 1,
-        onSelect: () => emit("move", i, 1),
+        label: "拡大表示",
+        icon: "i-lucide-maximize-2",
+        onSelect: () => expand(widget),
       },
     ],
+    ([1, 2, 3] as const).map((width) => ({
+      label: width === 3 ? "全幅" : `${width}列幅`,
+      icon: widget.width === width ? "i-lucide-check" : undefined,
+      onSelect: () => emit("resize", i, width),
+    })),
     [
       {
         label: "削除",
@@ -146,16 +187,33 @@ function menu(widget: Widget, i: number) {
         aria-label="ダッシュボードの切替"
         class="flex flex-wrap gap-1"
       >
-        <button
+        <div
           v-for="tab in boards"
           :key="tab.id"
-          type="button"
-          class="chobo-segment min-h-10 rounded-lg px-3 text-sm break-all"
-          :aria-pressed="board === tab.id"
-          @click="board = tab.id"
+          class="flex min-w-0 items-center rounded-lg border"
+          :class="
+            board === tab.id
+              ? 'border-accented bg-elevated'
+              : 'border-transparent'
+          "
         >
-          {{ tab.name }}
-        </button>
+          <button
+            type="button"
+            class="min-h-10 pl-3 pr-1 text-sm break-all hover:text-primary aria-pressed:font-semibold"
+            :aria-pressed="board === tab.id"
+            @click="board = tab.id"
+          >
+            {{ tab.name }}
+          </button>
+          <UDropdownMenu :modal="false" :items="tabMenu(tab.id)"
+            ><UButton
+              icon="i-lucide-ellipsis-vertical"
+              color="neutral"
+              variant="ghost"
+              :aria-label="`${tab.name}タブのメニュー`"
+            /></UDropdownMenu
+          >
+        </div>
         <UButton
           icon="i-lucide-plus"
           color="neutral"
@@ -163,24 +221,6 @@ function menu(widget: Widget, i: number) {
           title="タブを追加"
           aria-label="タブを追加"
           @click="ask('add')"
-        />
-        <UButton
-          v-if="active"
-          icon="i-lucide-pencil"
-          color="neutral"
-          variant="ghost"
-          title="タブ名を変更"
-          aria-label="タブ名を変更"
-          @click="ask('rename')"
-        />
-        <UButton
-          v-if="active"
-          icon="i-lucide-trash-2"
-          color="neutral"
-          variant="ghost"
-          title="タブを削除"
-          aria-label="タブを削除"
-          @click="ask('delete')"
         />
       </nav>
       <UButton
@@ -198,12 +238,20 @@ function menu(widget: Widget, i: number) {
           : "タブを追加してダッシュボードを作成しましょう。"
       }}
     </p>
+    <p class="sr-only" role="status">{{ announcement }}</p>
     <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
       <article
         v-for="(widget, i) in widgets"
         :key="widget.id"
         class="min-w-0 rounded-2xl border border-default bg-default p-5"
-        :class="{ 'ring-2 ring-primary': over === i }"
+        :class="[
+          { 'ring-2 ring-primary': over === i },
+          widget.width === 3
+            ? 'col-span-full'
+            : widget.width === 2
+              ? 'md:col-span-2'
+              : '',
+        ]"
         draggable="true"
         @dragstart="
           dragging = i;
@@ -219,17 +267,22 @@ function menu(widget: Widget, i: number) {
         <header
           class="flex items-center gap-2 mb-3 cursor-grab active:cursor-grabbing"
         >
-          <UIcon
-            name="i-lucide-grip-vertical"
-            class="text-muted size-4 shrink-0"
-          />
+          <button
+            type="button"
+            class="inline-flex size-7 shrink-0 cursor-grab items-center justify-center rounded text-muted hover:bg-muted"
+            :aria-label="`${title(widget)}を並べ替え（矢印キー）`"
+            title="ドラッグまたは矢印キーで移動"
+            @keydown="reorder($event, i)"
+          >
+            <UIcon name="i-lucide-grip-vertical" class="size-4" />
+          </button>
           <h3 class="mr-auto font-semibold text-highlighted break-all">
             {{ title(widget) }}
           </h3>
-          <UDropdownMenu :items="menu(widget, i)">
+          <UDropdownMenu :modal="false" :items="menu(widget, i)">
             <UButton
               :id="`edit-widget-${widget.id}`"
-              icon="i-lucide-ellipsis"
+              icon="i-lucide-ellipsis-vertical"
               color="neutral"
               variant="ghost"
               :aria-label="`${title(widget)}のメニュー`"
@@ -242,7 +295,7 @@ function menu(widget: Widget, i: number) {
           :rows="rows"
           :options="options"
           :range="range"
-          @drill="emit('analyze', widget, $event)"
+          @drill="inspect(widget, $event)"
         />
       </article>
     </div>
@@ -258,6 +311,35 @@ function menu(widget: Widget, i: number) {
         >初期状態に戻す</UButton
       >
     </div>
+    <dialog
+      ref="zoom"
+      aria-labelledby="zoom-title"
+      class="m-auto w-[min(95vw,80rem)] max-h-[92dvh] overscroll-contain rounded-2xl border border-default bg-default p-6 text-default shadow-xl backdrop:bg-black/40"
+      @close="enlarged = undefined"
+    >
+      <template v-if="enlarged"
+        ><div class="mb-3 flex items-center justify-between gap-3">
+          <h2 id="zoom-title" class="font-semibold break-all text-xl">
+            {{ title(enlarged) }}
+          </h2>
+          <UButton
+            icon="i-lucide-x"
+            aria-label="閉じる"
+            color="neutral"
+            variant="ghost"
+            @click="zoom?.close()"
+          />
+        </div>
+        <SavedQuery
+          large
+          :widget="enlarged"
+          :rows="rows"
+          :range="range"
+          :options="options"
+          @drill="inspect(enlarged, $event)"
+        /></template
+      >
+    </dialog>
     <dialog
       ref="dialog"
       aria-labelledby="dashboard-action"
@@ -280,8 +362,8 @@ function menu(widget: Widget, i: number) {
           >
         </label>
         <p v-else-if="action === 'delete'" class="break-all">
-          「{{ active?.name }}」と、中のウィジェット{{
-            widgets.length
+          「{{ subject?.name }}」と、中のウィジェット{{
+            subject?.widgets.length
           }}件を削除しますか？
         </p>
         <p v-else-if="action === 'reset'">

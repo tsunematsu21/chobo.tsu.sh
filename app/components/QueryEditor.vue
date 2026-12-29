@@ -4,12 +4,16 @@ import {
   type Chart,
   chartOptions,
   chartReason,
+  comparison,
+  conditionLabel,
   copyDefinition,
   type Definition,
+  type Drill,
   groupReason,
   paths,
   preset,
   runQuery,
+  subgroupReason,
   targets,
   title,
 } from "../utils/explore";
@@ -22,7 +26,8 @@ const props = defineProps<{
   boards: { id: string; name: string }[];
   board: string;
   period: Range;
-  drillKey?: string;
+  drillKey?: Drill;
+  readOnly: boolean;
 }>();
 const emit = defineEmits<{
   save: [config: Definition, period: Range, destination: string];
@@ -32,6 +37,7 @@ const presets = {
   食費: preset("food"),
   月別支出: preset("expense"),
   収支: preset("net"),
+  収支比較: comparison(),
   資産残高: preset("assets", "month", "line"),
   純資産: preset("balance", "month", "line"),
   現預金の流れ: preset("cash"),
@@ -44,15 +50,37 @@ const result = computed(() =>
   runQuery(props.rows, period.value, config.value.query, options.value),
 );
 const key = ref(props.drillKey);
+const showFilters = ref(!props.readOnly);
+const boardName = computed(
+  () => props.boards.find((b) => b.id === props.board)?.name,
+);
 const page = ref(1);
 const revision = ref(0);
 const expanded = ref<number[]>([]);
 const heading = ref<HTMLElement>();
 
 const size = 30;
-const selected = computed(() =>
-  result.value.points.find((p) => p.key === key.value),
-);
+const selected = computed(() => {
+  const index = result.value.points.findIndex((p) => p.key === key.value?.key);
+  const point = result.value.points[index];
+  if (!point) return;
+  const axis = result.value.series.find((s) => s.key === key.value?.series);
+  return {
+    label: [point.label, axis?.label].filter(Boolean).join(" · "),
+    value: axis ? axis.values[index] : point.value,
+  };
+});
+const selectionLabel = computed(() => {
+  const point = selected.value;
+  if (!point) return "";
+  const value =
+    point.value == null
+      ? "記録なし"
+      : config.value.query.method === "count"
+        ? `${point.value}件`
+        : formatYen(point.value);
+  return `${rangeLabel(period.value)} / ${point.label} · ${value}`;
+});
 const reason = (chart: Chart) =>
   chartReason(config.value.query, chart, result.value.points);
 const invalid = computed(() => {
@@ -64,7 +92,7 @@ const invalid = computed(() => {
   return "";
 });
 const detail = computed(() =>
-  invalid.value ? [] : result.value.details(key.value),
+  invalid.value ? [] : result.value.details(key.value?.key, key.value?.series),
 );
 watch(
   () => config.value.query.method,
@@ -82,6 +110,19 @@ watch(
   },
 );
 watch(
+  () => [
+    config.value.query.method,
+    config.value.query.group,
+    config.value.query.subgroup,
+  ],
+  () => {
+    const q = config.value.query;
+    if (subgroupReason(q, q.subgroup)) q.subgroup = "none";
+    if (q.subgroup !== "none" && ["line", "pie"].includes(config.value.chart))
+      config.value.chart = "bar";
+  },
+);
+watch(
   [() => config.value.query, period],
   () => {
     key.value = undefined;
@@ -90,7 +131,7 @@ watch(
   },
   { deep: true },
 );
-function drill(next?: string) {
+function drill(next?: Drill) {
   key.value = next;
   page.value = 1;
   expanded.value = [];
@@ -104,27 +145,113 @@ function toggle(id: number) {
 </script>
 <template>
   <section class="space-y-5" aria-label="取引・分析">
-    <div class="flex flex-wrap gap-2 items-center">
-      <span class="text-sm text-muted mr-1">プリセット</span>
+    <div
+      v-if="original"
+      class="flex flex-wrap items-center gap-2 text-sm text-muted"
+    >
+      <button
+        type="button"
+        class="text-primary hover:underline"
+        @click="emit('back')"
+      >
+        ダッシュボード
+      </button>
+      / {{ boardName }} / {{ title(original) }} /
+      {{ readOnly ? "詳細" : "編集" }}
+    </div>
+    <div class="flex flex-wrap gap-3 items-center justify-between">
+      <h2
+        id="analysis-title"
+        tabindex="-1"
+        class="font-semibold text-xl sm:text-2xl scroll-mt-24 break-all"
+      >
+        {{
+          original
+            ? readOnly
+              ? "ウィジェットの詳細"
+              : "ウィジェットを編集中"
+            : "取引・分析"
+        }}
+      </h2>
       <UButton
-        v-for="(item, label) in presets"
-        :key="label"
+        v-if="readOnly"
         color="neutral"
         variant="outline"
-        class="rounded-full min-h-9 px-4"
-        @click="
-          revision++;
-          config = copyDefinition(item);
-        "
-        >{{
-          label
-        }}</UButton
+        @click="emit('back')"
+        >元のカードに戻る</UButton
       >
     </div>
+    <div v-if="original && !readOnly">
+      <div
+        class="flex flex-wrap gap-2 items-center border-y border-default py-4"
+      >
+        <UInput
+          v-model="config.name"
+          aria-label="カード名"
+          placeholder="カード名（自動）"
+          maxlength="60"
+          class="min-w-0 grow"
+        />
+        <UButton
+          :disabled="!destination || !!invalid || !!reason(config.chart)"
+          @click="emit('save', config, period, destination)"
+          >保存</UButton
+        >
+        <UButton variant="ghost" color="neutral" @click="emit('back')"
+          >キャンセル</UButton
+        >
+        <p
+          v-if="
+            period.start !== props.period.start ||
+            period.end !== props.period.end
+          "
+          class="text-xs w-full text-muted"
+        >
+          保存時にすべてのタブの表示期間も変更します。
+        </p>
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-2 items-center">
+      <UButton
+        variant="soft"
+        icon="i-lucide-sliders-horizontal"
+        :aria-expanded="showFilters"
+        @click="showFilters = !showFilters"
+        >{{
+          showFilters ? "条件を閉じる" : "条件を開く"
+        }}</UButton
+      >
+      <template v-if="!readOnly">
+        <span class="text-sm text-muted mr-1">プリセット</span>
+        <UButton
+          v-for="(item, label) in presets"
+          :key="label"
+          color="neutral"
+          variant="outline"
+          class="rounded-full min-h-9 px-4"
+          @click="
+            revision++;
+            config = copyDefinition(item);
+            if (original) config.width = original.width;
+          "
+          >{{
+            label
+          }}</UButton
+        >
+      </template>
+    </div>
+    <p v-if="!showFilters" class="break-all text-sm text-muted">
+      {{ conditionLabel(config.query, period, options) }}
+    </p>
+    <p v-if="readOnly && showFilters" class="text-xs text-muted">
+      ここでの変更は詳細表示にのみ適用されます。
+    </p>
     <div
-      class="grid items-start gap-6 lg:grid-cols-[minmax(21rem,32%)_minmax(0,1fr)]"
+      class="grid items-start gap-6"
+      :class="{ 'lg:grid-cols-[minmax(21rem,32%)_minmax(0,1fr)]': showFilters }"
     >
       <div
+        v-show="showFilters"
         class="min-w-0 space-y-4 rounded-2xl border border-default bg-default p-5"
       >
         <QueryControls
@@ -155,65 +282,114 @@ function toggle(id: number) {
             >
           </fieldset>
         </div>
+        <div v-if="config.chart === 'bar'" class="flex flex-wrap gap-2">
+          <USelect
+            v-model="config.orientation"
+            aria-label="棒の向き"
+            :items="[
+              { label: '自動', value: 'auto' },
+              { label: '縦棒', value: 'vertical' },
+              { label: '横棒', value: 'horizontal' },
+            ]"
+          />
+          <template v-if="config.query.subgroup !== 'none'">
+            <UButton
+              v-for="mode in [false, true]"
+              :key="String(mode)"
+              :aria-pressed="config.stacked === mode"
+              :variant="config.stacked === mode ? 'soft' : 'ghost'"
+              @click="config.stacked = mode"
+              >{{
+                mode ? "積み上げ" : "横並び"
+              }}</UButton
+            >
+          </template>
+        </div>
         <p class="text-xs text-muted">
           {{ rangeLabel(period) }} ·
           {{ config.query.method === "count" ? "件" : "円" }} ·
           数値や行を選ぶと明細を表示
         </p>
+        <div
+          v-if="selected"
+          class="flex flex-wrap items-center gap-2 rounded-lg bg-elevated px-3 py-2 text-sm"
+        >
+          <span class="font-medium break-all"
+            >選択中　{{ selectionLabel }}</span
+          >
+          <UButton
+            size="sm"
+            class="ml-auto"
+            variant="ghost"
+            icon="i-lucide-x"
+            @click="drill()"
+            >選択を解除</UButton
+          >
+        </div>
         <p v-if="invalid" class="text-sm text-warning">{{ invalid }}</p>
-        <QueryResult v-else :result="result" :config="config" @drill="drill" />
-        <p v-if="reason('line') || reason('pie')" class="text-xs text-muted">
+        <QueryResult
+          :selected="key"
+          v-else
+          :result="result"
+          :config="config"
+          @drill="drill"
+        />
+        <p
+          v-if="!readOnly && (reason('line') || reason('pie'))"
+          class="text-xs text-muted"
+        >
           {{ [...new Set([reason("line"), reason("pie")])].join(" ") }}
         </p>
-        <div
-          class="flex flex-wrap gap-2 items-center border-y border-default py-4"
-        >
-          <UInput
-            v-model="config.name"
-            aria-label="カード名"
-            placeholder="カード名（自動）"
-            maxlength="60"
-            class="min-w-0 grow"
-          />
-          <USelect
-            v-if="!original && boards.length"
-            v-model="destination"
-            :items="boards.map((b) => ({ label: b.name, value: b.id }))"
-            aria-label="追加先"
-            class="max-w-40"
-          />
-          <UButton
-            :disabled="!destination || !!invalid || !!reason(config.chart)"
-            @click="emit('save', config, period, destination)"
-            >{{
-              original ? "ウィジェットを更新" : "ダッシュボードに追加"
-            }}</UButton
+
+        <div v-if="!original">
+          <div
+            class="flex flex-wrap gap-2 items-center border-y border-default py-4"
           >
-          <UButton variant="ghost" color="neutral" @click="emit('back')">{{
-            original ? "元のカードに戻る" : "戻る"
-          }}</UButton>
-          <p v-if="!destination" class="text-xs w-full">
-            ダッシュボードでタブを作成してください。
-          </p>
-          <p
-            v-if="
-              period.start !== props.period.start ||
-              period.end !== props.period.end
-            "
-            class="text-xs w-full text-muted"
-          >
-            保存時にすべてのタブの表示期間も変更します。
-          </p>
+            <UInput
+              v-model="config.name"
+              aria-label="カード名"
+              placeholder="カード名（自動）"
+              maxlength="60"
+              class="min-w-0 grow"
+            />
+            <USelect
+              v-if="boards.length"
+              v-model="destination"
+              :items="boards.map((b) => ({ label: b.name, value: b.id }))"
+              aria-label="追加先"
+              class="max-w-40"
+            />
+            <UButton
+              :disabled="!destination || !!invalid || !!reason(config.chart)"
+              @click="emit('save', config, period, destination)"
+              >ダッシュボードに追加</UButton
+            >
+            <UButton variant="ghost" color="neutral" @click="emit('back')"
+              >戻る</UButton
+            >
+            <p v-if="!destination" class="text-xs w-full">
+              ダッシュボードでタブを作成してください。
+            </p>
+            <p
+              v-if="
+                period.start !== props.period.start ||
+                period.end !== props.period.end
+              "
+              class="text-xs w-full text-muted"
+            >
+              保存時にすべてのタブの表示期間も変更します。
+            </p>
+          </div>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 ref="heading" tabindex="-1" class="font-semibold scroll-mt-28">
+          <h3
+            :class="{ 'bg-elevated rounded-lg p-2': selected }"
+            ref="heading"
+            tabindex="-1"
+            class="font-semibold scroll-mt-28"
+          >
             取引明細 · {{ detail.length }}件<span v-if="selected"
-              >　{{ selected.label }} ·
-              {{
-                config.query.method === "count"
-                  ? `${selected.value}件`
-                  : formatYen(selected.value ?? 0)
-              }}</span
+              >　{{ selectionLabel }}</span
             >
           </h3>
           <UButton v-if="selected" variant="outline" @click="drill()"

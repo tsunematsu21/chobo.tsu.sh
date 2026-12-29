@@ -79,15 +79,15 @@ export function useDashboard() {
     boards.value.push({ id, name: name.trim(), widgets: [] });
     activeBoard.value = id;
   }
-  function renameBoard(name: string) {
-    if (current.value && name.trim()) current.value.name = name.trim();
+  function renameBoard(name: string, id = activeBoard.value) {
+    const board = boards.value.find((b) => b.id === id);
+    if (board && name.trim()) board.name = name.trim();
   }
-  function deleteBoard() {
-    const index = boards.value.findIndex(
-      (board) => board.id === activeBoard.value,
-    );
+  function deleteBoard(id = activeBoard.value) {
+    const index = boards.value.findIndex((board) => board.id === id);
     if (index < 0) return;
     boards.value.splice(index, 1);
+    if (id !== activeBoard.value) return;
     activeBoard.value =
       (boards.value[index] ?? boards.value[index - 1])?.id ?? "";
     editingId.value = undefined;
@@ -100,6 +100,10 @@ export function useDashboard() {
     if (target < 0 || target >= widgets.value.length) return;
     const [item] = widgets.value.splice(index, 1);
     if (item) widgets.value.splice(target, 0, item);
+  }
+  function resize(index: number, width: Definition["width"]) {
+    const widget = widgets.value[index];
+    if (widget) widget.width = width;
   }
   function duplicate(index: number) {
     const source = widgets.value[index];
@@ -132,6 +136,7 @@ export function useDashboard() {
     remove,
     move,
     duplicate,
+    resize,
     save,
   };
 }

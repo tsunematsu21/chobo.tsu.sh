@@ -4,7 +4,7 @@ import { useJournalFiles } from "./composables/useJournalFiles";
 import { accountPaths, indexCategories } from "./utils/account-label";
 import { restoreAliases } from "./utils/aliases";
 import { demoLedger } from "./utils/demo";
-import type { Definition } from "./utils/explore";
+import type { Definition, Drill } from "./utils/explore";
 import type { Transaction } from "./utils/ledger";
 import { defaults, type Range } from "./utils/period";
 
@@ -66,14 +66,15 @@ const {
 );
 const view = ref<View>("home");
 const primaryView = computed(() =>
-  view.value === "transactions" ? "transactions" : "home",
+  view.value === "transactions" && !original.value ? "transactions" : "home",
 );
 const pageIndex = computed(() =>
   views.findIndex((tab) => tab.id === primaryView.value),
 );
 const range = ref<Range>(defaults([]).all);
 const original = shallowRef<Widget>();
-const drillKey = ref<string>();
+const drillKey = ref<Drill>();
+let dashboardScroll = 0;
 const {
   activeBoard,
   widgets,
@@ -87,6 +88,7 @@ const {
   save,
   move,
   duplicate,
+  resize,
 } = useDashboard();
 function windowTop() {
   window.scrollTo(0, 0);
@@ -167,16 +169,20 @@ async function loadFile(event: Event) {
   return loadFiles(files, replace);
 }
 function selectPage(next: (typeof views)[number]["id"]) {
-  if (view.value === next) return;
+  if (view.value === next && !original.value) return;
   if (next === "transactions") openAnalysis();
   else navigate("home");
 }
 let returnWidget: number | undefined;
 
-function openAnalysis(widget?: Widget, key?: string) {
+function inspect(widget: Widget, key?: Drill) {
+  openAnalysis(widget, key, true);
+}
+function openAnalysis(widget?: Widget, key?: Drill, readOnly = false) {
+  if (widget) dashboardScroll = window.scrollY;
   original.value = widget;
   drillKey.value = key;
-  editingId.value = widget?.id;
+  editingId.value = readOnly ? undefined : widget?.id;
   returnWidget = widget?.id;
   view.value = "transactions";
   nextTick(() => document.getElementById("analysis-title")?.focus());
@@ -195,7 +201,12 @@ function navigate(next: View) {
   if (next === "home" && returnWidget !== undefined) {
     const id = returnWidget;
     returnWidget = undefined;
-    nextTick(() => document.getElementById(`edit-widget-${id}`)?.focus());
+    nextTick(() => {
+      window.scrollTo(0, dashboardScroll);
+      document
+        .getElementById(`edit-widget-${id}`)
+        ?.focus({ preventScroll: true });
+    });
   }
 }
 </script>
@@ -494,19 +505,13 @@ function navigate(next: View) {
           </UCard>
         </div>
         <div v-else class="space-y-3 sm:space-y-5">
-          <h2
-            v-if="view === 'transactions'"
-            id="analysis-title"
-            tabindex="-1"
-            class="scroll-mt-24 text-xl sm:text-3xl font-semibold tracking-tight text-highlighted"
-          >
-            {{ editingId ? "ウィジェットの編集" : "取引・分析" }}
-          </h2>
           <HomeDashboard
             v-if="view === 'home'"
             v-model:range="range"
             :rows="rows"
             @duplicate="duplicate"
+            @resize="resize"
+            @detail="inspect"
             :boards="boards"
             @add-board="addBoard"
             @rename-board="renameBoard"
@@ -528,6 +533,8 @@ function navigate(next: View) {
             :boards="boards"
             :board="activeBoard"
             :original="original"
+            :key="original?.id ?? 0"
+            :read-only="!!original && !editingId"
             :period="range"
             :drill-key="drillKey"
             @save="saveAnalysis"

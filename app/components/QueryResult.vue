@@ -3,6 +3,7 @@ import { compositionColor, compositionGradient } from "../utils/composition";
 import {
   chartReason,
   type Definition,
+  type Drill,
   methods,
   type runQuery,
 } from "../utils/explore";
@@ -11,8 +12,10 @@ import { formatYen } from "../utils/ledger";
 const props = defineProps<{
   result: ReturnType<typeof runQuery>;
   config: Definition;
+  selected?: Drill;
+  large?: boolean;
 }>();
-const emit = defineEmits<{ drill: [key?: string] }>();
+const emit = defineEmits<{ drill: [key?: Drill] }>();
 const reason = computed(() =>
   chartReason(props.config.query, props.config.chart, props.result.points),
 );
@@ -45,6 +48,9 @@ const months = computed(() =>
     };
   }),
 );
+const step = computed(() =>
+  Math.max(1, Math.ceil(months.value.length / (props.large ? 12 : 4))),
+);
 </script>
 <template>
   <div class="min-w-0 tabular-nums">
@@ -68,75 +74,89 @@ const months = computed(() =>
       <span v-else class="text-sm">記録なし</span>
       <UIcon name="i-lucide-arrow-down-right" class="size-4" />
     </button>
+    <p
+      v-if="
+        config.query.accounts === 'net' &&
+        config.query.reverse &&
+        config.query.method === 'sum' &&
+        config.query.subgroup === 'root'
+      "
+      class="text-xs text-muted"
+    >
+      収入は正、支出は負、返金は正。合計は差引収支です。
+    </p>
     <p v-if="reason" class="text-xs text-muted">{{ reason }}</p>
     <p v-for="note in result.notes" :key="note" class="mt-1 text-xs text-muted">
       {{ note }}
     </p>
     <template v-if="chart !== 'number' && result.points.length">
-      <div
-        v-if="
-          config.query.group === 'month' &&
-          (chart === 'bar' || chart === 'line')
-        "
-        class="mt-3 overflow-x-auto"
-      >
-        <div class="relative" :style="{ minWidth: `${months.length * 84}px` }">
+      <QueryBars
+        v-if="chart === 'bar'"
+        :config="config"
+        :result="result"
+        :selected="selected"
+        :large="large"
+        @drill="emit('drill', $event)"
+      />
+      <div v-else-if="chart === 'line'" class="mt-3">
+        <div class="relative">
           <svg
             :viewBox="`0 0 ${months.length * 84} 120`"
             preserveAspectRatio="none"
-            class="h-32 w-full text-primary"
+            :class="large ? 'h-80' : 'h-32'"
+            class="w-full text-primary"
             aria-hidden="true"
           >
             <path
               :d="`M0 ${110 - scale.zero} H${months.length * 84}`"
               stroke="var(--ui-border-accented)"
             />
-            <g v-for="m in months" :key="m.key">
+            <g v-for="(m, i) in months" :key="m.key">
               <template v-if="m.y !== null">
-                <template v-if="chart === 'line'">
-                  <line
-                    v-if="m.previous !== null"
-                    :x1="m.x - 84"
-                    :y1="m.previous"
-                    :x2="m.x"
-                    :y2="m.y"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    vector-effect="non-scaling-stroke"
-                  />
-                  <circle :cx="m.x" :cy="m.y" r="3" fill="currentColor" />
-                </template>
-                <rect
-                  v-else
-                  :x="m.x - 15"
-                  :y="Math.min(m.y, 110 - scale.zero)"
-                  width="30"
-                  :height="Math.abs(m.y - 110 + scale.zero)"
-                  rx="3"
-                  fill="currentColor"
+                <line
+                  v-if="m.previous !== null"
+                  :x1="m.x - 84"
+                  :y1="m.previous"
+                  :x2="m.x"
+                  :y2="m.y"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  vector-effect="non-scaling-stroke"
                 />
+                <circle :cx="m.x" :cy="m.y" r="3" fill="currentColor" />
               </template>
             </g>
           </svg>
 
           <div class="flex text-xs">
             <button
-              type="button"
-              v-for="m in months"
+              v-for="(m, i) in months"
               :key="m.key"
+              type="button"
               :disabled="m.value === null"
-              class="relative flex-1 min-w-0 rounded-lg p-1 enabled:hover:bg-elevated enabled:before:absolute enabled:before:inset-x-0 enabled:before:bottom-full enabled:before:h-32 enabled:hover:before:bg-primary/5"
-              @click="emit('drill', m.key)"
+              class="relative h-11 min-w-0 flex-1 rounded-lg enabled:hover:bg-elevated enabled:before:absolute enabled:before:inset-x-0 enabled:before:bottom-full enabled:hover:before:bg-primary/5"
+              :class="large ? 'enabled:before:h-80' : 'enabled:before:h-32'"
+              :aria-pressed="selected?.key === m.key"
+              :aria-label="`${m.label} · ${m.value === null ? '記録なし' : format(m.value)}`"
+              :title="`${m.label} · ${m.value === null ? '記録なし' : format(m.value)}`"
+              @click="emit('drill', { key: m.key })"
             >
-              <span class="text-muted">{{ m.label }}</span
-              ><span class="block mt-1 break-all font-medium">{{
-                m.value === null ? "記録なし" : format(m.value)
-              }}</span>
+              <span
+                v-if="i % step === 0"
+                class="pointer-events-none absolute left-0 top-1 block truncate text-muted"
+                :style="{
+                  width: `${Math.min(step, months.length - i) * 100}%`,
+                }"
+                >{{ m.label
+                }}<span class="block truncate font-medium text-default">{{
+                  m.value === null ? "記録なし" : format(m.value)
+                }}</span></span
+              >
             </button>
           </div>
         </div>
       </div>
-      <template v-else>
+      <template v-else-if="chart === 'pie'">
         <div
           v-if="pie"
           class="mx-auto my-4 size-32 rounded-full"
@@ -151,7 +171,7 @@ const months = computed(() =>
             type="button"
             :disabled="item.value === null"
             class="block w-full rounded-lg p-2 text-left text-sm enabled:hover:bg-elevated"
-            @click="emit('drill', item.key)"
+            @click="emit('drill', { key: item.key })"
           >
             <div class="flex items-baseline justify-between gap-3">
               <span class="min-w-0 break-all">
@@ -165,22 +185,48 @@ const months = computed(() =>
                 {{ item.value === null ? "記録なし" : format(item.value) }}
               </span>
             </div>
-            <div
-              v-if="chart === 'bar' && item.value !== null"
-              aria-hidden="true"
-              class="relative mt-1 h-1.5 rounded-full bg-accented"
-            >
-              <div
-                class="absolute h-full rounded-full bg-primary"
-                :style="{
-                  left: `${Math.min(scale.zero, scale.pos(item.value))}%`,
-                  width: `${Math.abs(scale.pos(item.value) - scale.zero)}%`,
-                }"
-              />
-            </div>
           </button>
         </div>
-      </template></template
+      </template>
+      <details
+        v-if="chart !== 'pie'"
+        :open="chart === 'table'"
+        class="mt-3 text-xs"
+      >
+        <summary class="cursor-pointer text-muted py-1">値を表で確認</summary>
+        <div class="max-h-72 overflow-y-auto">
+          <div
+            v-for="(point, i) in result.points"
+            :key="point.key"
+            class="border-t border-default py-1"
+          >
+            <button
+              type="button"
+              :disabled="point.value === null"
+              class="flex w-full justify-between gap-2 text-left py-1 font-semibold hover:text-primary"
+              @click="emit('drill', { key: point.key })"
+            >
+              <span class="break-all">{{ point.label }}</span
+              ><span>{{
+                point.value === null ? "記録なし" : format(point.value)
+              }}</span>
+            </button>
+            <button
+              v-for="s in result.series"
+              :key="s.key"
+              type="button"
+              :disabled="s.values[i] == null"
+              class="flex w-full justify-between gap-2 text-left pl-3 py-1 hover:text-primary"
+              @click="emit('drill', { key: point.key, series: s.key })"
+            >
+              <span class="break-all">{{ s.label }}</span
+              ><span>{{
+                s.values[i] == null ? "記録なし" : format(s.values[i] ?? 0)
+              }}</span>
+            </button>
+          </div>
+        </div>
+      </details></template
     >
   </div>
 </template>

@@ -6,6 +6,9 @@ import {
   groupReason,
   isFlow,
   methods,
+  type Subgroup,
+  subgroupReason,
+  subgroups,
   targets,
 } from "../utils/explore";
 import type { Transaction } from "../utils/ledger";
@@ -54,12 +57,22 @@ const choices = Object.entries(methods).map(([value, label]) => ({
   value,
   label,
 }));
-const grouping = computed(() =>
-  Object.entries(groupOptions).map(([value, label]) => ({
+function choice(value: string, label: string, reason: string) {
+  return {
     value,
-    label,
-    disabled: !!groupReason(query.value, value as Criteria["group"]),
-  })),
+    label: reason ? `${label}（利用不可）` : label,
+    disabled: !!reason,
+  };
+}
+const grouping = computed(() =>
+  Object.entries(groupOptions).map(([value, label]) =>
+    choice(value, label, groupReason(query.value, value as Criteria["group"])),
+  ),
+);
+const secondary = computed(() =>
+  Object.entries(subgroups).map(([value, label]) =>
+    choice(value, label, subgroupReason(query.value, value as Subgroup)),
+  ),
 );
 function bound(key: "min" | "max", event: Event) {
   const value = (event.target as HTMLInputElement).valueAsNumber;
@@ -197,7 +210,14 @@ function bound(key: "min" | "max", event: Event) {
         aria-label="グループ化"
         class="w-full min-h-10"
       />
-      <p class="text-xs text-muted">{{ groupReason(query, "account") }}</p>
+      <p class="text-sm">第2軸（任意）</p>
+      <USelect
+        v-model="query.subgroup"
+        aria-label="第2軸"
+        :items="secondary"
+        class="w-full min-h-10"
+      />
+      <p class="text-xs text-muted">{{ subgroupReason(query, "account") }}</p>
     </div>
   </div>
 </template>

@@ -1,8 +1,15 @@
 import { expect, it } from "vitest";
 import { useDashboard } from "../app/composables/useDashboard";
 import { analyze, validGroup } from "../app/utils/analysis";
+import { barLayout } from "../app/utils/bar-layout";
 import { demoLedger } from "../app/utils/demo";
-import { chartReason, preset, runQuery } from "../app/utils/explore";
+import {
+  chartReason,
+  comparison,
+  preset,
+  runQuery,
+  subgroupReason,
+} from "../app/utils/explore";
 import { parseLedger, totals } from "../app/utils/ledger";
 import { defaults, singleMonth } from "../app/utils/period";
 import {
@@ -302,4 +309,97 @@ it("keeps merchant and source unions independent of the selected posting scope",
   const report = runQuery(split, all.range, { ...criteria, method: "count" });
   expect(report.total).toBe(1);
   expect(report.details()[0]?.accounts.size).toBe(2);
+});
+it("reconciles signed monthly series and their matching details", () => {
+  const q = comparison().query;
+  const report = runQuery(demo, all.range, q);
+  expect(report.series.find((s) => s.key === "income")?.values.at(-1)).toBe(
+    292000,
+  );
+  expect(report.series.find((s) => s.key === "expenses")?.values.at(-1)).toBe(
+    -113900,
+  );
+  expect(report.points.at(-1)?.value).toBe(178100);
+  for (const [index, p] of report.points.entries()) {
+    expect(
+      report.series.reduce((sum, s) => sum + (s.values[index] ?? 0), 0),
+    ).toBe(p.value);
+    for (const s of report.series) {
+      expect(
+        report.details(p.key, s.key).reduce((sum, e) => sum + e.amount, 0),
+      ).toBe(s.values[index] ?? 0);
+    }
+  }
+});
+it("separates direct parent entries, child postings, refunds, missing and zero", () => {
+  const rows = split.map((t) => ({
+    ...t,
+    postings: [
+      ...t.postings,
+      { account: "expenses:food", amount: -20 },
+      { account: "expenses:food:one", amount: -70 },
+    ],
+  }));
+  const query = {
+    ...preset("food").query,
+    accounts: ["expenses:food", "expenses:food:one"],
+    subgroup: "account" as const,
+  };
+  const report = runQuery(rows, all.range, query);
+  expect(report.total).toBe(10);
+  expect(
+    report.series.find((s) => s.key === "expenses:food:one")?.values,
+  ).toEqual([null, 0, null, null]);
+  expect(report.details("2026-01", "expenses:food")[0]?.amount).toBe(-20);
+  expect(report.details("2026-01", "expenses:food:two")[0]?.amount).toBe(30);
+  expect(report.details("2026-02", "expenses:food")).toHaveLength(0);
+});
+it("carries independent opening balances and excludes internal transfers from cash series", () => {
+  const query = preset("balance").query;
+  query.subgroup = "account";
+  const report = runQuery(demo, { start: "2026-02", end: "2026-04" }, query);
+  for (const [i, point] of report.points.entries()) {
+    expect(report.series.reduce((sum, s) => sum + (s.values[i] ?? 0), 0)).toBe(
+      point.value,
+    );
+    for (const s of report.series)
+      expect(
+        report.details(point.key, s.key).reduce((sum, e) => sum + e.amount, 0),
+      ).toBe(s.values[i] ?? 0);
+  }
+  const cash = preset("cash").query;
+  cash.subgroup = "merchant";
+  const flow = runQuery(demo, all.range, cash);
+  expect(flow.points[0]?.value).toBe(270000);
+  expect(flow.series.find((s) => s.key === "現金引き出し")?.values[1]).toBe(0);
+  expect(subgroupReason(cash, "account")).toBeTruthy();
+  const count = { ...cash, method: "count" as const, accounts: ["expenses"] };
+  expect(subgroupReason(count, "category")).toBeTruthy();
+  expect(runQuery(split, all.range, count).series[0]?.values[1]).toBe(1);
+});
+it("stacks positive and negative amounts independently", () => {
+  const values = [[10, -3, 5, -7, null]];
+  expect(barLayout(values, true).groups[0]?.map((b) => b.end)).toEqual([
+    10, -3, 15, -10, 15,
+  ]);
+  expect(barLayout(values, false).groups[0]?.map((b) => b.start)).toEqual([
+    0, 0, 0, 0, 0,
+  ]);
+});
+it("retains chart preferences when copying, moving and editing non-active boards", () => {
+  const d = useDashboard();
+  d.save({ ...comparison(), stacked: true, orientation: "horizontal" });
+  d.resize(0, 3);
+  d.duplicate(0);
+  d.resize(0, 1);
+  d.move(1, 2);
+  expect(d.widgets.value[3]).toMatchObject({
+    width: 3,
+    stacked: true,
+    orientation: "horizontal",
+  });
+  d.renameBoard("変更", "assets");
+  d.deleteBoard("income");
+  expect(d.activeBoard.value).toBe("all");
+  expect(d.boards.value[1]?.name).toBe("変更");
 });

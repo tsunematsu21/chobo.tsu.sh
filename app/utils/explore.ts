@@ -1,6 +1,6 @@
 import { accountLabel, accountLabels, accountPaths } from "./account-label";
 import { isExpense, isIncome, isSource, type Transaction } from "./ledger";
-import { monthKeys, type Range } from "./period";
+import { monthKeys, type Range, rangeLabel } from "./period";
 import { matchesSearchTerms } from "./search";
 import { cashFlow, defaultCash, isOpening } from "./statements";
 
@@ -36,7 +36,17 @@ type Target =
   | "liabilities"
   | "balance"
   | "cash";
+export const subgroups = {
+  none: "なし",
+  root: "科目区分（収入・支出など）",
+  category: "科目別（第2階層）",
+  account: "勘定科目・口座（全階層）",
+  merchant: "取引先別",
+};
+export type Subgroup = keyof typeof subgroups;
+export type Drill = { key: string; series?: string };
 export type Criteria = {
+  subgroup: Subgroup;
   accounts: Target | string[];
   merchants: string[];
   min?: number;
@@ -48,7 +58,14 @@ export type Criteria = {
   method: keyof typeof methods;
   group: keyof typeof groupOptions;
 };
-export type Definition = { query: Criteria; chart: Chart; name: string };
+export type Definition = {
+  query: Criteria;
+  chart: Chart;
+  name: string;
+  orientation: "auto" | "vertical" | "horizontal";
+  stacked: boolean;
+  width: 1 | 2 | 3;
+};
 export function preset(
   target: Target,
   group: Criteria["group"] = "month",
@@ -63,6 +80,7 @@ export function preset(
   return {
     query: {
       accounts: target,
+      subgroup: "none",
       method,
       group,
       reverse: ["net", "income", "liabilities"].includes(target),
@@ -73,11 +91,24 @@ export function preset(
     },
     chart,
     name: "",
+    orientation: "auto",
+    stacked: false,
+    width: 1,
   };
 }
-export function copyDefinition({ query, chart, name }: Definition): Definition {
+export function copyDefinition({
+  query,
+  chart,
+  name,
+  width,
+  orientation,
+  stacked,
+}: Definition): Definition {
   return {
     name,
+    width,
+    orientation,
+    stacked,
     chart,
     query: {
       ...query,
@@ -125,6 +156,18 @@ export function targets(accounts: Criteria["accounts"], options: string[]) {
 }
 export const isFlow = (method: Criteria["method"]) =>
   method === "cash" || method === "inflow" || method === "outflow";
+export function comparison() {
+  const item = preset("net");
+  item.query.subgroup = "root";
+  item.width = 2;
+  return item;
+}
+export function subgroupReason(q: Criteria, axis: Subgroup) {
+  if (axis === "none") return "";
+  if (q.group !== "month") return "第2軸は月別で利用できます。";
+  if (axis === "merchant") return "";
+  return groupReason(q, "account");
+}
 export function groupReason(q: Criteria, group: Criteria["group"]) {
   if (group !== "category" && group !== "account") return "";
   if (q.method === "count")
@@ -135,6 +178,8 @@ export function groupReason(q: Criteria, group: Criteria["group"]) {
 }
 type Point = { key: string; label: string; value: number | null };
 export function chartReason(q: Criteria, chart: Chart, points: Point[]) {
+  if (q.subgroup !== "none" && (chart === "line" || chart === "pie"))
+    return "複数系列は棒・表・数値で表示できます。";
   if (chart === "number") return "";
   if (q.group === "none")
     return "グループを選択するとグラフや表を表示できます。";
@@ -174,6 +219,7 @@ export function title({ name, query: q }: Definition) {
     target,
     q.method === "sum" ? "" : methods[q.method],
     q.group === "none" ? "" : groupOptions[q.group],
+    q.subgroup === "none" ? "" : subgroups[q.subgroup],
   ]
     .filter(Boolean)
     .join(" · ");
@@ -286,6 +332,22 @@ export function runQuery(
         return account.split(":").slice(0, 2).join(":");
     }
   };
+  function seriesKey({ account, row }: Entry) {
+    switch (q.subgroup) {
+      case "root":
+        return account.split(":")[0] ?? account;
+      case "category":
+        return account.split(":").slice(0, 2).join(":");
+      case "account":
+        return account;
+      case "merchant":
+        return row.merchant;
+      case "none":
+        return "";
+    }
+  }
+  const breakdown = new Map<string, Map<string, number>>();
+  const seriesLabels = new Map<string, string>();
   const sums = new Map<string, number>();
   const labels = new Map<string, string>();
   let total = 0,
@@ -293,6 +355,16 @@ export function runQuery(
   for (const e of entries) {
     total += e.amount;
     const key = keyOf(e);
+    if (q.subgroup !== "none") {
+      const id = seriesKey(e);
+      if (q.subgroup === "merchant" && !seriesLabels.has(id))
+        seriesLabels.set(id, e.row.description);
+      const values = breakdown.get(id) ?? new Map<string, number>();
+      // Fold all earlier entries into one opening bucket per series.
+      const bucket = key < range.start ? "" : key;
+      values.set(bucket, (values.get(bucket) ?? 0) + e.amount);
+      breakdown.set(id, values);
+    }
     if (running && q.group === "month" && key < range.start) {
       carry = (carry ?? 0) + e.amount;
       continue;
@@ -318,12 +390,28 @@ export function runQuery(
               label: labels.get(key) || label(key) || "名称なし",
               value,
             }));
-  function details(key?: string) {
+  const seriesName = accountLabels(breakdown.keys());
+  const series = Array.from(breakdown, ([key, buckets]) => {
+    let balance = buckets.get("") ?? null;
+    const values = points.map((point) => {
+      const value = buckets.get(point.key) ?? null;
+      if (!running) return value;
+      if (value !== null) balance = (balance ?? 0) + value;
+      return balance;
+    });
+    return {
+      key,
+      label: seriesLabels.get(key) || seriesName(key) || "名称なし",
+      values,
+    };
+  });
+  function details(key?: string, axis?: string) {
     const grouped = new Map<
       number,
       { row: Transaction; amount: number; accounts: Set<string> }
     >();
     for (const entry of entries) {
+      if (axis !== undefined && seriesKey(entry) !== axis) continue;
       if (
         key !== undefined &&
         (running && q.group === "month"
@@ -345,5 +433,33 @@ export function runQuery(
     }
     return [...grouped.values()].reverse();
   }
-  return { total: entries.length ? total : null, points, notes, details };
+  return {
+    total: entries.length ? total : null,
+    points,
+    series,
+    notes,
+    details,
+  };
+}
+export function conditionLabel(q: Criteria, range: Range, options: string[]) {
+  return [
+    rangeLabel(range),
+    methods[q.method],
+    groupOptions[q.group],
+    q.subgroup === "none" ? "" : subgroups[q.subgroup],
+    targets(q.accounts, options)
+      .map((a) => accountLabel(a))
+      .join("、") || "対象なし",
+    ...q.merchants,
+    ...q.terms,
+    q.min !== undefined ? `${q.min}円以上` : "",
+    q.max !== undefined ? `${q.max}円以下` : "",
+    q.reverse && (q.method === "sum" || q.method === "running")
+      ? "貸方を正"
+      : "",
+    ...q.sources.map((a) => accountLabel(a)),
+    q.unclassified ? "未分類" : "",
+  ]
+    .filter(Boolean)
+    .join(" / ");
 }
