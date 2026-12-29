@@ -3,15 +3,17 @@ import { useDashboard, type Widget } from "./composables/useDashboard";
 import { useJournalFiles } from "./composables/useJournalFiles";
 import { accountPaths, indexCategories } from "./utils/account-label";
 import { restoreAliases } from "./utils/aliases";
+import type { AnalysisLink } from "./utils/analysis-link";
 import { demoLedger } from "./utils/demo";
 import type { Definition, Drill } from "./utils/explore";
 import type { Transaction } from "./utils/ledger";
 import { defaults, type Range } from "./utils/period";
 
-type View = "home" | "transactions";
+type View = "home" | "analysis" | "transactions";
 const views = [
   { id: "home", label: "ダッシュボード", icon: "i-lucide-house" },
-  { id: "transactions", label: "取引・分析", icon: "i-lucide-list" },
+  { id: "analysis", label: "分析", icon: "i-lucide-chart-column" },
+  { id: "transactions", label: "取引一覧", icon: "i-lucide-list" },
 ] as const;
 const colorMode = useColorMode();
 const themeMenuOpen = ref(false);
@@ -65,8 +67,11 @@ const {
   clearDisplay,
 );
 const view = ref<View>("home");
+const linked = shallowRef<AnalysisLink>();
+const analysisMounted = ref(false);
+const analysisRevision = ref(0);
 const primaryView = computed(() =>
-  view.value === "transactions" && !original.value ? "transactions" : "home",
+  view.value === "analysis" && original.value ? "home" : view.value,
 );
 const pageIndex = computed(() =>
   views.findIndex((tab) => tab.id === primaryView.value),
@@ -130,6 +135,8 @@ onBeforeUnmount(() =>
 );
 function setData(data: Transaction[], name: string, isDemo: boolean) {
   rows.value = data;
+  analysisMounted.value = false;
+  linked.value = undefined;
   original.value = undefined;
   editingId.value = undefined;
   drillKey.value = undefined;
@@ -149,6 +156,8 @@ function clearDisplay() {
   resetDashboard();
   fileMenuOpen.value = false;
   rows.value = [];
+  analysisMounted.value = false;
+  linked.value = undefined;
   original.value = undefined;
   editingId.value = undefined;
   drillKey.value = undefined;
@@ -187,10 +196,24 @@ async function loadFile(event: Event) {
   input.value = "";
   return loadFiles(files, replace);
 }
-function selectPage(next: (typeof views)[number]["id"]) {
-  if (view.value === next && !original.value) return;
-  if (next === "transactions") openAnalysis();
-  else navigate("home");
+function selectPage(next: View) {
+  if (view.value === next && (next !== "analysis" || !original.value)) return;
+  if (next === "analysis") {
+    if (analysisMounted.value && !original.value) returnToAnalysis();
+    else openAnalysis();
+  } else if (next === "transactions") {
+    openTransactions();
+  } else navigate("home");
+}
+function openTransactions(link?: AnalysisLink) {
+  linked.value = link;
+  view.value = "transactions";
+  nextTick(() => document.getElementById("transactions-title")?.focus());
+}
+function returnToAnalysis() {
+  linked.value = undefined;
+  view.value = "analysis";
+  nextTick(() => document.getElementById("analysis-title")?.focus());
 }
 let returnWidget: number | undefined;
 
@@ -203,7 +226,10 @@ function openAnalysis(widget?: Widget, key?: Drill, readOnly = false) {
   drillKey.value = key;
   editingId.value = readOnly ? undefined : widget?.id;
   returnWidget = widget?.id;
-  view.value = "transactions";
+  linked.value = undefined;
+  analysisMounted.value = true;
+  analysisRevision.value++;
+  view.value = "analysis";
   nextTick(() => document.getElementById("analysis-title")?.focus());
 }
 function saveAnalysis(config: Definition, period: Range, destination: string) {
@@ -213,6 +239,8 @@ function saveAnalysis(config: Definition, period: Range, destination: string) {
   navigate("home");
 }
 function navigate(next: View) {
+  analysisMounted.value = false;
+  linked.value = undefined;
   editingId.value = undefined;
   original.value = undefined;
   drillKey.value = undefined;
@@ -261,8 +289,8 @@ function navigate(next: View) {
           </div>
           <nav
             v-if="loaded"
-            aria-label="ダッシュボード画面"
-            class="chobo-page-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-2 border-t border-default bg-default pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.07)] lg:relative lg:inset-auto lg:z-auto lg:min-w-0 lg:flex-1 lg:w-full lg:max-w-[39rem] lg:justify-self-center lg:rounded-xl lg:border-0 lg:bg-transparent lg:pb-0 lg:shadow-none"
+            aria-label="メインナビゲーション"
+            class="chobo-page-nav fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 border-t border-default bg-default pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(0,0,0,0.07)] lg:relative lg:inset-auto lg:z-auto lg:min-w-0 lg:flex-1 lg:w-full lg:max-w-[39rem] lg:justify-self-center lg:rounded-xl lg:border-0 lg:bg-transparent lg:pb-0 lg:shadow-none"
             :style="{ '--page-index': pageIndex }"
           >
             <button
@@ -445,7 +473,7 @@ function navigate(next: View) {
         class="mx-auto px-4 sm:px-8"
         :class="[
           loaded ? 'chobo-loaded-content pt-3 sm:pt-5' : 'py-6 sm:py-9',
-          loaded && view === 'transactions' ? 'max-w-[100rem]' : 'max-w-7xl',
+          loaded && view !== 'home' ? 'max-w-[100rem]' : 'max-w-7xl',
         ]"
       >
         <input
@@ -553,18 +581,28 @@ function navigate(next: View) {
           />
 
           <QueryEditor
-            v-else
+            v-if="analysisMounted"
+            v-show="view === 'analysis'"
             :rows="rows"
             :boards="boards"
             :board="activeBoard"
             :original="original"
-            :key="`${original?.id ?? 0}-${editingId ?? 0}`"
+            :key="`${analysisRevision}-${original?.id ?? 0}-${editingId ?? 0}`"
             @edit="editOriginal"
             :read-only="!!original && !editingId"
             :period="range"
             :drill-key="drillKey"
             @save="saveAnalysis"
             @back="navigate('home')"
+            @transactions="openTransactions"
+          />
+          <TransactionList
+            v-if="view === 'transactions'"
+            :rows="rows"
+            :period="range"
+            :linked="linked"
+            @back="returnToAnalysis"
+            @clear="linked = undefined"
           />
           <footer
             class="border-t border-default pt-4 text-xs leading-5 text-muted"

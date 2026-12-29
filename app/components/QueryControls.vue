@@ -7,6 +7,7 @@ const props = defineProps<{
   rows: Transaction[];
   options: string[];
   lineId: string;
+  filterOnly?: boolean;
 }>();
 const query = defineModel<Scope>({ required: true });
 
@@ -157,7 +158,7 @@ function bound(key: "min" | "max", event: Event) {
         <UCheckbox v-model="query.unclassified" label="未分類の取引のみ" />
       </div>
     </details>
-    <div class="border-t border-default pt-4 space-y-2">
+    <div v-if="!filterOnly" class="border-t border-default pt-4 space-y-2">
       <h3 class="font-semibold">集計</h3>
       <USelect
         v-model="query.method"

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { accountLabel } from "../utils/account-label";
+import type { AnalysisLink } from "../utils/analysis-link";
 import {
   type Chart,
   chartOptions,
@@ -15,7 +15,7 @@ import {
   subgroupReason,
   title,
 } from "../utils/explore";
-import { formatYen, type Transaction } from "../utils/ledger";
+import type { Transaction } from "../utils/ledger";
 import { type Range, rangeLabel } from "../utils/period";
 import {
   describe,
@@ -37,6 +37,7 @@ const emit = defineEmits<{
   save: [config: Definition, period: Range, destination: string];
   back: [];
   edit: [];
+  transactions: [link: AnalysisLink];
 }>();
 const presets = {
   全取引: preset("all", "none", "number"),
@@ -71,16 +72,7 @@ const showFilters = ref(!props.readOnly);
 const boardName = computed(
   () => props.boards.find((b) => b.id === props.board)?.name,
 );
-const page = ref(1);
 const revision = ref(0);
-const expanded = ref<number[]>([]);
-const detailList = ref<HTMLElement>();
-function resetDetailScroll() {
-  nextTick(() => detailList.value?.scrollTo({ top: 0 }));
-}
-watch(page, resetDetailScroll);
-
-const size = 30;
 const selected = computed(() => result.value.selection(key.value));
 const selectionLabel = computed(() => {
   const point = selected.value;
@@ -107,13 +99,6 @@ const invalid = computed(() => {
   }
   return result.value.errors.join(" ");
 });
-const allTransactionList = computed(
-  () =>
-    config.value.lines.length === 1 &&
-    config.value.lines[0]?.scope.accounts === "all" &&
-    config.value.lines[0]?.scope.method === "count" &&
-    config.value.formulas.length === 0,
-);
 const detail = computed(() =>
   invalid.value ? [] : result.value.details(key.value),
 );
@@ -144,9 +129,6 @@ watch(
   ],
   () => {
     key.value = undefined;
-    page.value = 1;
-    expanded.value = [];
-    resetDetailScroll();
   },
   { deep: true },
 );
@@ -181,18 +163,19 @@ function choosePreset(item: Definition) {
 }
 function drill(next?: Drill) {
   key.value = next;
-  page.value = 1;
-  expanded.value = [];
-  resetDetailScroll();
 }
-function toggle(id: number) {
-  expanded.value = expanded.value.includes(id)
-    ? expanded.value.filter((n) => n !== id)
-    : [...expanded.value, id];
+function openDetails() {
+  emit("transactions", {
+    definition: copyDefinition(config.value),
+    period: { ...period.value },
+    drill: key.value ? { ...key.value } : undefined,
+    label: title(config.value),
+    selectedLabel: selectionLabel.value,
+  });
 }
 </script>
 <template>
-  <section class="space-y-5" aria-label="取引・分析">
+  <section class="space-y-5" aria-label="分析">
     <div
       v-if="original"
       class="flex flex-wrap items-center gap-2 text-sm text-muted"
@@ -218,7 +201,7 @@ function toggle(id: number) {
             ? readOnly
               ? "ウィジェットの詳細"
               : "ウィジェットを編集中"
-            : "取引・分析"
+            : "分析"
         }}
       </h2>
       <div v-if="readOnly" class="flex gap-2">
@@ -226,6 +209,74 @@ function toggle(id: number) {
         <UButton color="neutral" variant="outline" @click="emit('back')"
           >ウィジェットに戻る</UButton
         >
+      </div>
+      <div v-else-if="!original" class="flex items-center gap-2">
+        <UModal
+          v-model:open="addOpen"
+          title="ダッシュボードに追加"
+          description="今の分析条件と表示形式でウィジェットを作成します。"
+        >
+          <UButton
+            icon="i-lucide-plus"
+            class="min-h-10"
+            :disabled="!boards.length || !!invalid || !!reason(config.chart)"
+            @click="openAdd"
+            >ダッシュボードに追加</UButton
+          >
+          <template #body>
+            <form class="space-y-4" @submit.prevent="addWidget">
+              <UFormField
+                label="ウィジェット名"
+                class="grid gap-1 text-sm font-medium"
+              >
+                <UInput
+                  v-model="draftName"
+                  aria-label="ウィジェット名"
+                  :placeholder="automaticName"
+                  maxlength="60"
+                  class="w-full"
+                  :ui="{ base: 'h-10' }"
+                />
+                <span class="text-xs font-normal text-muted"
+                  >空欄の場合は分析条件から自動で命名します。</span
+                >
+              </UFormField>
+              <UFormField
+                label="追加先のダッシュボード"
+                class="grid gap-1 text-sm font-medium"
+              >
+                <USelect
+                  v-model="draftBoard"
+                  :items="boards.map((b) => ({ label: b.name, value: b.id }))"
+                  aria-label="追加先のダッシュボード"
+                  class="w-full min-h-10"
+                />
+              </UFormField>
+              <p v-if="periodChanged" class="text-sm text-warning">
+                追加時にすべてのタブの表示期間も変更します。
+              </p>
+              <div class="flex justify-end gap-2 pt-2">
+                <UButton
+                  type="button"
+                  color="neutral"
+                  variant="outline"
+                  class="min-h-10"
+                  @click="addOpen = false"
+                  >キャンセル</UButton
+                >
+                <UButton
+                  type="submit"
+                  class="min-h-10"
+                  :disabled="!draftBoard || !!invalid || !!reason(config.chart)"
+                  >追加</UButton
+                >
+              </div>
+            </form>
+          </template>
+        </UModal>
+        <p v-if="!boards.length" class="text-xs text-muted">
+          ダッシュボードでタブを作成してください。
+        </p>
       </div>
     </div>
     <div v-if="original && !readOnly" class="border-y border-default py-4">
@@ -277,376 +328,185 @@ function toggle(id: number) {
     <p v-if="readOnly && showFilters" class="text-xs text-muted">
       ここでの変更は詳細表示にのみ適用されます。
     </p>
-    <div
-      class="grid items-start gap-6"
-      :class="{ 'lg:grid-cols-[minmax(20rem,25%)_minmax(0,1fr)]': showFilters }"
-    >
-      <div
-        v-show="showFilters"
-        class="min-w-0 space-y-4 rounded-xl border border-default bg-default p-4 sm:p-5"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="font-semibold">分析条件</h3>
-        </div>
-        <div v-if="!readOnly" class="border-b border-default pb-3">
-          <button
-            type="button"
-            class="flex w-full min-h-10 items-center justify-between gap-2 text-left text-sm font-medium"
-            :aria-expanded="presetOpen"
-            aria-controls="analysis-presets"
-            @click="presetOpen = !presetOpen"
-          >
-            <span>プリセットから選ぶ</span>
-            <UIcon
-              :name="
-                presetOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
-              "
-            />
-          </button>
-          <div
-            v-show="presetOpen"
-            id="analysis-presets"
-            class="flex flex-wrap items-center gap-2 pt-1"
-          >
-            <UButton
-              v-for="(item, label) in presets"
-              :key="label"
-              color="neutral"
-              variant="outline"
-              class="min-h-10"
-              @click="choosePreset(item)"
-              >{{
-                label
-              }}</UButton
-            >
-          </div>
-        </div>
-        <SeriesBuilder
-          :key="revision"
-          v-model="config"
-          v-model:period="period"
-          :rows="rows"
-          :options="options"
-        />
-      </div>
-      <div class="analysis-container min-w-0">
-        <div class="analysis-layout grid items-start gap-4">
-          <div class="min-w-0 space-y-4">
-            <section
-              aria-label="分析結果"
-              class="space-y-4 rounded-xl border border-default bg-default p-4 sm:p-5"
-            >
-              <div class="flex flex-wrap items-center justify-between gap-3">
-                <h3
-                  class="text-base font-medium min-w-0 leading-6 break-words text-highlighted"
-                >
-                  {{ title(config) }}
-                </h3>
-                <fieldset
-                  class="flex min-w-0 flex-wrap gap-1"
-                  aria-label="表示形式"
-                >
-                  <UButton
-                    v-for="(label, kind) in chartOptions"
-                    :key="kind"
-                    :variant="config.chart === kind ? 'solid' : 'ghost'"
-                    :color="config.chart === kind ? 'primary' : 'neutral'"
-                    :aria-pressed="config.chart === kind"
-                    :disabled="!!reason(kind)"
-                    :title="reason(kind) || label"
-                    class="min-h-10 disabled:opacity-40"
-                    @click="config.chart = kind"
-                    >{{
-                      label
-                    }}</UButton
-                  >
-                </fieldset>
-              </div>
-              <div v-if="config.chart === 'bar'" class="flex flex-wrap gap-2">
-                <USelect
-                  v-model="config.orientation"
-                  aria-label="棒の向き"
-                  :items="[
-                    { label: '自動', value: 'auto' },
-                    { label: '縦棒', value: 'vertical' },
-                    { label: '横棒', value: 'horizontal' },
-                  ]"
-                />
-                <template
-                  v-if="
-                    result.series.length > 1 &&
-                    !result.mixed &&
-                    result.unit !== '%'
-                  "
-                >
-                  <UButton
-                    v-for="mode in [false, true]"
-                    :key="String(mode)"
-                    :aria-pressed="config.stacked === mode"
-                    :variant="config.stacked === mode ? 'soft' : 'ghost'"
-                    @click="config.stacked = mode"
-                    >{{
-                      mode ? "積み上げ" : "横並び"
-                    }}</UButton
-                  >
-                </template>
-              </div>
-              <p class="text-xs text-muted">
-                {{ rangeLabel(period) }} ·
-                {{ result.mixed ? "単位別に表示" : result.unit }} ·
-                数値やグラフを選ぶと明細を表示
-              </p>
-              <div
-                v-if="selected"
-                class="flex flex-wrap items-center gap-2 rounded-lg bg-elevated px-3 py-2 text-sm"
+    <div class="min-w-0 rounded-xl border border-default bg-default">
+      <div class="grid items-start">
+        <div class="min-w-0">
+          <section aria-label="分析結果" class="space-y-4 p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <h3
+                class="text-base font-medium min-w-0 leading-6 break-words text-highlighted"
               >
-                <span class="font-medium break-all"
-                  >選択中　{{ selectionLabel }}</span
-                >
-                <UButton
-                  size="sm"
-                  class="ml-auto"
-                  variant="ghost"
-                  icon="i-lucide-x"
-                  @click="drill()"
-                  >選択を解除</UButton
-                >
-              </div>
-              <p v-if="invalid" class="text-sm text-warning">{{ invalid }}</p>
-              <QueryResult
-                :selected="key"
-                v-else
-                :result="result"
-                :config="config"
-                show-notes
-                @drill="drill"
-              />
-              <details
-                v-if="
-                  !readOnly &&
-                  (reason('line') ||
-                    reason('pie') ||
-                    reason('bar') ||
-                    reason('table'))
-                "
-                class="text-xs text-muted"
-              >
-                <summary class="cursor-pointer">
-                  選べない表示形式について
-                </summary>
-                <p class="mt-2">
-                  {{
-                    [
-                      ...new Set(
-                        Object.keys(chartOptions)
-                          .map((kind) => reason(kind as Chart))
-                          .filter(Boolean),
-                      ),
-                    ].join(" ")
-                  }}
-                </p>
-              </details>
-            </section>
-
-            <div
-              v-if="!original"
-              class="flex flex-wrap items-center justify-end gap-2 border-b border-default pb-4"
-            >
-              <UButton
-                variant="ghost"
-                color="neutral"
-                class="min-h-10"
-                @click="emit('back')"
-                >戻る</UButton
-              >
-              <UModal
-                v-model:open="addOpen"
-                title="ダッシュボードに追加"
-                description="今の分析条件と表示形式でウィジェットを作成します。"
+                {{ title(config) }}
+              </h3>
+              <fieldset
+                class="flex min-w-0 flex-wrap gap-1"
+                aria-label="表示形式"
               >
                 <UButton
-                  icon="i-lucide-plus"
-                  class="min-h-10"
-                  :disabled="
-                    !boards.length || !!invalid || !!reason(config.chart)
-                  "
-                  @click="openAdd"
-                  >ダッシュボードに追加</UButton
+                  v-for="(label, kind) in chartOptions"
+                  :key="kind"
+                  :variant="config.chart === kind ? 'solid' : 'ghost'"
+                  :color="config.chart === kind ? 'primary' : 'neutral'"
+                  :aria-pressed="config.chart === kind"
+                  :disabled="!!reason(kind)"
+                  :title="reason(kind) || label"
+                  class="min-h-10 disabled:opacity-40"
+                  @click="config.chart = kind"
+                  >{{
+                    label
+                  }}</UButton
                 >
-                <template #body>
-                  <form class="space-y-4" @submit.prevent="addWidget">
-                    <UFormField
-                      label="ウィジェット名"
-                      class="grid gap-1 text-sm font-medium"
-                    >
-                      <UInput
-                        v-model="draftName"
-                        aria-label="ウィジェット名"
-                        :placeholder="automaticName"
-                        maxlength="60"
-                        class="w-full"
-                        :ui="{ base: 'h-10' }"
-                      />
-                      <span class="text-xs font-normal text-muted"
-                        >空欄の場合は分析条件から自動で命名します。</span
-                      >
-                    </UFormField>
-                    <UFormField
-                      label="追加先のダッシュボード"
-                      class="grid gap-1 text-sm font-medium"
-                    >
-                      <USelect
-                        v-model="draftBoard"
-                        :items="
-                          boards.map((b) => ({ label: b.name, value: b.id }))
-                        "
-                        aria-label="追加先のダッシュボード"
-                        class="w-full min-h-10"
-                      />
-                    </UFormField>
-                    <p v-if="periodChanged" class="text-sm text-warning">
-                      追加時にすべてのタブの表示期間も変更します。
-                    </p>
-                    <div class="flex justify-end gap-2 pt-2">
-                      <UButton
-                        type="button"
-                        color="neutral"
-                        variant="outline"
-                        class="min-h-10"
-                        @click="addOpen = false"
-                        >キャンセル</UButton
-                      >
-                      <UButton
-                        type="submit"
-                        class="min-h-10"
-                        :disabled="
-                          !draftBoard || !!invalid || !!reason(config.chart)
-                        "
-                        >追加</UButton
-                      >
-                    </div>
-                  </form>
-                </template>
-              </UModal>
-              <p v-if="!boards.length" class="w-full text-xs text-muted">
-                ダッシュボードでタブを作成してください。
-              </p>
+              </fieldset>
             </div>
-          </div>
-          <section
-            aria-label="取引明細"
-            class="min-w-0 space-y-3 rounded-xl border border-default bg-default p-4 sm:p-5"
-          >
-            <h3
-              class="text-base font-medium scroll-mt-28 tracking-tight"
-              aria-live="polite"
-            >
-              取引明細 · {{ detail.length }}件
-              <span v-if="selected" class="text-sm font-normal text-muted"
-                >（絞り込み中）</span
+            <div v-if="config.chart === 'bar'" class="flex flex-wrap gap-2">
+              <USelect
+                v-model="config.orientation"
+                aria-label="棒の向き"
+                :items="[
+                  { label: '自動', value: 'auto' },
+                  { label: '縦棒', value: 'vertical' },
+                  { label: '横棒', value: 'horizontal' },
+                ]"
+              />
+              <template
+                v-if="
+                  result.series.length > 1 &&
+                  !result.mixed &&
+                  result.unit !== '%'
+                "
               >
-            </h3>
-            <p
+                <UButton
+                  v-for="mode in [false, true]"
+                  :key="String(mode)"
+                  :aria-pressed="config.stacked === mode"
+                  :variant="config.stacked === mode ? 'soft' : 'ghost'"
+                  @click="config.stacked = mode"
+                  >{{
+                    mode ? "積み上げ" : "横並び"
+                  }}</UButton
+                >
+              </template>
+            </div>
+            <p class="text-xs text-muted">
+              {{ rangeLabel(period) }} ·
+              {{ result.mixed ? "単位別に表示" : result.unit }} ·
+              数値やグラフを選ぶと取引一覧を絞り込み
+            </p>
+            <div
+              v-if="selected"
+              class="flex flex-wrap items-center gap-2 rounded-lg bg-elevated px-3 py-2 text-sm"
+            >
+              <span class="font-medium break-all"
+                >選択中　{{ selectionLabel }}</span
+              >
+              <UButton
+                size="sm"
+                class="ml-auto"
+                variant="ghost"
+                icon="i-lucide-x"
+                @click="drill()"
+                >選択を解除</UButton
+              >
+            </div>
+            <p v-if="invalid" class="text-sm text-warning">{{ invalid }}</p>
+            <QueryResult
+              :selected="key"
+              v-else
+              :result="result"
+              :config="config"
+              show-notes
+              @drill="drill"
+            />
+            <details
               v-if="
-                config.lines.some((line) => line.scope.method === 'running')
+                !readOnly &&
+                (reason('line') ||
+                  reason('pie') ||
+                  reason('bar') ||
+                  reason('table'))
               "
               class="text-xs text-muted"
             >
-              選択月末までの仕訳を、期間開始前も含めて表示します。
-            </p>
-            <p v-if="!invalid" class="text-xs text-muted break-all">
-              {{ result.evidence(key) }}
-            </p>
+              <summary class="cursor-pointer">選べない表示形式について</summary>
+              <p class="mt-2">
+                {{
+                  [
+                    ...new Set(
+                      Object.keys(chartOptions)
+                        .map((kind) => reason(kind as Chart))
+                        .filter(Boolean),
+                    ),
+                  ].join(" ")
+                }}
+              </p>
+            </details>
             <div
-              ref="detailList"
-              class="analysis-details-list divide-y divide-default"
+              class="flex flex-wrap items-center justify-between gap-2 border-t border-default pt-3"
             >
-              <div
-                v-for="{ row, parts, accounts } in detail.slice(
-                  (page - 1) * size,
-                  page * size,
-                )"
-                :key="row.id"
-              >
-                <button
-                  type="button"
-                  class="flex w-full items-center gap-2 py-3 text-left text-sm hover:bg-elevated"
-                  :aria-expanded="expanded.includes(row.id)"
-                  @click="toggle(row.id)"
-                >
-                  <span class="min-w-0 grow break-words"
-                    ><span class="block text-xs text-muted">{{
-                      row.date
-                    }}</span>{{ row.description
-                    }}<span class="block text-xs text-muted">{{
-                      [...accounts].map((a) => accountLabel(a)).join(" / ")
-                    }}</span></span
-                  >
-                  <strong
-                    class="max-w-[48%] text-right tabular-nums break-words"
-                    >{{
-                      allTransactionList
-                        ? `借方計 ${formatYen(row.postings.reduce((sum, posting) => sum + Math.max(0, posting.amount), 0))}`
-                        : parts.join(" / ")
-                    }}</strong
-                  >
-                  <UIcon
-                    :name="
-                      expanded.includes(row.id)
-                        ? 'i-lucide-chevron-up'
-                        : 'i-lucide-chevron-down'
-                    "
-                    class="shrink-0"
-                  />
-                </button>
-                <div
-                  v-if="expanded.includes(row.id)"
-                  class="ml-3 border-l border-default pl-3 pb-3 text-sm"
-                >
-                  <p class="text-xs text-muted">仕訳全体（帳簿の符号）</p>
-                  <p
-                    v-for="(posting, i) in row.postings"
-                    :key="i"
-                    class="flex justify-between gap-2 break-all py-1"
-                  >
-                    <span>{{ posting.account }}</span
-                    ><span>{{ formatYen(posting.amount) }}</span>
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div
-              v-if="detail.length > size"
-              class="flex items-center justify-between"
-            >
-              <UButton :disabled="page === 1" @click="page--">前へ</UButton>{{
-                page
-              }} / {{ Math.ceil(detail.length / size)
-              }}<UButton
-                :disabled="page * size >= detail.length"
-                @click="page++"
-                >次へ</UButton
+              <p class="text-sm text-muted" aria-live="polite">
+                対象の取引 {{ detail.length.toLocaleString("ja-JP") }}件
+              </p>
+              <UButton
+                icon="i-lucide-list"
+                variant="outline"
+                color="neutral"
+                :disabled="!!invalid"
+                @click="openDetails"
+                >取引一覧を表示</UButton
               >
             </div>
           </section>
+
+          <div
+            v-show="showFilters"
+            class="min-w-0 space-y-4 border-t border-default p-4 sm:p-5"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-semibold">分析条件</h3>
+            </div>
+            <div v-if="!readOnly" class="border-b border-default pb-3">
+              <button
+                type="button"
+                class="flex w-full min-h-10 items-center justify-between gap-2 text-left text-sm font-medium"
+                :aria-expanded="presetOpen"
+                aria-controls="analysis-presets"
+                @click="presetOpen = !presetOpen"
+              >
+                <span>プリセットから選ぶ</span>
+                <UIcon
+                  :name="
+                    presetOpen ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
+                  "
+                />
+              </button>
+              <div
+                v-show="presetOpen"
+                id="analysis-presets"
+                class="flex flex-wrap items-center gap-2 pt-1"
+              >
+                <UButton
+                  v-for="(item, label) in presets"
+                  :key="label"
+                  color="neutral"
+                  variant="outline"
+                  class="min-h-10"
+                  @click="choosePreset(item)"
+                  >{{
+                    label
+                  }}</UButton
+                >
+              </div>
+            </div>
+            <SeriesBuilder
+              :key="revision"
+              v-model="config"
+              v-model:period="period"
+              :rows="rows"
+              :options="options"
+            />
+          </div>
         </div>
       </div>
     </div>
   </section>
 </template>
-
-<style scoped>
-.analysis-container {
-  container-type: inline-size;
-}
-@container (min-width: 54rem) {
-  .analysis-layout {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  }
-  .analysis-details-list {
-    max-height: min(60vh, 40rem);
-    overflow-y: auto;
-    scrollbar-gutter: stable;
-  }
-}
-</style>

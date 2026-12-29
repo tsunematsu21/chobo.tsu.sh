@@ -103,7 +103,7 @@
 .chobo-page-nav::before {
   inset-block: 4px;
   left: 2px;
-  width: calc(50% - 4px);
+  width: calc(100% / 3 - 4px);
   border-radius: 0.5rem;
   transform: translateX(calc(var(--page-index) * (100% + 4px)));
 }

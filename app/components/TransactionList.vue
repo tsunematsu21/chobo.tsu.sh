@@ -1,0 +1,171 @@
+<script setup lang="ts">
+import type { AnalysisLink } from "../utils/analysis-link";
+import { paths, preset, sourceLine } from "../utils/explore";
+import type { Transaction } from "../utils/ledger";
+import { defaults, type Range, rangeLabel } from "../utils/period";
+import { evaluateWidget } from "../utils/series";
+
+const props = defineProps<{
+  rows: Transaction[];
+  period: Range;
+  linked?: AnalysisLink;
+}>();
+const emit = defineEmits<{ back: []; clear: [] }>();
+const scope = ref(sourceLine("A", "all").scope);
+const period = ref({ ...props.period });
+const showFilters = ref(true);
+const limits = computed(() => defaults(props.rows));
+const options = computed(() => paths(props.rows));
+const definition = computed(() => {
+  const config = preset("all", "none", "number");
+  const line = config.lines[0];
+  if (line) line.scope = scope.value;
+  return config;
+});
+const result = computed(() =>
+  evaluateWidget(
+    props.rows,
+    props.linked?.period ?? period.value,
+    props.linked?.definition ?? definition.value,
+    options.value,
+  ),
+);
+const detail = computed(() => result.value.details(props.linked?.drill));
+const showDebit = computed(() => {
+  const c = props.linked?.definition;
+  return (
+    !c ||
+    (c.lines.length === 1 &&
+      c.lines[0]?.scope.accounts === "all" &&
+      c.lines[0]?.scope.method === "count" &&
+      c.formulas.length === 0)
+  );
+});
+const invalid = computed(
+  () =>
+    !props.linked &&
+    scope.value.min !== undefined &&
+    scope.value.max !== undefined &&
+    scope.value.min > scope.value.max,
+);
+function reset() {
+  scope.value = sourceLine("A", "all").scope;
+  period.value = { ...props.period };
+}
+</script>
+<template>
+  <section class="space-y-5" aria-label="取引一覧">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2
+        id="transactions-title"
+        tabindex="-1"
+        class="text-xl sm:text-2xl font-semibold tracking-tight"
+      >
+        取引一覧
+      </h2>
+      <UButton
+        v-if="linked"
+        icon="i-lucide-arrow-left"
+        variant="outline"
+        color="neutral"
+        @click="emit('back')"
+        >分析に戻る</UButton
+      >
+      <UButton
+        v-else
+        icon="i-lucide-sliders-horizontal"
+        variant="soft"
+        :aria-expanded="showFilters"
+        @click="showFilters = !showFilters"
+        >{{
+          showFilters ? "条件を閉じる" : "条件を開く"
+        }}</UButton
+      >
+    </div>
+    <div
+      v-if="linked"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-default bg-default p-4"
+    >
+      <div class="min-w-0 space-y-1">
+        <p class="text-xs text-muted">
+          分析からの絞り込み · {{ rangeLabel(linked.period) }}
+        </p>
+        <p class="font-medium break-words">
+          {{ linked.label
+          }}<span v-if="linked.selectedLabel">
+            / {{ linked.selectedLabel }}</span
+          >
+        </p>
+      </div>
+      <UButton
+        variant="ghost"
+        color="neutral"
+        icon="i-lucide-x"
+        @click="emit('clear')"
+        >絞り込みを解除</UButton
+      >
+    </div>
+    <div v-else-if="!showFilters" class="text-sm text-muted">
+      期間：{{ rangeLabel(period) }}
+    </div>
+    <div
+      class="grid min-w-0 rounded-xl border border-default bg-default"
+      :class="{
+        'lg:grid-cols-[minmax(18rem,25%)_minmax(0,1fr)]':
+          !linked && showFilters,
+      }"
+    >
+      <div
+        v-if="!linked && showFilters"
+        class="min-w-0 space-y-4 border-b border-default lg:border-b-0 lg:border-r p-4 sm:p-5"
+      >
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-medium">絞り込み条件</h3>
+          <UButton variant="ghost" color="neutral" size="sm" @click="reset"
+            >リセット</UButton
+          >
+        </div>
+        <PeriodFilter v-model:range="period" :limits="limits" />
+        <QueryControls
+          v-model="scope"
+          line-id="transaction-list"
+          :rows="rows"
+          :options="options"
+          filter-only
+        />
+      </div>
+      <div class="min-w-0 space-y-3 p-4 sm:p-5">
+        <h3 class="text-base font-medium" aria-live="polite">
+          {{
+            invalid ? "取引明細" : `${detail.length.toLocaleString("ja-JP")}件`
+          }}
+        </h3>
+        <p v-if="invalid" class="text-sm text-warning">
+          金額の下限は上限以下にしてください。
+        </p>
+        <template v-else>
+          <p v-if="linked" class="text-xs text-muted">
+            {{ result.evidence(linked.drill) }}
+          </p>
+          <p v-else class="text-xs text-muted">
+            {{ rangeLabel(period) }} · 仕訳全体の借方計
+          </p>
+          <p
+            v-if="
+              linked?.definition.lines.some(
+                (line) => line.scope.method === 'running',
+              )
+            "
+            class="text-xs text-muted"
+          >
+            選択月末までの仕訳を、期間開始前も含めて表示します。
+          </p>
+          <p v-if="!detail.length" class="py-8 text-center text-sm text-muted">
+            該当する取引がありません。
+          </p>
+          <TransactionRows v-else :entries="detail" :show-debit="showDebit" />
+        </template>
+      </div>
+    </div>
+  </section>
+</template>
