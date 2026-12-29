@@ -12,11 +12,18 @@ export const metrics = {
   income: "収入",
   net: "差引収支",
   count: "取引件数",
+  balance: "月末純資産",
+  assets: "月末資産",
+  liabilities: "月末負債",
+  cash: "現預金の入出金差",
+  inflow: "入金",
+  outflow: "出金",
 };
 export const groups = {
   month: "月別",
   category: "カテゴリ別",
   merchant: "取引先別",
+  account: "勘定科目別",
 };
 export const charts = {
   bar: "棒グラフ",
@@ -94,6 +101,8 @@ export function summarize(
   const { matches, selection } = result;
   const buckets = new Map<string, number>();
   const labels = new Map<string, string>();
+  let income = 0,
+    expense = 0;
   let total = 0;
   let count = 0;
   if (group === "category")
@@ -116,6 +125,10 @@ export function summarize(
       if (metric !== "net" && !category.startsWith(`${metric}:`)) continue;
       // Income is a credit. Net income subtracts expenses, including refunds.
       const amount = metric === "expense" ? p.amount : -p.amount;
+      if (metric === "net") {
+        if (category.startsWith("income:")) income += amount;
+        else expense -= amount;
+      }
       const bucket = group === "category" ? category : key;
       buckets.set(bucket, (buckets.get(bucket) ?? 0) + amount);
       total += amount;
@@ -137,7 +150,18 @@ export function summarize(
             label: labels.get(key) || "名称なし",
             value,
           }));
-  return { points, total: count ? total : null, count };
+  return {
+    parts:
+      metric === "net"
+        ? [
+            { label: "収入", value: income },
+            { label: "支出", value: expense },
+          ]
+        : [],
+    points,
+    total: count ? total : null,
+    count,
+  };
 }
 
 export function canShare(points: Point[]) {

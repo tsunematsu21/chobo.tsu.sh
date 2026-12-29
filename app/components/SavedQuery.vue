@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { Analysis } from "../composables/useDashboard";
 import { accountLabels } from "../utils/account-label";
+import { analyze, isBalance, isCash } from "../utils/analysis";
 import { type Transaction, transactionCategoryOptions } from "../utils/ledger";
 import { type Range, rangeLabel } from "../utils/period";
-import { selectRows, summarize } from "../utils/query";
 
 const props = defineProps<{
   rows: Transaction[];
@@ -12,14 +12,15 @@ const props = defineProps<{
 }>();
 const query = computed(() => ({ ...props.widget.query, range: props.range }));
 const result = computed(() =>
-  summarize(
-    selectRows(props.rows, query.value),
-    props.range,
-    props.widget.display,
-  ),
+  analyze(props.rows, query.value, props.widget.display),
 );
 const conditions = computed(() => {
   const q = query.value;
+  if (isBalance(props.widget.display.metric)) return "月末までの累計";
+  if (isCash(props.widget.display.metric))
+    return q.sources === null
+      ? "現金・預金"
+      : q.sources.map(accountLabels(q.sources)).join("、") || "対象口座なし";
   const categories = new Map(
     transactionCategoryOptions(props.rows).map((c) => [c.key, c.label]),
   );

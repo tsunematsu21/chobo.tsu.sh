@@ -1,87 +1,110 @@
 import { computed, ref } from "vue";
 import type { Display, Query } from "../utils/query";
 
-export const boards = {
-  all: "全体",
-  income: "収支",
-  assets: "資産・負債",
-  cash: "資金の流れ",
-};
-export type Board = keyof typeof boards;
-export const templates = {
-  overview: "収支",
-  balance: "月末純資産",
-  cash: "現預金の入出金差",
-  assets: "資産の内訳",
-  liabilities: "負債の内訳",
-  inflows: "入金の内訳",
-  outflows: "出金の内訳",
-};
-export type Template = keyof typeof templates;
 export type Analysis = {
-  kind: "query";
   query: Query;
   display: Display;
   followMonth: boolean;
 };
-export type Widget = ({ kind: Template } | Analysis) & { id: number };
+export type Widget = Analysis & { id: number };
+type Board = { id: string; name: string; widgets: Widget[] };
 
 export function useDashboard() {
   let serial = 0;
-  const activeBoard = ref<Board>("all");
+  const activeBoard = ref("all");
   const editingId = ref<number>();
-  function initialBoards(): Record<Board, Widget[]> {
-    const preset = (kind: Template): Widget => ({ id: ++serial, kind });
-    function analysis(
-      metric: Display["metric"],
-      group: Display["group"],
-      chart: Display["chart"],
-    ): Widget {
-      return {
-        id: ++serial,
-        kind: "query",
-        followMonth: group !== "month",
-        display: { metric, group, chart },
-        query: {
-          range: { start: "", end: "", all: true },
-          sources: null,
-          categories: null,
-          flow: metric === "expense" || metric === "income" ? metric : "all",
-          merchant: "",
-          terms: [],
-          unclassified: false,
-        },
-      };
-    }
+  function preset(
+    metric: Display["metric"],
+    group: Display["group"] = "month",
+    chart: Display["chart"] = "number",
+  ): Widget {
     return {
-      all: [
-        preset("overview"),
-        preset("balance"),
-        preset("cash"),
-        analysis("expense", "category", "bar"),
-        analysis("net", "month", "line"),
-      ],
-      income: [
-        preset("overview"),
-        analysis("income", "month", "bar"),
-        analysis("expense", "month", "bar"),
-        analysis("expense", "category", "bar"),
-        analysis("expense", "merchant", "bar"),
-      ],
-      assets: [preset("balance"), preset("assets"), preset("liabilities")],
-      cash: [preset("cash"), preset("inflows"), preset("outflows")],
+      id: ++serial,
+      display: { metric, group, chart },
+      followMonth: chart === "number" || group !== "month",
+      query: {
+        range: { start: "", end: "", all: true },
+        sources: null,
+        categories: null,
+        flow: metric === "income" || metric === "expense" ? metric : "all",
+        merchant: "",
+        terms: [],
+        unclassified: false,
+      },
     };
   }
-  const layouts = ref(initialBoards());
-  const widgets = computed(() => layouts.value[activeBoard.value]);
+  function initialBoards(): Board[] {
+    return [
+      {
+        id: "all",
+        name: "全体",
+        widgets: [
+          preset("net"),
+          preset("balance"),
+          preset("cash"),
+          preset("expense", "category", "bar"),
+          preset("net", "month", "line"),
+        ],
+      },
+      {
+        id: "income",
+        name: "収支",
+        widgets: [
+          preset("net"),
+          preset("income", "month", "bar"),
+          preset("expense", "month", "bar"),
+          preset("expense", "category", "bar"),
+          preset("expense", "merchant", "bar"),
+        ],
+      },
+      {
+        id: "assets",
+        name: "資産・負債",
+        widgets: [
+          preset("balance"),
+          preset("assets", "account", "bar"),
+          preset("liabilities", "account", "bar"),
+        ],
+      },
+      {
+        id: "cash",
+        name: "資金の流れ",
+        widgets: [
+          preset("cash"),
+          preset("inflow", "account", "bar"),
+          preset("outflow", "account", "bar"),
+        ],
+      },
+    ];
+  }
+  const boards = ref(initialBoards());
+  const current = computed(() =>
+    boards.value.find((board) => board.id === activeBoard.value),
+  );
+  const widgets = computed(() => current.value?.widgets ?? []);
   function reset() {
     activeBoard.value = "all";
     editingId.value = undefined;
-    layouts.value = initialBoards();
+    boards.value = initialBoards();
   }
-  function changeTemplate(index: number, kind: Template) {
-    const widget = widgets.value[index];
-    if (widget && widget.kind !== "query") widget.kind = kind;
+  function addBoard(name: string) {
+    if (!name.trim()) return;
+    const id = String(++serial);
+    boards.value.push({ id, name: name.trim(), widgets: [] });
+    activeBoard.value = id;
+  }
+  function renameBoard(name: string) {
+    if (current.value && name.trim()) current.value.name = name.trim();
+  }
+  function deleteBoard() {
+    const index = boards.value.findIndex(
+      (board) => board.id === activeBoard.value,
+    );
+    if (index < 0) return;
+    boards.value.splice(index, 1);
+    activeBoard.value =
+      (boards.value[index] ?? boards.value[index - 1])?.id ?? "";
+    editingId.value = undefined;
   }
   function remove(index: number) {
     widgets.value.splice(index, 1);
@@ -92,23 +115,28 @@ export function useDashboard() {
     const [item] = widgets.value.splice(index, 1);
     if (item) widgets.value.splice(target, 0, item);
   }
-  function save(config: Analysis | { kind: Template }) {
+  function save(config: Analysis) {
+    if (!current.value) return;
     const index = widgets.value.findIndex(
       (item) => item.id === editingId.value,
     );
-    const widget = { ...config, id: editingId.value ?? ++serial };
-    if (index < 0) widgets.value.unshift(widget);
-    else widgets.value[index] = widget;
+    if (editingId.value === undefined)
+      widgets.value.unshift({ ...config, id: ++serial });
+    else if (index >= 0)
+      widgets.value[index] = { ...config, id: editingId.value };
     editingId.value = undefined;
   }
   return {
+    boards,
     activeBoard,
     widgets,
     editingId,
     reset,
-    save,
-    move,
+    addBoard,
+    renameBoard,
+    deleteBoard,
     remove,
-    changeTemplate,
+    move,
+    save,
   };
 }

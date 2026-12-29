@@ -1,16 +1,11 @@
 <script setup lang="ts">
+import type { analyze } from "../utils/analysis";
 import { compositionColor, compositionGradient } from "../utils/composition";
 import { formatYen } from "../utils/ledger";
-import {
-  canShare,
-  type Display,
-  groups,
-  metrics,
-  type summarize,
-} from "../utils/query";
+import { canShare, type Display, groups, metrics } from "../utils/query";
 
 const props = defineProps<{
-  result: ReturnType<typeof summarize>;
+  result: ReturnType<typeof analyze>;
   display: Display;
   embedded?: boolean;
 }>();
@@ -58,13 +53,31 @@ const months = computed(() =>
         v-if="result.total !== null"
         class="break-all text-2xl font-semibold tracking-tight text-highlighted"
       >
-        {{ format(result.total) }}
+        <template v-if="display.metric === 'count'">{{
+          format(result.total)
+        }}</template><AnimatedYen
+          v-else
+          :value="result.total"
+          :signed="display.metric === 'cash' || display.metric === 'net'"
+        />
       </p>
     </div>
+    <p v-for="note in result.notes" :key="note" class="mt-2 text-xs text-muted">
+      {{ note }}
+    </p>
     <p v-if="result.total === null" class="py-5 text-sm text-muted">
       この指標に該当する記録がありません。
     </p>
     <template v-else>
+      <dl
+        v-if="display.chart === 'number' && result.parts.length"
+        class="mt-3 grid grid-cols-2 gap-3 text-sm"
+      >
+        <div v-for="part in result.parts" :key="part.label">
+          <dt class="text-xs text-muted">{{ part.label }}</dt>
+          <dd class="break-all">{{ formatYen(part.value) }}</dd>
+        </div>
+      </dl>
       <p v-if="display.metric !== 'count'" class="mt-1 text-xs text-muted">
         集計対象 {{ result.count }}件
       </p>
