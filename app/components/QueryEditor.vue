@@ -9,6 +9,7 @@ import {
   type Definition,
   type Drill,
   groupReason,
+  isFlow,
   paths,
   preset,
   subgroupReason,
@@ -16,7 +17,12 @@ import {
 } from "../utils/explore";
 import { formatYen, type Transaction } from "../utils/ledger";
 import { type Range, rangeLabel } from "../utils/period";
-import { describe, evaluateWidget, formatted } from "../utils/series";
+import {
+  describe,
+  evaluateWidget,
+  formatted,
+  seriesLabels,
+} from "../utils/series";
 
 const props = defineProps<{
   original?: Definition;
@@ -33,6 +39,7 @@ const emit = defineEmits<{
   edit: [];
 }>();
 const presets = {
+  全取引: preset("all", "none", "number"),
   "収入・支出比較": comparison(),
   差引収支: comparison("difference"),
   食費内訳: preset("food", "account"),
@@ -42,7 +49,7 @@ const presets = {
   純資産: preset("balance", "month", "line"),
   現預金の流れ: preset("cash"),
 };
-const config = ref(copyDefinition(props.original ?? presets["収入・支出比較"]));
+const config = ref(copyDefinition(props.original ?? presets.全取引));
 const period = ref({ ...props.period });
 const destination = ref(props.board);
 const options = computed(() => paths(props.rows));
@@ -75,14 +82,25 @@ const selectionLabel = computed(() => {
 });
 const reason = (chart: Chart) => result.value.reason(chart);
 const invalid = computed(() => {
+  const labels = seriesLabels(config.value);
   for (const { scope: q, id } of config.value.lines) {
     if (q.min !== undefined && q.max !== undefined && q.min > q.max)
-      return `${id} の下限は上限以下にしてください。`;
-    if (Array.isArray(q.accounts) && !q.accounts.length)
-      return `${id} の勘定科目を選んでください。`;
+      return `${labels.get(id)} の下限は上限以下にしてください。`;
+    if (
+      (Array.isArray(q.accounts) && !q.accounts.length) ||
+      (isFlow(q.method) && q.accounts === "all")
+    )
+      return `${labels.get(id)} の対象口座・勘定科目を選んでください。`;
   }
   return result.value.errors.join(" ");
 });
+const allTransactionList = computed(
+  () =>
+    config.value.lines.length === 1 &&
+    config.value.lines[0]?.scope.accounts === "all" &&
+    config.value.lines[0]?.scope.method === "count" &&
+    config.value.formulas.length === 0,
+);
 const detail = computed(() =>
   invalid.value ? [] : result.value.details(key.value),
 );
@@ -418,13 +436,15 @@ function toggle(id: number) {
                 }}</span></span
               >
               <strong class="max-w-[48%] text-right tabular-nums break-words">{{
-                parts.join(" / ")
+                allTransactionList
+                  ? `借方計 ${formatYen(row.postings.reduce((sum, posting) => sum + Math.max(0, posting.amount), 0))}`
+                  : parts.join(" / ")
               }}</strong>
               <UIcon name="i-lucide-chevron-down" class="shrink-0" />
             </button>
             <div
               v-if="expanded.includes(row.id)"
-              class="p-3 bg-elevated text-sm rounded-xl"
+              class="ml-3 border-l border-default pl-3 pb-3 text-sm"
             >
               <p class="text-xs text-muted">仕訳全体（帳簿の符号）</p>
               <p

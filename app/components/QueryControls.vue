@@ -11,9 +11,13 @@ const props = defineProps<{
 const query = defineModel<Scope>({ required: true });
 
 const selection = computed({
-  get: () => targets(query.value.accounts, props.options),
+  get: () =>
+    query.value.accounts === "all"
+      ? []
+      : targets(query.value.accounts, props.options),
   set: (value: string[]) => {
-    query.value.accounts = value;
+    query.value.accounts =
+      value.length || isFlow(query.value.method) ? value : "all";
   },
 });
 function pathItems(paths: string[]) {
@@ -66,7 +70,7 @@ function bound(key: "min" | "max", event: Event) {
         :filter-fields="['label', 'description']"
         :search-input="{ placeholder: '表示名・科目パスを検索' }"
         aria-label="勘定科目"
-        placeholder="科目を選択"
+        :placeholder="flow ? '口座を選択' : 'すべての勘定科目'"
         class="w-full min-h-10"
       />
       <div class="flex flex-wrap gap-1">
@@ -83,7 +87,12 @@ function bound(key: "min" | "max", event: Event) {
         </button>
       </div>
       <p class="text-xs text-muted">
-        子科目を含みます。同じ欄は「いずれか」、異なる欄は「すべて一致」。
+        {{
+          flow
+            ? "対象口座を選択してください。"
+            : "未選択はすべての勘定科目。子科目も含みます。"
+        }}
+        同じ欄は「いずれか」、異なる欄は「すべて一致」。
       </p>
     </div>
     <USelectMenu

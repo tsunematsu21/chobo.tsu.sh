@@ -22,7 +22,12 @@ import {
   selectRows,
   summarize,
 } from "../app/utils/query";
-import { calculate, evaluateWidget } from "../app/utils/series";
+import {
+  calculate,
+  evaluateWidget,
+  expression,
+  seriesLabels,
+} from "../app/utils/series";
 
 const scopeFor = (
   target: Target,
@@ -425,7 +430,7 @@ it("compares independently signed monthly inputs, net and savings without alteri
   const refund = report
     .details({ key: "2026-03", series: "B" })
     .find((d) => d.row.date === "2026-03-11");
-  expect(refund?.parts).toEqual(["B  -￥500"]);
+  expect(refund?.parts).toEqual(["-￥500"]);
   const savings = evaluateWidget(demo, all.range, comparison("savings"));
   expect(savings.points.at(-1)?.value).toBeCloseTo((100 * 178100) / 292000);
   expect(savings.totals[0]?.value).toBeCloseTo((100 * 810200) / 1132000);
@@ -441,7 +446,10 @@ it("uses each raw transaction once in formula evidence and deduplicates overlapp
   expect(result.totals[0]?.value).toBe(-80);
   const details = result.details({ key: "2026-01", series: "C" });
   expect(details).toHaveLength(1);
-  expect(details[0]?.parts).toEqual(["A  ￥20", "B  ￥100"]);
+  expect(details[0]?.parts.map((part) => part.split("  ").at(-1))).toEqual([
+    "￥20",
+    "￥100",
+  ]);
   expect(result.details({ key: "2026-02", series: "C" })).toHaveLength(0);
   c.group = "merchant";
   expect(evaluateWidget(split, all.range, c).points[0]?.value).toBe(-80);
@@ -513,7 +521,7 @@ it("does not create phantom account columns or include unrelated evidence when h
   );
   const column = result.series.find((s) => s.sources.includes("B"));
   expect(result.evidence({ key: "2026-03", series: column?.key })).toBe(
-    "B 支出（帳簿の符号・円）",
+    "支出（帳簿の符号・円）",
   );
   c.group = "account";
   c.subgroup = "none";
@@ -544,4 +552,45 @@ it("uses human-readable result labels without exposing formula references or los
   expect(cash.notes).toContain("現預金 · 対象内振替は増減ゼロ");
   expect(cash.notes.every((note) => !note.startsWith("A ·"))).toBe(true);
   expect(cash.totals[0]?.value).toBe(908200);
+});
+
+it("defaults to all recorded transactions, including transfers and opening entries, without double-counting postings", () => {
+  const c = preset("all", "none", "number");
+  const result = evaluateWidget(demo, all.range, c);
+  expect(c.lines[0]?.scope.method).toBe("count");
+  expect(result.totals[0]?.value).toBe(demo.length);
+  expect(new Set(result.details().map((item) => item.row.id)).size).toBe(
+    demo.length,
+  );
+  expect(result.details().every((item) => item.parts[0] === "1件")).toBe(true);
+  expect(evaluateWidget(split, all.range, c).totals[0]?.value).toBe(1);
+  expect(evaluateWidget(split, all.range, c).details()[0]?.accounts.size).toBe(
+    6,
+  );
+  const line = c.lines[0];
+  if (!line) throw new Error("missing source");
+  line.scope.accounts = ["expenses:food"];
+  const filtered = evaluateWidget(demo, all.range, c);
+  expect(filtered.details().length).toBeLessThan(demo.length);
+});
+
+it("relabels surviving series in visual order without breaking formula references", () => {
+  const c = comparison("difference");
+  c.lines.unshift(sourceLine("unused", "all"));
+  const formula = c.formulas[0];
+  if (!formula) throw new Error("missing formula");
+  expect(expression(formula, seriesLabels(c))).toBe("B − C");
+  const before = evaluateWidget(demo, all.range, c).totals.find(
+    (t) => t.key === formula.id,
+  )?.value;
+  c.lines.shift();
+  expect(seriesLabels(c).get("A")).toBe("A");
+  expect(expression(formula, seriesLabels(c))).toBe("A − B");
+  expect(
+    evaluateWidget(demo, all.range, c).totals.find((t) => t.key === formula.id)
+      ?.value,
+  ).toBe(before);
+  c.formulas = [];
+  c.lines.shift();
+  expect(seriesLabels(c).get("B")).toBe("A");
 });

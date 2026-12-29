@@ -28,6 +28,7 @@ export const chartOptions = {
 };
 export type Chart = keyof typeof chartOptions;
 export type Target =
+  | "all"
   | "food"
   | "expense"
   | "income"
@@ -81,11 +82,13 @@ export type Definition = {
 };
 export function sourceLine(id: string, target: Target = "expense"): Line {
   const method =
-    target === "cash"
-      ? "cash"
-      : ["assets", "liabilities", "balance"].includes(target)
-        ? "running"
-        : "sum";
+    target === "all"
+      ? "count"
+      : target === "cash"
+        ? "cash"
+        : ["assets", "liabilities", "balance"].includes(target)
+          ? "running"
+          : "sum";
   return {
     id,
     name: "",
@@ -174,6 +177,8 @@ export function targets(accounts: Criteria["accounts"], options: string[]) {
     if (accounts === "cash") return depth === 2 && defaultCash(path);
     if (depth !== 1) return false;
     switch (accounts) {
+      case "all":
+        return true;
       case "income":
         return isIncome(path);
       case "expense":
@@ -245,6 +250,7 @@ export function chartReason(q: Criteria, chart: Chart, points: Point[]) {
   return "";
 }
 const names = {
+  all: "全取引",
   food: "食費",
   expense: "支出",
   income: "収入",
@@ -269,7 +275,9 @@ export function title(q: Definition) {
   if (q.name.trim()) return q.name.trim();
   const names = [
     ...q.lines.filter((l) => l.visible).map(lineName),
-    ...q.formulas.filter((f) => f.visible).map((f) => f.name.trim() || f.id),
+    ...q.formulas
+      .filter((f) => f.visible)
+      .map((f) => f.name.trim() || "計算式"),
   ];
   return [
     names.join("・") || "系列なし",
@@ -298,7 +306,9 @@ export function runQuery(
 ) {
   const running = q.method === "running";
   const flow = isFlow(q.method);
-  const selected = new Set(targets(q.accounts, options));
+  const selected = new Set(
+    flow && q.accounts === "all" ? [] : targets(q.accounts, options),
+  );
   const merchants = new Set(q.merchants);
   const sources = new Set(q.sources);
   const notes: string[] = [];
@@ -502,9 +512,11 @@ export function conditionLabel(q: Criteria, range: Range, options: string[]) {
     methods[q.method],
     groupOptions[q.group],
     q.subgroup === "none" ? "" : subgroups[q.subgroup],
-    targets(q.accounts, options)
-      .map((a) => accountLabel(a))
-      .join("、") || "対象なし",
+    q.accounts === "all"
+      ? "すべての勘定科目"
+      : targets(q.accounts, options)
+          .map((a) => accountLabel(a))
+          .join("、") || "対象なし",
     ...q.merchants,
     ...q.terms,
     q.min !== undefined ? `${q.min}円以上` : "",

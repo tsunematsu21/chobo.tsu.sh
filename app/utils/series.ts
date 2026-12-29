@@ -20,10 +20,21 @@ export const operators = {
   ratio: "÷",
   savings: "貯蓄率",
 };
-export function expression(f: Formula) {
+// Presentation labels follow their current display order; stored IDs remain stable.
+export function seriesLabels(config: Pick<Definition, "lines" | "formulas">) {
+  return new Map(
+    [...config.lines, ...config.formulas].map((s, i) => [
+      s.id,
+      i < 26 ? String.fromCharCode(65 + i) : `Q${i + 1}`,
+    ]),
+  );
+}
+export function expression(f: Formula, labels?: ReadonlyMap<string, string>) {
+  const left = labels?.get(f.left) ?? f.left;
+  const right = labels?.get(f.right) ?? f.right;
   return f.op === "savings"
-    ? `(${f.left} − ${f.right}) ÷ ${f.left}`
-    : `${f.left} ${operators[f.op]} ${f.right}`;
+    ? `(${left} − ${right}) ÷ ${left}`
+    : `${left} ${operators[f.op]} ${right}`;
 }
 export type Unit = "円" | "件" | "%";
 export function formatted(value: number | null, unit: Unit) {
@@ -44,12 +55,15 @@ export function calculate(
   return { value: (100 * (op === "ratio" ? a : a - b)) / divisor };
 }
 export function describe(config: Definition, period: Range, options: string[]) {
+  const labels = seriesLabels(config);
   return [
     ...config.lines.map(
       (l) =>
-        `${l.id} ${lineName(l)} ｜ ${conditionLabel(criteria(l.scope, config), period, options)}`,
+        `${labels.get(l.id)} ${lineName(l)} ｜ ${conditionLabel(criteria(l.scope, config), period, options)}`,
     ),
-    ...config.formulas.map((f) => `${f.id} ${f.name} = ${expression(f)}`),
+    ...config.formulas.map(
+      (f) => `${labels.get(f.id)} ${f.name} = ${expression(f, labels)}`,
+    ),
   ].join("　/　");
 }
 type Cell = { value: number | null; reason?: string };
@@ -68,6 +82,7 @@ export function evaluateWidget(
   config: Definition,
   options = paths(rows),
 ) {
+  const displayLabels = seriesLabels(config);
   const referenced = new Set(
     config.formulas.filter((f) => f.visible).flatMap((f) => [f.left, f.right]),
   );
@@ -152,11 +167,11 @@ export function evaluateWidget(
     const a = inputs.get(f.left),
       b = inputs.get(f.right);
     if (!a || !b) {
-      errors.push(`${f.id} の元系列を選択してください。`);
+      errors.push(`${displayLabels.get(f.id)} の元系列を選択してください。`);
       continue;
     }
     if (a.unit !== b.unit) {
-      errors.push(`${f.id} は円と件数を計算できません。`);
+      errors.push(`${displayLabels.get(f.id)} は円と件数を計算できません。`);
       continue;
     }
     const unit = f.op === "ratio" || f.op === "savings" ? "%" : a.unit;
@@ -225,7 +240,7 @@ export function evaluateWidget(
               ? "符号反転"
               : "帳簿の符号"
             : methods[method];
-        return `${line.id} ${lineName(line)}（${sign}・${unit}）`;
+        return `${lineName(line)}（${sign}・${unit}）`;
       })
       .join("　/　");
   }
@@ -249,7 +264,11 @@ export function evaluateWidget(
           parts: [] as string[],
         };
         for (const a of d.accounts) item.accounts.add(a);
-        item.parts.push(`${id}  ${formatted(d.amount, input.unit)}`);
+        item.parts.push(
+          new Set(sources).size === 1
+            ? formatted(d.amount, input.unit)
+            : `${lineName(input.line)}  ${formatted(d.amount, input.unit)}`,
+        );
         items.set(d.row.id, item);
       }
     }

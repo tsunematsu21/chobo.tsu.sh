@@ -13,16 +13,17 @@ import {
 } from "../utils/explore";
 import type { Transaction } from "../utils/ledger";
 import { defaults, type Range } from "../utils/period";
-import { expression, operators } from "../utils/series";
+import { expression, operators, seriesLabels } from "../utils/series";
 
 const props = defineProps<{ rows: Transaction[]; options: string[] }>();
 const config = defineModel<Definition>({ required: true });
 const period = defineModel<Range>("period", { required: true });
 const limits = computed(() => defaults(props.rows));
 const open = ref("");
+const labels = computed(() => seriesLabels(config.value));
 const inputs = computed(() =>
   config.value.lines.map((line) => ({
-    label: `${line.id} · ${lineName(line)}`,
+    label: `${labels.value.get(line.id)} · ${lineName(line)}`,
     value: line.id,
   })),
 );
@@ -40,8 +41,7 @@ function nextId() {
   }
 }
 function addLine() {
-  const line = sourceLine(nextId());
-  line.scope.accounts = [];
+  const line = sourceLine(nextId(), "all");
   config.value.lines.push(line);
   open.value = line.id;
 }
@@ -122,8 +122,9 @@ const secondary = computed(() =>
           :aria-expanded="open === line.id"
           @click="open = open === line.id ? '' : line.id"
         >
-          <span class="text-sm font-bold text-primary">{{ line.id }}</span
-          ><span class="truncate font-semibold text-sm">{{
+          <span class="text-sm font-bold text-primary">{{
+            labels.get(line.id)
+          }}</span><span class="truncate font-semibold text-sm">{{
             lineName(line)
           }}</span><UIcon
             :name="
@@ -135,7 +136,7 @@ const secondary = computed(() =>
         <USwitch
           v-model="line.visible"
           size="sm"
-          :aria-label="`${line.id}を表示`"
+          :aria-label="`${labels.get(line.id)}を表示`"
         />
         <UButton
           v-if="config.lines.length > 1"
@@ -145,7 +146,7 @@ const secondary = computed(() =>
               ? '参照している計算式を先に変更してください'
               : '削除'
           "
-          :aria-label="`${line.id}を削除`"
+          :aria-label="`${labels.get(line.id)}を削除`"
           variant="ghost"
           color="neutral"
           icon="i-lucide-x"
@@ -167,7 +168,7 @@ const secondary = computed(() =>
       <div v-if="open === line.id" class="mt-3 space-y-3">
         <UInput
           v-model="line.name"
-          :aria-label="`${line.id}の系列名`"
+          :aria-label="`${labels.get(line.id)}の系列名`"
           placeholder="系列名（自動）"
           class="w-full"
         />
@@ -185,35 +186,43 @@ const secondary = computed(() =>
       class="space-y-2 rounded-xl border border-default p-3"
     >
       <div class="flex items-center gap-2">
-        <strong class="text-primary text-sm">{{ f.id }}</strong>
-        <span class="text-sm grow">計算式　{{ expression(f) }}</span>
-        <USwitch v-model="f.visible" size="sm" :aria-label="`${f.id}を表示`" />
+        <strong class="text-primary text-sm">{{ labels.get(f.id) }}</strong>
+        <span class="text-sm grow">計算式　{{ expression(f, labels) }}</span>
+        <USwitch
+          v-model="f.visible"
+          size="sm"
+          :aria-label="`${labels.get(f.id)}を表示`"
+        />
         <UButton
           variant="ghost"
           color="neutral"
           icon="i-lucide-x"
-          :aria-label="`${f.id}を削除`"
+          :aria-label="`${labels.get(f.id)}を削除`"
           @click="config.formulas.splice(i, 1)"
         />
       </div>
       <UInput
         v-model="f.name"
         placeholder="計算式の名前"
-        :aria-label="`${f.id}の系列名`"
+        :aria-label="`${labels.get(f.id)}の系列名`"
         class="w-full"
       />
       <div class="grid grid-cols-[1fr_auto_1fr] gap-1">
         <USelect
           v-model="f.left"
           :items="inputs"
-          :aria-label="`${f.id}の左辺`"
+          :aria-label="`${labels.get(f.id)}の左辺`"
           class="min-w-0"
         />
-        <USelect v-model="f.op" :items="ops" :aria-label="`${f.id}の演算子`" />
+        <USelect
+          v-model="f.op"
+          :items="ops"
+          :aria-label="`${labels.get(f.id)}の演算子`"
+        />
         <USelect
           v-model="f.right"
           :items="inputs"
-          :aria-label="`${f.id}の右辺`"
+          :aria-label="`${labels.get(f.id)}の右辺`"
           class="min-w-0"
         />
       </div>
