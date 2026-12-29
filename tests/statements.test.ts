@@ -427,3 +427,63 @@ it("keeps separate balances and drill IDs for both opening spellings", () => {
     expect(entries).toContainEqual({ name, amount: i + 1, ids: [i] });
   }
 });
+
+it("keeps the first merchant spelling and counts net-zero activity in both reports", () => {
+  const data = parseLedger([
+    {
+      ...transaction([
+        ["expenses:food", 35],
+        ["expenses:food", -5],
+        ["liabilities:card", -30],
+      ]),
+      tdescription: "Ｓｈｏｐ",
+    },
+    {
+      ...transaction([
+        ["expenses:food", -30],
+        ["liabilities:card", 20],
+        ["liabilities:card", 10],
+      ]),
+      tdescription: "shop",
+    },
+  ]);
+  const expected = [
+    { key: "shop", name: "Ｓｈｏｐ", amount: 0, count: 2, ids: [0, 1] },
+  ];
+  expect(categoryMerchants(data, true).get("food")).toEqual(expected);
+  const card = balances(data, "2026-01", []).groups[1]?.entries[0];
+  if (!card) throw new Error("fixture");
+  expect(card).toEqual({ name: "liabilities:card", amount: 0, ids: [0, 1] });
+  const index = new Map(data.map((t) => [t.id, t]));
+  expect(statementMerchants(card, index, "balance", new Set())).toEqual(
+    expected,
+  );
+});
+
+it("keeps signed category order distinct from absolute balance order", () => {
+  const data = parseLedger([
+    transaction([
+      ["expenses:food", 10],
+      ["assets:cash", -10],
+    ]),
+    {
+      ...transaction([
+        ["expenses:food", -25],
+        ["assets:cash", 25],
+      ]),
+      tdescription: "Refund",
+    },
+  ]);
+  expect(categoryMerchants(data, true).get("food")).toMatchObject([
+    { amount: 10, ids: [0] },
+    { amount: -25, ids: [1] },
+  ]);
+  const food = balances(data, "2026-01", []).groups[3]?.entries[0];
+  if (!food) throw new Error("fixture");
+  expect(food.amount).toBe(15);
+  const index = new Map(data.map((t) => [t.id, t]));
+  expect(statementMerchants(food, index, "balance", new Set())).toMatchObject([
+    { amount: 25, ids: [1] },
+    { amount: -10, ids: [0] },
+  ]);
+});
