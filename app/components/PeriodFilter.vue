@@ -102,7 +102,7 @@ function apply() {
       class="m-auto max-h-[90dvh] w-[min(92vw,28rem)] rounded-2xl border border-default bg-default p-5 text-default shadow-xl backdrop:bg-black/40"
     >
       <form class="grid gap-4 text-sm" @submit.prevent="apply">
-        <h2 id="filter-title" class="text-lg font-semibold">集計期間</h2>
+        <h2 id="filter-title" class="text-lg font-semibold">期間を選ぶ</h2>
         <div class="flex flex-wrap gap-2">
           <UButton
             type="button"
@@ -183,7 +183,7 @@ function apply() {
           />
         </div>
         <p v-if="!valid" role="alert" class="text-error">
-          有効な集計期間を選んでください。
+          開始月と終了月を確認してください。
         </p>
         <div
           class="sticky bottom-0 z-10 flex justify-end gap-2 border-t border-default bg-default pt-3"

@@ -44,7 +44,7 @@ function fail(index: number, reason: string): never {
 }
 function parseAmount(value: unknown, index: number): number {
   if (!isRecord(value) || !isRecord(value.aquantity))
-    fail(index, "金額の形式が不正です。");
+    fail(index, "金額の形式が正しくありません。");
   const { decimalMantissa, decimalPlaces } = value.aquantity;
   if (
     typeof decimalMantissa !== "number" ||
@@ -56,13 +56,13 @@ function parseAmount(value: unknown, index: number): number {
   )
     fail(index, "正確に読み込めない金額です。");
   if (typeof value.acommodity !== "string")
-    fail(index, "通貨の形式が不正です。");
+    fail(index, "通貨の形式が正しくありません。");
   if (decimalMantissa === 0) return 0;
   if (!["JPY", "¥", "￥"].includes(value.acommodity))
-    fail(index, "MVPでは円建ての取引のみ読み込めます。");
+    fail(index, "円建ての取引のみ読み込めます。");
   const divisor = 10 ** decimalPlaces;
   if (decimalMantissa % divisor !== 0)
-    fail(index, "円未満の金額は未対応です。");
+    fail(index, "円未満の端数には対応していません。");
   return decimalMantissa / divisor;
 }
 function validDate(value: unknown): value is string {
@@ -81,13 +81,13 @@ export function parseLedgerText(text: string): Transaction[] {
     (key: string, value: unknown, context?: { source?: string }) => {
       if (key === "decimalMantissa" || key === "decimalPlaces") {
         if (typeof value !== "number")
-          throw new Error("金額の整数表現が不正です。");
+          throw new Error("金額の整数表現が正しくありません。");
         if (context?.source === undefined)
           throw new Error(
             "金額を安全に検証できる新しいブラウザをお使いください。",
           );
         if (!/^-?(0|[1-9][0-9]*)$/.test(context.source))
-          throw new Error("金額の整数表現が不正です。");
+          throw new Error("金額の整数表現が正しくありません。");
       }
       return value;
     },
@@ -108,7 +108,7 @@ export function parseLedger(input: unknown): Transaction[] {
         typeof entry.tdescription !== "string" ||
         !Array.isArray(entry.tpostings)
       )
-        fail(index, "hledgerの取引形式が不正です。");
+        fail(index, "hledgerの取引形式が正しくありません。");
       const postings: Posting[] = [];
       for (const posting of entry.tpostings as unknown[]) {
         if (
@@ -117,7 +117,7 @@ export function parseLedger(input: unknown): Transaction[] {
           !posting.paccount.trim() ||
           !Array.isArray(posting.pamount)
         )
-          fail(index, "仕訳の形式が不正です。");
+          fail(index, "仕訳の形式が正しくありません。");
         // Only recognized virtual postings may be skipped.
         if (
           posting.preal === "VirtualPosting" ||
@@ -125,7 +125,7 @@ export function parseLedger(input: unknown): Transaction[] {
         )
           continue;
         if (posting.preal !== "RealPosting" || posting.pamount.length === 0)
-          fail(index, "仕訳の種類または金額が不正です。");
+          fail(index, "仕訳の種類または金額が正しくありません。");
         let amount = 0;
         for (const item of posting.pamount as unknown[]) {
           const part = parseAmount(item, index);

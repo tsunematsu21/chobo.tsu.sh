@@ -17,12 +17,7 @@ import {
 } from "../utils/explore";
 import type { Transaction } from "../utils/ledger";
 import { type Range, rangeLabel } from "../utils/period";
-import {
-  describe,
-  evaluateWidget,
-  formatted,
-  seriesLabels,
-} from "../utils/series";
+import { evaluateWidget, formatted, seriesLabels } from "../utils/series";
 
 const props = defineProps<{
   original?: Definition;
@@ -45,9 +40,9 @@ const presets = {
   全取引: preset("all", "none", "number"),
   "収入・支出比較": comparison(),
   差引収支: comparison("difference"),
-  食費内訳: preset("food", "account"),
+  食費の内訳: preset("food", "account"),
   貯蓄率: comparison("savings"),
-  月別支出: preset("expense"),
+  支出の月別推移: preset("expense"),
   資産残高: preset("assets", "month", "line"),
   純資産: preset("balance", "month", "line"),
   現預金の流れ: preset("cash"),
@@ -73,6 +68,12 @@ const options = computed(() => paths(props.rows));
 const result = computed(() =>
   evaluateWidget(props.rows, period.value, config.value, options.value),
 );
+const hideTotalLabel = computed(() => {
+  const total = result.value.totals[0];
+  if (result.value.totals.length !== 1 || !total) return false;
+  const name = title(config.value);
+  return name === total.label || name.startsWith(`${total.label} · `);
+});
 const key = ref(
   props.restoredDetail ? props.restoredDetail.drill : props.drillKey,
 );
@@ -98,12 +99,12 @@ const invalid = computed(() => {
   const labels = seriesLabels(config.value);
   for (const { scope: q, id } of config.value.lines) {
     if (q.min !== undefined && q.max !== undefined && q.min > q.max)
-      return `${labels.get(id)} の下限は上限以下にしてください。`;
+      return `${labels.get(id)}：金額の下限を上限以下にしてください。`;
     if (
       (Array.isArray(q.accounts) && !q.accounts.length) ||
       (isFlow(q.method) && q.accounts === "all")
     )
-      return `${labels.get(id)} の対象口座・勘定科目を選んでください。`;
+      return `${labels.get(id)}：${isFlow(q.method) ? "対象口座" : "勘定科目"}を選んでください。`;
   }
   return result.value.errors.join(" ");
 });
@@ -251,7 +252,7 @@ function openDetails() {
         <UModal
           v-model:open="addOpen"
           title="ダッシュボードに追加"
-          description="今の分析条件と表示形式でウィジェットを作成します。"
+          description="現在の分析でウィジェットを作ります。"
         >
           <UButton
             icon="i-lucide-plus"
@@ -275,22 +276,22 @@ function openDetails() {
                   :ui="{ base: 'h-10' }"
                 />
                 <span class="text-xs font-normal text-muted"
-                  >空欄の場合は分析条件から自動で命名します。</span
+                  >空欄なら自動で名前を付けます。</span
                 >
               </UFormField>
               <UFormField
-                label="追加先のダッシュボード"
+                label="追加先のタブ"
                 class="grid gap-1 text-sm font-medium"
               >
                 <USelect
                   v-model="draftBoard"
                   :items="boards.map((b) => ({ label: b.name, value: b.id }))"
-                  aria-label="追加先のダッシュボード"
+                  aria-label="追加先のタブ"
                   class="w-full min-h-10"
                 />
               </UFormField>
               <p v-if="periodChanged" class="text-sm text-warning">
-                追加時にすべてのタブの表示期間も変更します。
+                すべてのタブの期間も変更されます。
               </p>
               <div class="flex justify-end gap-2 pt-2">
                 <UButton
@@ -312,7 +313,7 @@ function openDetails() {
           </template>
         </UModal>
         <p v-if="!boards.length" class="text-xs text-muted">
-          ダッシュボードでタブを作成してください。
+          ダッシュボードにタブを追加してください。
         </p>
       </div>
     </div>
@@ -344,7 +345,7 @@ function openDetails() {
         >
       </div>
       <p v-if="periodChanged" class="mt-2 text-xs text-muted">
-        保存時にすべてのタブの表示期間も変更します。
+        すべてのタブの期間も変更されます。
       </p>
     </div>
     <div v-if="readOnly" class="flex flex-wrap gap-3 items-center">
@@ -354,18 +355,14 @@ function openDetails() {
         :aria-expanded="showFilters"
         @click="showFilters = !showFilters"
         >{{
-          showFilters ? "条件を閉じる" : "条件を開く"
+          showFilters ? "分析条件を閉じる" : "分析条件を開く"
         }}</UButton
       >
     </div>
-    <p v-if="!showFilters" class="break-words text-sm text-muted">
-      <span class="font-medium text-default">現在の条件：</span>
-      {{ describe(config, period, options) }}
-    </p>
     <p v-if="readOnly && showFilters" class="text-xs text-muted">
-      ここでの変更は詳細表示にのみ適用されます。
+      ここでの変更は保存されません。
     </p>
-    <section v-show="showFilters" aria-label="共通の分析条件" class="space-y-3">
+    <section v-show="showFilters" aria-label="分析条件" class="space-y-3">
       <div v-if="!readOnly" class="border-b border-default pb-2">
         <button
           type="button"
@@ -459,16 +456,14 @@ function openDetails() {
           >
         </template>
       </div>
-      <p class="text-xs text-muted">
-        {{ rangeLabel(period) }} ·
-        {{ result.mixed ? "単位別に表示" : result.unit }} ·
-        数値やグラフを選ぶと取引一覧を絞り込み
+      <p v-if="!showFilters" class="text-xs text-muted">
+        期間：{{ rangeLabel(period) }}
       </p>
       <div
         v-if="selected"
         class="flex flex-wrap items-center gap-2 rounded-lg bg-elevated px-3 py-2 text-sm"
       >
-        <span class="font-medium break-all">選択中　{{ selectionLabel }}</span>
+        <span class="font-medium break-all">{{ selectionLabel }}</span>
         <UButton
           size="sm"
           class="ml-auto"
@@ -485,6 +480,7 @@ function openDetails() {
         :result="result"
         :config="config"
         show-notes
+        :hide-total-label="hideTotalLabel"
         @drill="drill"
       />
       <details
@@ -494,7 +490,7 @@ function openDetails() {
         "
         class="text-xs text-muted"
       >
-        <summary class="cursor-pointer">選べない表示形式について</summary>
+        <summary class="cursor-pointer">選べない表示形式</summary>
         <p class="mt-2">
           {{
             [
@@ -511,7 +507,7 @@ function openDetails() {
         class="flex flex-wrap items-center justify-between gap-2 border-t border-default pt-3"
       >
         <p class="text-sm text-muted" aria-live="polite">
-          対象の取引 {{ detail.length.toLocaleString("ja-JP") }}件
+          {{ detail.length.toLocaleString("ja-JP") }}件の取引
         </p>
         <UButton
           icon="i-lucide-list"
@@ -524,7 +520,7 @@ function openDetails() {
         >
       </div>
     </section>
-    <section v-show="showFilters" aria-label="集計する勘定科目" class="pt-1">
+    <section v-show="showFilters" aria-label="集計項目" class="pt-1">
       <SeriesBuilder
         :key="revision"
         v-model="config"

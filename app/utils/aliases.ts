@@ -32,7 +32,7 @@ export function restoreAliases() {
     aliases.error = "";
   } catch {
     aliases.error =
-      "保存設定を読み込めません。全リセットで保存値の削除を試せます。";
+      "保存設定を読み込めません。「すべてリセット」で保存値の削除を試してください。";
   }
 }
 
@@ -53,7 +53,7 @@ export function persistAliases(save = aliases.saved) {
     aliases.error = "";
   } catch {
     aliases.error = save
-      ? "保存できません。変更はこの画面だけに反映されます。"
+      ? "保存できません。変更は再読み込みまで有効です。"
       : "保存値を削除できません。ブラウザのサイト設定をご確認ください。";
   }
 }

@@ -78,7 +78,7 @@ function toggle(id: number) {
       </button>
       <div v-if="expanded.includes(row.id)" class="pb-3">
         <div class="ml-3 border-l border-default pl-3 text-sm">
-          <p class="text-xs text-muted">仕訳全体（帳簿の符号）</p>
+          <p class="text-xs text-muted">仕訳（借方＋・貸方−）</p>
           <p
             v-for="(posting, i) in row.postings"
             :key="i"

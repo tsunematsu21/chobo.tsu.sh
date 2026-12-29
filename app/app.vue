@@ -20,7 +20,11 @@ const themeMenuOpen = ref(false);
 const themes = [
   { value: "light", label: "ライト", icon: "i-lucide-sun" },
   { value: "dark", label: "ダーク", icon: "i-lucide-moon" },
-  { value: "system", label: "システム設定に従う", icon: "i-lucide-monitor" },
+  {
+    value: "system",
+    label: "システム設定に合わせる",
+    icon: "i-lucide-monitor",
+  },
 ] as const;
 const selectedTheme = computed(
   () =>
@@ -191,7 +195,7 @@ function clearDisplay() {
 }
 function showDemo() {
   resetJournals();
-  setData(demoLedger(), "架空サンプル", true);
+  setData(demoLedger(), "サンプルデータ", true);
 }
 restoreAliases();
 function pathsFor(data: Transaction[]) {
@@ -388,9 +392,9 @@ function navigate(next: View) {
                 :loading="loading"
                 >{{
                   demo
-                    ? "架空データ"
+                    ? "サンプルデータ"
                     : active.length > 1
-                      ? "連結中"
+                      ? "連結表示"
                       : "ファイル"
                 }}</UButton
               >
@@ -408,11 +412,7 @@ function navigate(next: View) {
                     </p>
                     <div class="flex items-center gap-2 text-xs text-muted">
                       <span
-                        >表示中の取引
-                        {{ rows.length.toLocaleString("ja-JP") }} 件</span
-                      >
-                      <UBadge v-if="demo" color="warning" variant="subtle"
-                        >架空データ</UBadge
+                        >{{ rows.length.toLocaleString("ja-JP") }}件の取引</span
                       >
                     </div>
                   </div>
@@ -421,7 +421,7 @@ function navigate(next: View) {
                     role="status"
                     class="rounded-lg bg-muted p-3 text-sm"
                   >
-                    {{ skipped }} ファイルはすでに読み込み済みです。
+                    同じファイル{{ skipped }}件をスキップしました。
                   </p>
                   <JournalList
                     :journals="journals"
@@ -435,22 +435,19 @@ function navigate(next: View) {
                     v-if="chosen.length >= 2"
                     class="space-y-2 rounded-lg bg-muted p-3 text-xs leading-5"
                   >
-                    <p>
-                      全取引をそのまま集計します。帳簿の内容は hledger
-                      で確認してください。
-                    </p>
+                    <p>選んだファイルの取引をまとめて集計します。</p>
                     <JoinNotice v-model="confirmed" :notices="notices" />
                     <UButton size="sm" :disabled="!canJoin" @click="combine"
-                      >選択した {{ chosen.length }} 件を連結</UButton
+                      >{{ chosen.length }}件を連結</UButton
                     >
                     <p v-if="warning" role="alert" class="text-error">
                       {{
                         warning
-                      }} 表示は変更していません。単独で表示するか、hledgerで統合してください。
+                      }} 表示はそのままです。単独表示するか、hledgerで統合してください。
                     </p>
                   </div>
                   <p class="text-xs leading-5 text-muted">
-                    端末内だけで処理しています。再読み込みするとデータは消えます。
+                    帳簿をすべて閉じると、ダッシュボードの設定も消えます。
                   </p>
                   <div
                     class="flex flex-wrap gap-2 border-t border-default pt-3"
@@ -468,7 +465,7 @@ function navigate(next: View) {
                       color="neutral"
                       variant="outline"
                       @click="pick(true)"
-                      >ファイル変更</UButton
+                      >ファイルを変更</UButton
                     >
                     <UButton color="neutral" variant="ghost" @click="clear">{{
                       journals.length > 1 ? "すべて閉じる" : "ファイルを閉じる"
@@ -512,14 +509,13 @@ function navigate(next: View) {
         >
         <div v-if="!loaded" class="mx-auto max-w-2xl py-8 sm:py-14">
           <div class="mb-6 text-center">
-            <p class="mb-2 text-xs font-semibold tracking-widest text-primary">
-              PERSONAL FINANCE
-            </p>
-            <h2 class="text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h2
+              class="text-2xl font-semibold tracking-tight text-balance sm:text-4xl"
+            >
               お金の流れを、ひと目で。
             </h2>
             <p class="mt-3 text-sm leading-7 text-muted">
-              hledgerの帳簿から毎月の収支をダッシュボード、資産や取引を確認できます。
+              hledgerの帳簿をグラフに。気になる数字を、自由に並べてみましょう。
             </p>
           </div>
           <UCard>
@@ -530,9 +526,9 @@ function navigate(next: View) {
                 <UIcon name="i-lucide-file-json" class="size-7" />
               </div>
               <div>
-                <h3 class="text-lg font-semibold">取引JSONを読み込む</h3>
+                <h3 class="text-lg font-semibold">帳簿を読み込む</h3>
                 <p class="mt-1 text-sm text-muted">
-                  ファイルはアップロードされず、ブラウザ内だけで処理します。このサイトを開き直すとデータは消えます。
+                  帳簿は外部へ送信せず、ブラウザ内だけで処理します。再読み込みすると消えます。
                 </p>
               </div>
               <UButton
@@ -541,10 +537,10 @@ function navigate(next: View) {
                 icon="i-lucide-upload"
                 :loading="loading"
                 @click="pick()"
-                >JSONを選択（複数可）</UButton
+                >JSONを選ぶ（複数可）</UButton
               >
               <p class="text-xs text-muted">
-                複数選ぶと自動で連結します。読み込み後に単独表示もできます。
+                複数のファイルは自動で連結します。単独表示もできます。
               </p>
               <JournalList
                 :journals="journals"
@@ -565,7 +561,7 @@ function navigate(next: View) {
               </div>
               <div class="space-y-2 border-t border-default pt-4">
                 <p class="text-xs text-muted">
-                  ファイルがなくても画面を試せます。
+                  まずは架空の帳簿で、ちょっとお試し。
                 </p>
                 <UButton
                   size="lg"
@@ -573,7 +569,7 @@ function navigate(next: View) {
                   color="neutral"
                   type="button"
                   @click="showDemo"
-                  >架空のサンプルデータを試す</UButton
+                  >サンプルデータで試す</UButton
                 >
               </div>
             </div>
@@ -638,7 +634,7 @@ function navigate(next: View) {
           <footer
             class="border-t border-default pt-4 text-xs leading-5 text-muted"
           >
-            記録された円建て取引のみを集計しています。未記録の支出や資産評価額はわかりません。複数の支払・入金元がある取引は、該当する取引全体を表示します。データはブラウザの再読み込み、別ページへの移動、タブを閉じると消去されます。chobo内の画面切替では保持されます。
+            円建ての取引のみ集計します。再読み込みするかサイトを離れると、帳簿とダッシュボード設定は消えます。
           </footer>
         </div>
       </main>

@@ -31,7 +31,7 @@ function remove(index: number) {
   input.value?.focus();
 }
 const hint = computed(() =>
-  props.mode === "any" ? "いずれかの条件に一致" : "すべての条件に一致",
+  props.mode === "any" ? "いずれかの語句に一致" : "すべての語句に一致",
 );
 </script>
 
@@ -66,13 +66,9 @@ const hint = computed(() =>
       </button>
     </div>
     <p :id="`${id}-hint`" class="text-xs text-muted">
-      Enter または追加で確定 · {{ hint }}
+      Enterまたは「追加」で確定 · {{ hint }}
     </p>
-    <ul
-      v-if="terms.length"
-      class="flex flex-wrap gap-1.5"
-      aria-label="確定した検索条件"
-    >
+    <ul v-if="terms.length" class="flex flex-wrap gap-1.5" aria-label="検索語">
       <li
         v-for="(term, index) in terms"
         :key="term"
@@ -81,7 +77,7 @@ const hint = computed(() =>
         <span class="min-w-0 break-all">{{ term }}</span>
         <button
           type="button"
-          :aria-label="`${term} の検索条件を解除`"
+          :aria-label="`${term}の条件を解除`"
           class="grid min-h-9 min-w-9 shrink-0 place-items-center rounded-md text-primary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary"
           @click="remove(index)"
         >

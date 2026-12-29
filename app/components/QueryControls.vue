@@ -62,15 +62,15 @@ function bound(key: "min" | "max", event: Event) {
 <template>
   <div class="space-y-4 min-w-0">
     <div class="space-y-1" data-filter-field="accounts">
-      <p class="text-sm">{{ flow ? "入出金を測る口座" : "勘定科目" }}</p>
+      <p class="text-sm">{{ flow ? "対象口座" : "勘定科目" }}</p>
       <USelectMenu
         v-model="selection"
         :items="accounts"
         multiple
         value-key="value"
         :filter-fields="['label', 'description']"
-        :search-input="{ placeholder: '表示名・科目パスを検索' }"
-        aria-label="勘定科目"
+        :search-input="{ placeholder: '勘定科目を検索' }"
+        :aria-label="flow ? '対象口座' : '勘定科目'"
         :placeholder="flow ? '口座を選択' : 'すべての勘定科目'"
         class="w-full min-h-10"
       />
@@ -87,12 +87,8 @@ function bound(key: "min" | "max", event: Event) {
           {{ accountLabel(a) }} ×
         </button>
       </div>
-      <p class="text-xs text-muted">
-        {{
-          flow
-            ? "対象口座を選択してください。"
-            : "未選択はすべての勘定科目。子科目も含みます。"
-        }}
+      <p v-if="selection.length" class="text-xs text-muted">
+        下位の勘定科目も含みます。
       </p>
     </div>
     <UFormField
@@ -119,9 +115,7 @@ function bound(key: "min" | "max", event: Event) {
       </summary>
       <div class="mt-3 space-y-3">
         <p class="text-xs text-muted">
-          {{
-            flow ? "口座範囲の取引ごとの増減" : "仕訳行ごとの金額"
-          }}（絶対値・円）
+          {{ flow ? "取引ごとの口座増減" : "仕訳行の金額" }}（絶対値・円）
         </p>
         <div class="flex items-center gap-2" data-filter-field="minMax">
           <UInput
@@ -151,8 +145,8 @@ function bound(key: "min" | "max", event: Event) {
             :id="`memo-${lineId}`"
             v-model="query.terms"
             mode="all"
-            label="摘要にすべて含む"
-            placeholder="語句を追加"
+            label="摘要"
+            placeholder="検索語を入力"
           />
         </div>
         <div data-filter-field="sources" class="space-y-1">
@@ -167,17 +161,13 @@ function bound(key: "min" | "max", event: Event) {
             class="w-full min-h-10"
           />
           <p class="text-xs text-muted">
-            {{
-              filterOnly
-                ? "選んだ支払・入金元を含む取引を表示します。"
-                : "支払・入金元を含む取引から、上の対象科目だけを集計します。"
-            }}
+            選んだ支払・入金元を含む取引全体が対象です。
           </p>
         </div>
         <div data-filter-field="unclassified">
           <UCheckbox
             v-model="query.unclassified"
-            label="未分類の取引のみ"
+            label="未分類のみ"
             class="min-h-10 items-center"
           />
         </div>
@@ -192,16 +182,13 @@ function bound(key: "min" | "max", event: Event) {
         class="w-full min-h-10"
       />
       <p v-if="flow" class="text-xs text-muted">
-        選択科目の借方を入金、貸方を出金とし、対象内振替・期首残高を除外。出金のみの場合は支払額を正で表示します。
+        対象口座間の振替と期首残高を除外します。出金額は正で表示します。
       </p>
       <p v-else-if="query.method === 'count'" class="text-xs text-muted">
-        該当する仕訳が複数あっても取引ごとに1件。
+        仕訳が複数あっても1取引につき1件です。
       </p>
       <template v-else>
-        <UCheckbox
-          v-model="query.reverse"
-          label="符号を反転（収入・負債を正に）"
-        />
+        <UCheckbox v-model="query.reverse" label="符号を反転" />
         <p class="text-xs text-muted">
           {{
             query.reverse
@@ -209,8 +196,8 @@ function bound(key: "min" | "max", event: Event) {
               : "仕訳どおり借方が正、貸方が負"
           }}。{{
             query.method === "running"
-              ? "開始前も含め月末まで累積します。"
-              : "対象期間の仕訳行を合計します。"
+              ? "期間開始前も含め、各月末まで合計します。"
+              : "対象期間の仕訳を合計します。"
           }}
         </p>
       </template>

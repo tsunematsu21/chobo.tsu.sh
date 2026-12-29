@@ -1,6 +1,6 @@
 import { accountLabel, accountLabels, accountPaths } from "./account-label";
 import { isExpense, isIncome, isSource, type Transaction } from "./ledger";
-import { monthKeys, type Range, rangeLabel } from "./period";
+import { monthKeys, type Range } from "./period";
 import { matchesSearchTerms } from "./search";
 import { cashFlow, defaultCash, isOpening } from "./statements";
 
@@ -8,9 +8,9 @@ export const methods = {
   sum: "合計",
   count: "取引件数",
   running: "累積合計",
-  cash: "入出金差",
-  inflow: "入金のみ",
-  outflow: "出金のみ",
+  cash: "入出金差額",
+  inflow: "入金額",
+  outflow: "出金額",
 };
 export const groupOptions = {
   none: "なし",
@@ -39,9 +39,9 @@ export type Target =
   | "cash";
 export const subgroups = {
   none: "なし",
-  root: "科目区分（収入・支出など）",
+  root: "科目区分",
   category: "科目別（第2階層）",
-  account: "勘定科目・口座（全階層）",
+  account: "科目別（全階層）",
   merchant: "取引先別",
 };
 export type Subgroup = keyof typeof subgroups;
@@ -217,16 +217,16 @@ export function comparison(op?: "difference" | "savings") {
 }
 export function subgroupReason(q: Criteria, axis: Subgroup) {
   if (axis === "none") return "";
-  if (q.group !== "month") return "サブグループ化は月別のときに利用できます。";
+  if (q.group !== "month") return "月別でのみ利用できます。";
   if (axis === "merchant") return "";
   return groupReason(q, "account");
 }
 export function groupReason(q: Criteria, group: Criteria["group"]) {
   if (group !== "category" && group !== "account") return "";
   if (q.method === "count")
-    return "複数科目を含む取引の重複を防ぐため科目別は選べません。";
+    return "取引件数は科目別に集計できません（重複防止）。";
   if (isFlow(q.method))
-    return "対象口座をまとめて振替を除くため、科目別は選べません。";
+    return "入出金の集計では科目別を選べません（振替除外）。";
   return "";
 }
 type Point = { key: string; label: string; value: number | null };
@@ -234,18 +234,17 @@ export function chartReason(q: Criteria, chart: Chart, points: Point[]) {
   if (q.subgroup !== "none" && (chart === "line" || chart === "pie"))
     return "複数の項目は棒・表・数値で表示できます。";
   if (chart === "number") return "";
-  if (q.group === "none")
-    return "グループを選択するとグラフや表を表示できます。";
+  if (q.group === "none") return "グループ化するとグラフや表を表示できます。";
   if (chart === "line" && q.group !== "month")
-    return "折れ線は月別で利用できます。";
+    return "折れ線は月別でのみ利用できます。";
   if (chart === "pie") {
     if (q.method === "running" && q.group === "month")
-      return "各月末の残高は合算できません。";
+      return "月末残高は合算できません。";
     if (
       !points.some((p) => (p.value ?? 0) > 0) ||
       points.some((p) => (p.value ?? 0) < 0)
     )
-      return "構成比は負の値がなく合計が正のときに表示できます。";
+      return "構成比には0以上の値と正の合計が必要です。";
   }
   return "";
 }
@@ -505,28 +504,4 @@ export function runQuery(
     notes,
     details,
   };
-}
-export function conditionLabel(q: Criteria, range: Range, options: string[]) {
-  return [
-    rangeLabel(range),
-    methods[q.method],
-    groupOptions[q.group],
-    q.subgroup === "none" ? "" : subgroups[q.subgroup],
-    q.accounts === "all"
-      ? "すべての勘定科目"
-      : targets(q.accounts, options)
-          .map((a) => accountLabel(a))
-          .join("、") || "対象なし",
-    ...q.merchants,
-    ...q.terms,
-    q.min !== undefined ? `${q.min}円以上` : "",
-    q.max !== undefined ? `${q.max}円以下` : "",
-    q.reverse && (q.method === "sum" || q.method === "running")
-      ? "貸方を正"
-      : "",
-    ...q.sources.map((a) => accountLabel(a)),
-    q.unclassified ? "未分類" : "",
-  ]
-    .filter(Boolean)
-    .join(" / ");
 }

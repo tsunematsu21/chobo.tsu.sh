@@ -12,9 +12,7 @@ const emit = defineEmits<{
 <template>
   <div v-if="filters.length" class="space-y-2 border-b border-default pb-3">
     <div class="flex min-w-0 items-center justify-between gap-3">
-      <h4 class="text-sm font-medium text-muted">
-        適用中の条件 <span class="tabular-nums">({{ filters.length }})</span>
-      </h4>
+      <h4 class="text-sm font-medium text-muted">絞り込み中</h4>
       <UButton
         variant="ghost"
         color="neutral"
@@ -23,7 +21,7 @@ const emit = defineEmits<{
         >すべて解除</UButton
       >
     </div>
-    <ul class="flex flex-wrap gap-2" aria-label="適用中の絞り込み条件">
+    <ul class="flex flex-wrap gap-2" aria-label="絞り込み中の条件">
       <li
         v-for="filter in filters"
         :key="filter.field"

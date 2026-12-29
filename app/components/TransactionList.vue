@@ -170,7 +170,7 @@ function editFilter(field: FilterField) {
     >
       <div class="min-w-0 space-y-1">
         <p class="text-xs text-muted">
-          分析からの絞り込み · {{ rangeLabel(linked.period) }}
+          分析の絞り込み · {{ rangeLabel(linked.period) }}
         </p>
         <p class="font-medium break-words">
           {{ linked.label
@@ -290,7 +290,7 @@ function editFilter(field: FilterField) {
           >
             {{
               invalid
-                ? "取引明細"
+                ? "取引一覧"
                 : `${detail.length.toLocaleString("ja-JP")}件`
             }}
           </h3>
@@ -321,15 +321,13 @@ function editFilter(field: FilterField) {
           @reset="reset"
         />
         <p v-if="invalid" role="alert" class="text-sm text-warning">
-          金額の下限は上限以下にしてください。
+          金額の下限を上限以下にしてください。
         </p>
         <template v-else>
           <p v-if="linked" class="text-xs text-muted">
             {{ result.evidence(linked.drill) }}
           </p>
-          <p v-else class="text-xs text-muted">
-            <span v-if="period.all">全期間 · </span>仕訳全体の借方計
-          </p>
+          <p v-else-if="period.all" class="text-xs text-muted">全期間</p>
           <p
             v-if="
               linked?.definition.lines.some(
@@ -338,13 +336,17 @@ function editFilter(field: FilterField) {
             "
             class="text-xs text-muted"
           >
-            選択月末までの仕訳を、期間開始前も含めて表示します。
+            期間開始前も含め、選択月末までの取引を表示します。
           </p>
           <p v-if="!detail.length" class="py-8 text-center text-sm text-muted">
-            該当する取引がありません。
+            条件に合う取引はありません。
           </p>
           <template v-else>
-            <p class="text-xs text-muted tabular-nums" aria-live="polite">
+            <p
+              v-if="detail.length > pageSize"
+              class="text-xs text-muted tabular-nums"
+              aria-live="polite"
+            >
               {{ (start + 1).toLocaleString("ja-JP") }}〜{{
                 end.toLocaleString("ja-JP")
               }}件を表示

@@ -75,7 +75,7 @@ const subgroupDisabled = computed(
             />
             <p v-if="subgroupDisabled" class="text-xs text-muted">
               {{
-                blocked(config.group, "account") || "月別を選ぶと利用できます。"
+                blocked(config.group, "account") || "月別でのみ利用できます。"
               }}
             </p>
             <p

@@ -66,7 +66,7 @@ function toggle(id: string) {
 <template>
   <div class="space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h3 class="chobo-section-title">集計する勘定科目</h3>
+      <h3 class="chobo-section-title">集計項目</h3>
       <div class="flex flex-wrap gap-2">
         <UButton
           variant="outline"
@@ -80,7 +80,7 @@ function toggle(id: string) {
           icon="i-lucide-plus"
           color="neutral"
           :disabled="config.lines.length < 2"
-          title="勘定科目を2つ追加すると計算式を作れます。"
+          title="計算式には勘定科目が2つ以上必要です。"
           @click="addFormula"
           >計算式を追加</UButton
         >
@@ -91,7 +91,7 @@ function toggle(id: string) {
         <thead class="bg-muted text-muted text-xs">
           <tr>
             <th scope="col" class="p-3 font-medium">ID</th>
-            <th scope="col" class="p-3 font-medium">勘定科目 / 計算式</th>
+            <th scope="col" class="p-3 font-medium">勘定科目・計算式</th>
             <th scope="col" class="p-3 font-medium">表示名</th>
             <th scope="col" class="p-3 font-medium">集計方法</th>
             <th scope="col" class="p-3 font-medium">符号</th>
@@ -196,7 +196,7 @@ function toggle(id: string) {
                     :disabled="referenced(line.id)"
                     :title="
                       referenced(line.id)
-                        ? '参照している計算式を先に変更してください'
+                        ? 'この勘定科目を使う計算式を先に変更してください'
                         : '削除'
                     "
                     :aria-label="`${labels.get(line.id)}を削除`"
@@ -216,7 +216,7 @@ function toggle(id: string) {
               <td colspan="7" class="px-4 py-4">
                 <div class="max-w-3xl">
                   <h4 class="mb-3 font-medium text-muted text-xs">
-                    {{ labels.get(line.id) }} の絞り込み・集計条件
+                    {{ labels.get(line.id) }}の絞り込み条件
                   </h4>
                   <div class="mobile-fields space-y-3 mb-4">
                     <UFormField label="表示名（任意）">
@@ -256,7 +256,19 @@ function toggle(id: string) {
                     v-if="isFlow(line.scope.method)"
                     class="mt-3 text-xs text-muted"
                   >
-                    対象口座内の振替と期首残高を除外します。
+                    対象口座間の振替と期首残高は除外します。
+                  </p>
+                  <p
+                    v-else-if="line.scope.method === 'running'"
+                    class="mt-3 text-xs text-muted"
+                  >
+                    期間開始前も含め、終了月末（または各月末）まで累積します。
+                  </p>
+                  <p
+                    v-else-if="line.scope.method === 'count'"
+                    class="mt-3 text-xs text-muted"
+                  >
+                    仕訳が複数あっても1取引につき1件です。
                   </p>
                 </div>
               </td>
@@ -337,7 +349,7 @@ function toggle(id: string) {
             >
               <td colspan="7" class="px-4 py-4">
                 <h4 class="mb-2 font-medium text-muted text-xs">
-                  {{ labels.get(f.id) }} の計算式
+                  {{ labels.get(f.id) }}の計算式
                 </h4>
                 <div class="mobile-fields mb-3">
                   <UFormField label="表示名（任意）">

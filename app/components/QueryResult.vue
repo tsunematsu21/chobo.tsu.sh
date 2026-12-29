@@ -83,6 +83,11 @@ const step = computed(() =>
             totalSelected(total.key),
         }"
         :aria-pressed="drillable ? totalSelected(total.key) : undefined"
+        :aria-label="
+          drillable && hideTotalLabel
+            ? `${total.label} · ${total.reason || formatted(total.value, total.unit)}`
+            : undefined
+        "
         @click="drillable && emit('drill', { series: total.key })"
       >
         <span
@@ -112,7 +117,7 @@ const step = computed(() =>
       v-if="showNotes && result.notes.length"
       class="mt-3 text-xs text-muted"
     >
-      <summary class="cursor-pointer py-1">集計について</summary>
+      <summary class="cursor-pointer py-1">集計の注意点</summary>
       <ul class="list-disc pl-5 space-y-1">
         <li v-for="note in result.notes" :key="note">{{ note }}</li>
       </ul>

@@ -14,7 +14,7 @@ export async function readJournal(file: File, id: number): Promise<Journal> {
   const journal: Journal = { name: file.name, id, rows: [] };
   try {
     if (file.size > 50 * 1024 * 1024)
-      throw new Error("50 MB以下のJSONを選んでください。");
+      throw new Error("50MB以下のJSONを選んでください。");
     const bytes = await file.arrayBuffer();
     const text = new TextDecoder().decode(bytes);
     if (!text.trim()) throw new Error("空のファイルです。");
@@ -26,7 +26,7 @@ export async function readJournal(file: File, id: number): Promise<Journal> {
           : bytes,
       );
     journal.rows = rows;
-    if (!journal.rows.length) journal.error = "取引がありません。";
+    if (!journal.rows.length) journal.error = "帳簿に取引がありません。";
   } catch (e) {
     journal.error =
       e instanceof SyntaxError
@@ -60,13 +60,13 @@ export function joinWarnings(selected: Journal[]) {
         j.rows.some((row) => row.postings.some((p) => isOpening(p.account))),
       )
   )
-    warnings.push("後続ファイルに開始残高があります。");
+    warnings.push("後続ファイルに期首残高があります。");
   return warnings;
 }
 
 export function joinJournals(selected: Journal[]) {
   if (selected.length < 2 || selected.some((j) => !j.rows.length || j.error))
-    throw new Error("読込済みのファイルを2つ以上選択してください。");
+    throw new Error("読み込み済みのファイルを2つ以上選んでください。");
   const rows: Transaction[] = [];
   let absolute = 0;
   for (const journal of selected) {
