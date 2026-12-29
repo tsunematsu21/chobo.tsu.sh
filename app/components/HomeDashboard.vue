@@ -1,19 +1,28 @@
 <script setup lang="ts">
 import type { Widget } from "../composables/useDashboard";
+import { paths, title } from "../utils/explore";
 import type { Transaction } from "../utils/ledger";
-import { defaults, singleMonth } from "../utils/period";
-import { groups, metrics } from "../utils/query";
+import { defaults, type Range } from "../utils/period";
 
+const range = defineModel<Range>("range", { required: true });
+const dragging = ref<number>();
+const over = ref<number>();
+const options = computed(() => paths(props.rows));
+function drop(i: number) {
+  if (dragging.value !== undefined)
+    emit("move", dragging.value, i - dragging.value);
+  dragging.value = undefined;
+  over.value = undefined;
+}
 const props = defineProps<{
   widgets: Widget[];
   boards: { id: string; name: string }[];
   rows: Transaction[];
-  months: string[];
 }>();
 const board = defineModel<string>("board", { required: true });
-const month = defineModel<string>("month", { required: true });
 const emit = defineEmits<{
-  analyze: [widget?: Widget];
+  analyze: [widget?: Widget, key?: string];
+  duplicate: [index: number];
   move: [index: number, delta: number];
   remove: [index: number];
   addBoard: [name: string];
@@ -22,11 +31,6 @@ const emit = defineEmits<{
   reset: [];
 }>();
 const limits = computed(() => defaults(props.rows));
-function title({ display: { metric, group, chart } }: Widget) {
-  return chart === "number"
-    ? metrics[metric]
-    : `${metrics[metric]} · ${groups[group]}`;
-}
 const actions = {
   add: "タブを追加",
   rename: "タブ名を変更",
@@ -87,74 +91,52 @@ function confirm() {
       ?.focus(),
   );
 }
-const monthOpen = ref(false);
-const index = computed(() => props.months.indexOf(month.value));
-function move(offset: number) {
-  const next = props.months[index.value + offset];
-  if (next) month.value = next;
+
+function menu(widget: Widget, i: number) {
+  return [
+    [
+      {
+        label: "編集",
+        icon: "i-lucide-pencil",
+        onSelect: () => emit("analyze", widget),
+      },
+      {
+        label: "複製",
+        icon: "i-lucide-copy",
+        onSelect: () => emit("duplicate", i),
+      },
+    ],
+    [
+      {
+        label: "前へ移動",
+        disabled: i === 0,
+        onSelect: () => emit("move", i, -1),
+      },
+      {
+        label: "後ろへ移動",
+        disabled: i === props.widgets.length - 1,
+        onSelect: () => emit("move", i, 1),
+      },
+    ],
+    [
+      {
+        label: "削除",
+        icon: "i-lucide-trash-2",
+        onSelect: () => ask("remove", i),
+      },
+    ],
+  ];
 }
 </script>
 <template>
-  <section v-if="month" class="py-2" aria-label="ダッシュボード">
-    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 sm:pb-5">
-      <div>
-        <h2
-          class="text-xl sm:text-3xl font-semibold tracking-tight text-highlighted"
-        >
-          ダッシュボード
-        </h2>
-      </div>
-      <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <div class="flex items-center gap-1">
-          <UButton
-            icon="i-lucide-chevron-left"
-            aria-label="前の月"
-            color="neutral"
-            variant="ghost"
-            :disabled="index <= 0"
-            @click="move(-1)"
-          />
-          <UPopover
-            v-model:open="monthOpen"
-            :content="{ align: 'center', sideOffset: 6 }"
-          >
-            <UButton
-              :aria-label="`表示月 ${month}`"
-              trailing-icon="i-lucide-chevron-down"
-              color="neutral"
-              variant="outline"
-              class="min-h-11 text-base sm:text-lg font-semibold tabular-nums"
-              >{{ month.replace("-", "年") }}月</UButton
-            >
-            <template #content>
-              <div class="w-[min(19rem,calc(100vw-2rem))] p-3">
-                <MonthGrid
-                  :value="month"
-                  :months="months"
-                  label="表示月を選択"
-                  @select="
-                    month = $event;
-                    monthOpen = false;
-                  "
-                />
-              </div>
-            </template>
-          </UPopover>
-          <UButton
-            icon="i-lucide-chevron-right"
-            aria-label="次の月"
-            color="neutral"
-            variant="ghost"
-            :disabled="index >= months.length - 1"
-            @click="move(1)"
-          />
-        </div>
-
-        <p class="hidden lg:block text-xs leading-5 text-muted">
-          記録日<br class="hidden sm:block">
-          {{ rows[0]?.date }} ～ {{ rows.at(-1)?.date }}
-        </p>
-      </div>
+  <section v-if="rows.length" aria-label="ダッシュボード" class="py-2">
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+      <h2
+        class="text-xl sm:text-3xl font-semibold tracking-tight text-highlighted"
+      >
+        ダッシュボード
+      </h2>
+      <PeriodFilter v-model:range="range" :limits="limits" />
     </div>
     <div
       class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-default pb-3"
@@ -221,62 +203,46 @@ function move(offset: number) {
         v-for="(widget, i) in widgets"
         :key="widget.id"
         class="min-w-0 rounded-2xl border border-default bg-default p-5"
+        :class="{ 'ring-2 ring-primary': over === i }"
+        draggable="true"
+        @dragstart="
+          dragging = i;
+          $event.dataTransfer?.setData('text/plain', String(i));
+        "
+        @dragend="
+          dragging = undefined;
+          over = undefined;
+        "
+        @dragover.prevent="dragging !== undefined && (over = i)"
+        @drop.prevent="drop(i)"
       >
         <header
-          class="mb-4 flex items-center gap-1 border-b border-default pb-3"
+          class="flex items-center gap-2 mb-3 cursor-grab active:cursor-grabbing"
         >
-          <h3 class="mr-auto font-semibold text-highlighted">
+          <UIcon
+            name="i-lucide-grip-vertical"
+            class="text-muted size-4 shrink-0"
+          />
+          <h3 class="mr-auto font-semibold text-highlighted break-all">
             {{ title(widget) }}
           </h3>
-          <UButton
-            icon="i-lucide-chevron-left"
-            variant="ghost"
-            color="neutral"
-            size="sm"
-            :disabled="!i"
-            title="前へ"
-            :aria-label="`${title(widget)}を前へ`"
-            @click="emit('move', i, -1)"
-          />
-          <UButton
-            icon="i-lucide-chevron-right"
-            variant="ghost"
-            color="neutral"
-            size="sm"
-            :disabled="i === widgets.length - 1"
-            title="後ろへ"
-            :aria-label="`${title(widget)}を後ろへ`"
-            @click="emit('move', i, 1)"
-          />
-          <UButton
-            icon="i-lucide-pencil"
-            variant="ghost"
-            color="neutral"
-            :id="`edit-widget-${widget.id}`"
-            class="scroll-mt-36"
-            title="編集"
-            :aria-label="`${title(widget)}を編集`"
-            @click="emit('analyze', widget)"
-          />
-          <UButton
-            icon="i-lucide-x"
-            variant="ghost"
-            color="neutral"
-            title="削除"
-            :aria-label="`${title(widget)}を削除`"
-            @click="ask('remove', i)"
-          />
+          <UDropdownMenu :items="menu(widget, i)">
+            <UButton
+              :id="`edit-widget-${widget.id}`"
+              icon="i-lucide-ellipsis"
+              color="neutral"
+              variant="ghost"
+              :aria-label="`${title(widget)}のメニュー`"
+              class="scroll-mt-36"
+            />
+          </UDropdownMenu>
         </header>
         <SavedQuery
           :widget="widget"
           :rows="rows"
-          :range="
-            widget.followMonth
-              ? singleMonth(month)
-              : widget.query.range.all
-                ? limits.all
-                : widget.query.range
-          "
+          :options="options"
+          :range="range"
+          @drill="emit('analyze', widget, $event)"
         />
       </article>
     </div>

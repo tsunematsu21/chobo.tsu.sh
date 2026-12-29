@@ -1,16 +1,24 @@
 <script setup lang="ts">
-import type { analyze } from "../utils/analysis";
 import { compositionColor, compositionGradient } from "../utils/composition";
+import {
+  chartReason,
+  type Definition,
+  methods,
+  type runQuery,
+} from "../utils/explore";
 import { formatYen } from "../utils/ledger";
-import { canShare, type Display, groups, metrics } from "../utils/query";
 
 const props = defineProps<{
-  result: ReturnType<typeof analyze>;
-  display: Display;
-  embedded?: boolean;
+  result: ReturnType<typeof runQuery>;
+  config: Definition;
 }>();
+const emit = defineEmits<{ drill: [key?: string] }>();
+const reason = computed(() =>
+  chartReason(props.config.query, props.config.chart, props.result.points),
+);
+const chart = computed(() => (reason.value ? "number" : props.config.chart));
 const format = (n: number) =>
-  props.display.metric === "count" ? `${n}件` : formatYen(n);
+  props.config.query.method === "count" ? `${n}件` : formatYen(n);
 const scale = computed(() => {
   const values = props.result.points.map((p) => p.value ?? 0);
   const min = values.reduce((a, b) => Math.min(a, b), 0);
@@ -19,7 +27,7 @@ const scale = computed(() => {
   return { pos, zero: pos(0) };
 });
 const pie = computed(() =>
-  props.display.chart === "pie" && canShare(props.result.points)
+  chart.value === "pie"
     ? compositionGradient(
         props.result.points.map((p) => ({ amount: p.value ?? 0 })),
       )
@@ -40,141 +48,139 @@ const months = computed(() =>
 </script>
 <template>
   <div class="min-w-0 tabular-nums">
-    <div class="flex flex-wrap items-baseline justify-between gap-2">
-      <h3 v-if="!embedded" class="font-semibold">
-        {{ metrics[display.metric] }}
-        <span
-          v-if="display.chart !== 'number'"
-          class="text-xs font-normal text-muted"
-          >・{{ groups[display.group] }}</span
-        >
-      </h3>
-      <p
+    <button
+      type="button"
+      class="flex items-baseline flex-wrap gap-3 text-left hover:text-primary"
+      @click="emit('drill')"
+    >
+      <span class="text-sm text-muted">{{
+        config.query.method === "running"
+          ? "期末累計"
+          : methods[config.query.method]
+      }}</span>
+      <strong
         v-if="result.total !== null"
-        class="break-all text-2xl font-semibold tracking-tight text-highlighted"
-      >
-        <template v-if="display.metric === 'count'">{{
+        class="text-2xl tracking-tight break-all"
+        >{{
           format(result.total)
-        }}</template><AnimatedYen
-          v-else
-          :value="result.total"
-          :signed="display.metric === 'cash' || display.metric === 'net'"
-        />
-      </p>
-    </div>
-    <p v-for="note in result.notes" :key="note" class="mt-2 text-xs text-muted">
+        }}</strong
+      >
+      <span v-else class="text-sm">記録なし</span>
+      <UIcon name="i-lucide-arrow-down-right" class="size-4" />
+    </button>
+    <p v-if="reason" class="text-xs text-muted">{{ reason }}</p>
+    <p v-for="note in result.notes" :key="note" class="mt-1 text-xs text-muted">
       {{ note }}
     </p>
-    <p v-if="result.total === null" class="py-5 text-sm text-muted">
-      この指標に該当する記録がありません。
-    </p>
-    <template v-else>
-      <dl
-        v-if="display.chart === 'number' && result.parts.length"
-        class="mt-3 grid grid-cols-2 gap-3 text-sm"
+    <template v-if="chart !== 'number' && result.points.length">
+      <div
+        v-if="
+          config.query.group === 'month' &&
+          (chart === 'bar' || chart === 'line')
+        "
+        class="mt-3 overflow-x-auto"
       >
-        <div v-for="part in result.parts" :key="part.label">
-          <dt class="text-xs text-muted">{{ part.label }}</dt>
-          <dd class="break-all">{{ formatYen(part.value) }}</dd>
-        </div>
-      </dl>
-      <p v-if="display.metric !== 'count'" class="mt-1 text-xs text-muted">
-        集計対象 {{ result.count }}件
-      </p>
-      <template v-if="display.chart !== 'number'">
-        <div
-          v-if="display.group === 'month' && display.chart !== 'pie'"
-          class="mt-3 overflow-x-auto"
-        >
-          <div :style="{ minWidth: `${months.length * 84}px` }">
-            <svg
-              :viewBox="`0 0 ${months.length * 84} 120`"
-              preserveAspectRatio="none"
-              class="h-32 w-full text-primary"
-              aria-hidden="true"
-            >
-              <path
-                :d="`M0 ${110 - scale.zero} H${months.length * 84}`"
-                stroke="var(--ui-border-accented)"
-              />
-              <g v-for="m in months" :key="m.key">
-                <template v-if="m.y !== null">
-                  <template v-if="display.chart === 'line'">
-                    <line
-                      v-if="m.previous !== null"
-                      :x1="m.x - 84"
-                      :y1="m.previous"
-                      :x2="m.x"
-                      :y2="m.y"
-                      stroke="currentColor"
-                      stroke-width="2"
-                      vector-effect="non-scaling-stroke"
-                    />
-                    <circle :cx="m.x" :cy="m.y" r="3" fill="currentColor" />
-                  </template>
-                  <rect
-                    v-else
-                    :x="m.x - 15"
-                    :y="Math.min(m.y, 110 - scale.zero)"
-                    width="30"
-                    :height="Math.abs(m.y - 110 + scale.zero)"
-                    rx="3"
-                    fill="currentColor"
+        <div class="relative" :style="{ minWidth: `${months.length * 84}px` }">
+          <svg
+            :viewBox="`0 0 ${months.length * 84} 120`"
+            preserveAspectRatio="none"
+            class="h-32 w-full text-primary"
+            aria-hidden="true"
+          >
+            <path
+              :d="`M0 ${110 - scale.zero} H${months.length * 84}`"
+              stroke="var(--ui-border-accented)"
+            />
+            <g v-for="m in months" :key="m.key">
+              <template v-if="m.y !== null">
+                <template v-if="chart === 'line'">
+                  <line
+                    v-if="m.previous !== null"
+                    :x1="m.x - 84"
+                    :y1="m.previous"
+                    :x2="m.x"
+                    :y2="m.y"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    vector-effect="non-scaling-stroke"
                   />
+                  <circle :cx="m.x" :cy="m.y" r="3" fill="currentColor" />
                 </template>
-              </g>
-            </svg>
-            <dl class="flex text-center text-xs">
-              <div v-for="m in months" :key="m.key" class="min-w-0 flex-1 px-1">
-                <dt class="text-muted">{{ m.label }}</dt>
-                <dd class="mt-1 break-all font-medium">
-                  {{ m.value === null ? "記録なし" : format(m.value) }}
-                </dd>
-              </div>
-            </dl>
+                <rect
+                  v-else
+                  :x="m.x - 15"
+                  :y="Math.min(m.y, 110 - scale.zero)"
+                  width="30"
+                  :height="Math.abs(m.y - 110 + scale.zero)"
+                  rx="3"
+                  fill="currentColor"
+                />
+              </template>
+            </g>
+          </svg>
+
+          <div class="flex text-xs">
+            <button
+              type="button"
+              v-for="m in months"
+              :key="m.key"
+              :disabled="m.value === null"
+              class="relative flex-1 min-w-0 rounded-lg p-1 enabled:hover:bg-elevated enabled:before:absolute enabled:before:inset-x-0 enabled:before:bottom-full enabled:before:h-32 enabled:hover:before:bg-primary/5"
+              @click="emit('drill', m.key)"
+            >
+              <span class="text-muted">{{ m.label }}</span
+              ><span class="block mt-1 break-all font-medium">{{
+                m.value === null ? "記録なし" : format(m.value)
+              }}</span>
+            </button>
           </div>
         </div>
-        <template v-else>
-          <div
-            v-if="pie"
-            class="mx-auto my-4 size-32 rounded-full"
-            :style="{ background: pie }"
-            aria-hidden="true"
-          />
-          <p v-else-if="display.chart === 'pie'" class="my-2 text-xs">
-            負値または合計ゼロを含むため金額のみ表示します。
-          </p>
-          <dl class="mt-4 max-h-72 space-y-3 overflow-auto text-sm">
-            <div v-for="(item, index) in result.points" :key="item.key">
-              <div class="flex items-baseline justify-between gap-3">
-                <dt class="min-w-0 break-all">
-                  <span
-                    v-if="pie"
-                    class="mr-2 inline-block size-2.5 rounded-sm"
-                    :style="{ background: compositionColor(index) }"
-                  />{{ item.label }}
-                </dt>
-                <dd class="shrink-0 font-medium">
-                  {{ item.value === null ? "記録なし" : format(item.value) }}
-                </dd>
-              </div>
-              <div
-                v-if="display.chart === 'bar' && item.value !== null"
-                aria-hidden="true"
-                class="relative mt-1 h-1.5 rounded-full bg-accented"
-              >
-                <div
-                  class="absolute h-full rounded-full bg-primary"
-                  :style="{
-                    left: `${Math.min(scale.zero, scale.pos(item.value))}%`,
-                    width: `${Math.abs(scale.pos(item.value) - scale.zero)}%`,
-                  }"
-                />
-              </div>
+      </div>
+      <template v-else>
+        <div
+          v-if="pie"
+          class="mx-auto my-4 size-32 rounded-full"
+          :style="{ background: pie }"
+          aria-hidden="true"
+        />
+
+        <div class="mt-3 max-h-72 overflow-y-auto">
+          <button
+            v-for="(item, index) in result.points"
+            :key="item.key"
+            type="button"
+            :disabled="item.value === null"
+            class="block w-full rounded-lg p-2 text-left text-sm enabled:hover:bg-elevated"
+            @click="emit('drill', item.key)"
+          >
+            <div class="flex items-baseline justify-between gap-3">
+              <span class="min-w-0 break-all">
+                <span
+                  v-if="pie"
+                  class="mr-2 inline-block size-2.5 rounded-sm"
+                  :style="{ background: compositionColor(index) }"
+                />{{ item.label }}
+              </span>
+              <span class="shrink-0 font-medium">
+                {{ item.value === null ? "記録なし" : format(item.value) }}
+              </span>
             </div>
-          </dl>
-        </template>
-      </template>
-    </template>
+            <div
+              v-if="chart === 'bar' && item.value !== null"
+              aria-hidden="true"
+              class="relative mt-1 h-1.5 rounded-full bg-accented"
+            >
+              <div
+                class="absolute h-full rounded-full bg-primary"
+                :style="{
+                  left: `${Math.min(scale.zero, scale.pos(item.value))}%`,
+                  width: `${Math.abs(scale.pos(item.value) - scale.zero)}%`,
+                }"
+              />
+            </div>
+          </button>
+        </div>
+      </template></template
+    >
   </div>
 </template>

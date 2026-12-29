@@ -1,0 +1,349 @@
+import { accountLabel, accountLabels, accountPaths } from "./account-label";
+import { isExpense, isIncome, isSource, type Transaction } from "./ledger";
+import { monthKeys, type Range } from "./period";
+import { matchesSearchTerms } from "./search";
+import { cashFlow, defaultCash, isOpening } from "./statements";
+
+export const methods = {
+  sum: "合計",
+  count: "取引件数",
+  running: "累積合計",
+  cash: "入出金差",
+  inflow: "入金のみ",
+  outflow: "出金のみ",
+};
+export const groupOptions = {
+  none: "なし",
+  month: "月別",
+  category: "科目別（第2階層）",
+  account: "科目別（全階層）",
+  merchant: "取引先別",
+};
+export const chartOptions = {
+  bar: "棒",
+  line: "折れ線",
+  pie: "構成比",
+  table: "表",
+  number: "数値",
+};
+export type Chart = keyof typeof chartOptions;
+type Target =
+  | "food"
+  | "expense"
+  | "income"
+  | "net"
+  | "assets"
+  | "liabilities"
+  | "balance"
+  | "cash";
+export type Criteria = {
+  accounts: Target | string[];
+  merchants: string[];
+  min?: number;
+  max?: number;
+  terms: string[];
+  sources: string[];
+  unclassified: boolean;
+  reverse: boolean;
+  method: keyof typeof methods;
+  group: keyof typeof groupOptions;
+};
+export type Definition = { query: Criteria; chart: Chart; name: string };
+export function preset(
+  target: Target,
+  group: Criteria["group"] = "month",
+  chart: Chart = "bar",
+): Definition {
+  const method =
+    target === "cash"
+      ? "cash"
+      : ["assets", "liabilities", "balance"].includes(target)
+        ? "running"
+        : "sum";
+  return {
+    query: {
+      accounts: target,
+      method,
+      group,
+      reverse: ["net", "income", "liabilities"].includes(target),
+      merchants: [],
+      sources: [],
+      terms: [],
+      unclassified: false,
+    },
+    chart,
+    name: "",
+  };
+}
+export function copyDefinition({ query, chart, name }: Definition): Definition {
+  return {
+    name,
+    chart,
+    query: {
+      ...query,
+      accounts: Array.isArray(query.accounts)
+        ? [...query.accounts]
+        : query.accounts,
+      merchants: [...query.merchants],
+      sources: [...query.sources],
+      terms: [...query.terms],
+    },
+  };
+}
+export function paths(rows: Transaction[]) {
+  return [
+    ...accountPaths(rows.flatMap((t) => t.postings.map((p) => p.account))),
+  ].sort();
+}
+export function targets(accounts: Criteria["accounts"], options: string[]) {
+  if (Array.isArray(accounts)) return accounts;
+  return options.filter((path) => {
+    const depth = path.split(":").length;
+    if (accounts === "food")
+      return (
+        depth === 2 && isExpense(path) && path.toLowerCase().endsWith(":food")
+      );
+    if (accounts === "cash") return depth === 2 && defaultCash(path);
+    if (depth !== 1) return false;
+    switch (accounts) {
+      case "income":
+        return isIncome(path);
+      case "expense":
+        return isExpense(path);
+      case "net":
+        return isIncome(path) || isExpense(path);
+      case "assets":
+        return /^assets?$/i.test(path);
+      case "liabilities":
+        return /^liabilit(y|ies)$/i.test(path);
+      case "balance":
+        return isSource(path);
+      default:
+        return false;
+    }
+  });
+}
+export const isFlow = (method: Criteria["method"]) =>
+  method === "cash" || method === "inflow" || method === "outflow";
+export function groupReason(q: Criteria, group: Criteria["group"]) {
+  if (group !== "category" && group !== "account") return "";
+  if (q.method === "count")
+    return "複数科目を含む取引の重複を防ぐため科目別は選べません。";
+  if (isFlow(q.method))
+    return "対象口座をまとめて振替を除くため、科目別は選べません。";
+  return "";
+}
+type Point = { key: string; label: string; value: number | null };
+export function chartReason(q: Criteria, chart: Chart, points: Point[]) {
+  if (chart === "number") return "";
+  if (q.group === "none")
+    return "グループを選択するとグラフや表を表示できます。";
+  if (chart === "line" && q.group !== "month")
+    return "折れ線は月別で利用できます。";
+  if (chart === "pie") {
+    if (q.method === "running" && q.group === "month")
+      return "各月末の残高は合算できません。";
+    if (
+      !points.some((p) => (p.value ?? 0) > 0) ||
+      points.some((p) => (p.value ?? 0) < 0)
+    )
+      return "構成比は負の値がなく合計が正のときに表示できます。";
+  }
+  return "";
+}
+const names = {
+  food: "食費",
+  expense: "支出",
+  income: "収入",
+  net: "差引収支",
+  assets: "資産",
+  liabilities: "負債",
+  balance: "純資産",
+  cash: "現預金",
+};
+export function title({ name, query: q }: Definition) {
+  if (name.trim()) return name.trim();
+  let target = Array.isArray(q.accounts)
+    ? q.accounts.map((a) => accountLabel(a)).join("・") || "対象なし"
+    : names[q.accounts];
+  if (q.accounts === "net" && (!q.reverse || q.method !== "sum"))
+    target = "収入・支出";
+  if (q.accounts === "balance" && (q.reverse || q.method !== "running"))
+    target = "資産・負債";
+  return [
+    target,
+    q.method === "sum" ? "" : methods[q.method],
+    q.group === "none" ? "" : groupOptions[q.group],
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+type Entry = { row: Transaction; amount: number; account: string };
+function matchesPath(account: string, selection: Set<string>) {
+  let path = account;
+  while (path) {
+    if (selection.has(path)) return true;
+    const end = path.lastIndexOf(":");
+    if (end < 0) return false;
+    path = path.slice(0, end);
+  }
+  return false;
+}
+export function runQuery(
+  rows: Transaction[],
+  range: Range,
+  q: Criteria,
+  options = paths(rows),
+) {
+  const running = q.method === "running";
+  const flow = isFlow(q.method);
+  const selected = new Set(targets(q.accounts, options));
+  const merchants = new Set(q.merchants);
+  const sources = new Set(q.sources);
+  const notes: string[] = [];
+  const accepts = (n: number) =>
+    (q.min === undefined || Math.abs(n) >= q.min) &&
+    (q.max === undefined || Math.abs(n) <= q.max);
+  const base = rows.filter((t) => {
+    const month = t.date.slice(0, 7);
+    return (
+      month <= range.end &&
+      (running || month >= range.start) &&
+      (!merchants.size || merchants.has(t.merchant)) &&
+      (!sources.size || t.sources.some((a) => sources.has(a))) &&
+      (!q.unclassified || t.uncategorized) &&
+      (!q.terms.length || matchesSearchTerms(t.description, q.terms, "all"))
+    );
+  });
+  const entries: Entry[] = [];
+  if (flow) {
+    // Classify the complete transaction before applying amount bounds to its net movement.
+    const scope = options.filter((path) => matchesPath(path, selected));
+    const cf = cashFlow(base, scope);
+    const ids = new Set(
+      (q.method === "inflow"
+        ? cf.inflows
+        : q.method === "outflow"
+          ? cf.outflows
+          : [...cf.inflows, ...cf.outflows]
+      ).flatMap((a) => a.ids),
+    );
+    if (q.method === "cash") {
+      for (const id of cf.transfers.ids) ids.add(id);
+      for (const id of cf.zero.ids) ids.add(id);
+    }
+    for (const row of base) {
+      if (!ids.has(row.id)) continue;
+      const delta = row.postings.reduce(
+        (sum, p) => sum + (matchesPath(p.account, selected) ? p.amount : 0),
+        0,
+      );
+      if (accepts(delta))
+        entries.push({
+          row,
+          account: "",
+          amount: q.method === "outflow" ? -delta : delta,
+        });
+    }
+    if (cf.opening.ids.length) notes.push("期首残高を除外");
+    if (cf.mixed.ids.length) notes.push("期首残高と分離できない取引を除外");
+    if (cf.transfers.ids.length) notes.push("対象内振替は増減ゼロ");
+  } else {
+    for (const row of base) {
+      let counted = false;
+      for (const p of row.postings) {
+        if (!matchesPath(p.account, selected) || !accepts(p.amount)) continue;
+        entries.push({
+          row,
+          account: p.account,
+          amount:
+            q.method === "count"
+              ? Number(!counted)
+              : q.reverse
+                ? -p.amount
+                : p.amount,
+        });
+        counted = true;
+      }
+    }
+    if (
+      running &&
+      !base.some((t) => t.postings.some((p) => isOpening(p.account)))
+    )
+      notes.push("期首残高の仕訳を確認できません。");
+  }
+  const keyOf = ({ row, account }: Entry) => {
+    switch (q.group) {
+      case "none":
+        return "";
+      case "month":
+        return row.date.slice(0, 7);
+      case "merchant":
+        return row.merchant;
+      case "account":
+        return account;
+      case "category":
+        return account.split(":").slice(0, 2).join(":");
+    }
+  };
+  const sums = new Map<string, number>();
+  const labels = new Map<string, string>();
+  let total = 0,
+    carry: number | null = null;
+  for (const e of entries) {
+    total += e.amount;
+    const key = keyOf(e);
+    if (running && q.group === "month" && key < range.start) {
+      carry = (carry ?? 0) + e.amount;
+      continue;
+    }
+    sums.set(key, (sums.get(key) ?? 0) + e.amount);
+    if (q.group === "merchant" && !labels.has(key))
+      labels.set(key, e.row.description);
+  }
+  const label = accountLabels(sums.keys());
+  const points: Point[] =
+    q.group === "none"
+      ? []
+      : q.group === "month"
+        ? monthKeys(range).map((key) => {
+            const value = sums.get(key) ?? null;
+            if (running && value !== null) carry = (carry ?? 0) + value;
+            return { key, label: key, value: running ? carry : value };
+          })
+        : [...sums]
+            .sort((a, b) => b[1] - a[1])
+            .map(([key, value]) => ({
+              key,
+              label: labels.get(key) || label(key) || "名称なし",
+              value,
+            }));
+  function details(key?: string) {
+    const grouped = new Map<
+      number,
+      { row: Transaction; amount: number; accounts: Set<string> }
+    >();
+    for (const entry of entries) {
+      if (
+        key !== undefined &&
+        (running && q.group === "month"
+          ? keyOf(entry) > key
+          : keyOf(entry) !== key)
+      )
+        continue;
+      const item = grouped.get(entry.row.id) ?? {
+        row: entry.row,
+        amount: 0,
+        accounts: new Set<string>(),
+      };
+      item.amount += entry.amount;
+      if (entry.account) item.accounts.add(entry.account);
+      else
+        for (const p of entry.row.postings)
+          if (matchesPath(p.account, selected)) item.accounts.add(p.account);
+      grouped.set(entry.row.id, item);
+    }
+    return [...grouped.values()].reverse();
+  }
+  return { total: entries.length ? total : null, points, notes, details };
+}

@@ -1,52 +1,46 @@
 <script setup lang="ts">
-import type { Analysis } from "../composables/useDashboard";
-import { accountLabels } from "../utils/account-label";
-import { analyze, isBalance, isCash } from "../utils/analysis";
-import { type Transaction, transactionCategoryOptions } from "../utils/ledger";
+import type { Widget } from "../composables/useDashboard";
+import { accountLabel } from "../utils/account-label";
+import { runQuery, targets } from "../utils/explore";
+import type { Transaction } from "../utils/ledger";
 import { type Range, rangeLabel } from "../utils/period";
 
 const props = defineProps<{
+  widget: Widget;
   rows: Transaction[];
-  widget: Analysis;
+  options: string[];
   range: Range;
 }>();
-const query = computed(() => ({ ...props.widget.query, range: props.range }));
+const emit = defineEmits<{ drill: [key?: string] }>();
 const result = computed(() =>
-  analyze(props.rows, query.value, props.widget.display),
+  runQuery(props.rows, props.range, props.widget.query, props.options),
 );
-const conditions = computed(() => {
-  const q = query.value;
-  if (isBalance(props.widget.display.metric)) return "月末までの累計";
-  if (isCash(props.widget.display.metric))
-    return q.sources === null
-      ? "現金・預金"
-      : q.sources.map(accountLabels(q.sources)).join("、") || "対象口座なし";
-  const categories = new Map(
-    transactionCategoryOptions(props.rows).map((c) => [c.key, c.label]),
-  );
-  const label = accountLabels(q.sources ?? []);
-  return (
-    [
-      q.flow === "expense" ? "支出のみ" : q.flow === "income" ? "収入のみ" : "",
-      q.categories?.map((k) => categories.get(k) ?? k).join("、") ?? "",
-      q.sources?.map(label).join("、") ?? "",
-      q.merchant ? `取引先：${q.merchant}` : "",
-      ...q.terms.map((term) => `検索：${term}`),
-      q.unclassified ? "未分類のみ" : "",
-    ]
-      .filter(Boolean)
-      .join(" / ") || "絞り込みなし"
-  );
+const summary = computed(() => {
+  const q = props.widget.query;
+  return [
+    rangeLabel(props.range),
+    targets(q.accounts, props.options)
+      .map((a) => accountLabel(a))
+      .join("、") || "対象なし",
+    ...q.merchants,
+    ...q.terms,
+    q.min !== undefined ? `${q.min}円以上` : "",
+    q.max !== undefined ? `${q.max}円以下` : "",
+    q.reverse && (q.method === "sum" || q.method === "running")
+      ? "貸方を正"
+      : "",
+    ...q.sources.map((a) => accountLabel(a)),
+    q.unclassified ? "未分類" : "",
+  ]
+    .filter(Boolean)
+    .join(" / ");
 });
 </script>
 <template>
-  <div>
-    <p class="mb-3 break-all text-xs leading-relaxed text-muted">
-      {{ widget.followMonth ? "表示月 · " : "" }}{{
-        range.all ? "全期間 · " : ""
-      }}{{ rangeLabel({ ...range, all: false }) }} ·
-      {{ conditions }}
-    </p>
-    <QueryResult embedded :result="result" :display="widget.display" />
-  </div>
+  <p class="mb-3 text-xs text-muted break-all leading-relaxed">{{ summary }}</p>
+  <QueryResult
+    :config="widget"
+    :result="result"
+    @drill="emit('drill', $event)"
+  />
 </template>

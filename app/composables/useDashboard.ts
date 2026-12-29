@@ -1,12 +1,10 @@
 import { computed, ref } from "vue";
-import type { Display, Query } from "../utils/query";
-
-export type Analysis = {
-  query: Query;
-  display: Display;
-  followMonth: boolean;
-};
-export type Widget = Analysis & { id: number };
+import {
+  copyDefinition,
+  type Definition,
+  preset as definition,
+} from "../utils/explore";
+export type Widget = Definition & { id: number };
 type Board = { id: string; name: string; widgets: Widget[] };
 
 export function useDashboard() {
@@ -14,24 +12,16 @@ export function useDashboard() {
   const activeBoard = ref("all");
   const editingId = ref<number>();
   function preset(
-    metric: Display["metric"],
-    group: Display["group"] = "month",
-    chart: Display["chart"] = "number",
+    target: Parameters<typeof definition>[0],
+    group: Definition["query"]["group"] = "none",
+    chart: Definition["chart"] = "number",
   ): Widget {
-    return {
-      id: ++serial,
-      display: { metric, group, chart },
-      followMonth: chart === "number" || group !== "month",
-      query: {
-        range: { start: "", end: "", all: true },
-        sources: null,
-        categories: null,
-        flow: metric === "income" || metric === "expense" ? metric : "all",
-        merchant: "",
-        terms: [],
-        unclassified: false,
-      },
-    };
+    return { ...definition(target, group, chart), id: ++serial };
+  }
+  function movement(method: "inflow" | "outflow") {
+    const item = preset("cash", "month", "bar");
+    item.query.method = method;
+    return item;
   }
   function initialBoards(): Board[] {
     return [
@@ -69,11 +59,7 @@ export function useDashboard() {
       {
         id: "cash",
         name: "資金の流れ",
-        widgets: [
-          preset("cash"),
-          preset("inflow", "account", "bar"),
-          preset("outflow", "account", "bar"),
-        ],
+        widgets: [preset("cash"), movement("inflow"), movement("outflow")],
       },
     ];
   }
@@ -115,15 +101,23 @@ export function useDashboard() {
     const [item] = widgets.value.splice(index, 1);
     if (item) widgets.value.splice(target, 0, item);
   }
-  function save(config: Analysis) {
+  function duplicate(index: number) {
+    const source = widgets.value[index];
+    if (source)
+      widgets.value.splice(index + 1, 0, {
+        ...copyDefinition(source),
+        id: ++serial,
+      });
+  }
+  function save(config: Definition) {
     if (!current.value) return;
     const index = widgets.value.findIndex(
       (item) => item.id === editingId.value,
     );
     if (editingId.value === undefined)
-      widgets.value.unshift({ ...config, id: ++serial });
+      widgets.value.unshift({ ...copyDefinition(config), id: ++serial });
     else if (index >= 0)
-      widgets.value[index] = { ...config, id: editingId.value };
+      widgets.value[index] = { ...copyDefinition(config), id: editingId.value };
     editingId.value = undefined;
   }
   return {
@@ -137,6 +131,7 @@ export function useDashboard() {
     deleteBoard,
     remove,
     move,
+    duplicate,
     save,
   };
 }

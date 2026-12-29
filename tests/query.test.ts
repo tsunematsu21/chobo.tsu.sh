@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { useDashboard } from "../app/composables/useDashboard";
 import { analyze, validGroup } from "../app/utils/analysis";
 import { demoLedger } from "../app/utils/demo";
+import { chartReason, preset, runQuery } from "../app/utils/explore";
 import { parseLedger, totals } from "../app/utils/ledger";
 import { defaults, singleMonth } from "../app/utils/period";
 import {
@@ -109,23 +110,15 @@ it("keeps unrecorded months separate from zero and recalculates saved conditions
 });
 it("edits definitions in place, reorders by id and resets the dashboard", () => {
   const board = useDashboard();
-  board.save({
-    query: { ...all, range: singleMonth("2026-03") },
-    display: bars,
-    followMonth: false,
-  });
+  board.save(preset("expense"));
   const id = board.widgets.value[0]?.id;
   board.move(0, 1);
   board.editingId.value = id;
-  board.save({
-    query: all,
-    display: { ...bars, chart: "line" },
-    followMonth: false,
-  });
+  board.save(preset("expense", "month", "line"));
   expect(board.widgets.value).toHaveLength(6);
   expect(board.widgets.value[1]).toMatchObject({
     id,
-    display: { chart: "line" },
+    chart: "line",
   });
   expect(board.widgets.value[1]).not.toHaveProperty("total");
   board.reset();
@@ -134,22 +127,14 @@ it("edits definitions in place, reorders by id and resets the dashboard", () => 
 it("isolates widget edits between presets and restores all tabs on reset", () => {
   const board = useDashboard();
   const kinds = () =>
-    board.widgets.value.map((widget) => widget.display.metric);
+    board.widgets.value.map((widget) => widget.query.accounts);
   const original = kinds();
   board.activeBoard.value = "assets";
   const assets = ["balance", "assets", "liabilities"];
   expect(kinds()).toEqual(assets);
   board.editingId.value = board.widgets.value[0]?.id;
-  board.save({
-    query: all,
-    display: { ...bars, metric: "cash" },
-    followMonth: true,
-  });
-  board.save({
-    query: all,
-    display: { ...bars, metric: "net" },
-    followMonth: true,
-  });
+  board.save(preset("cash"));
+  board.save(preset("net"));
   board.move(0, 1);
   board.remove(2);
   board.activeBoard.value = "all";
@@ -174,7 +159,7 @@ it("selects a neighbor when deleting tabs and recovers from an empty layout", ()
   for (let i = 0; i < 3; i++) board.deleteBoard();
   expect(board.activeBoard.value).toBe("");
   board.addBoard("新規");
-  board.save({ query: all, display: bars, followMonth: false });
+  board.save(preset("expense"));
   expect(board.widgets.value).toHaveLength(1);
   board.reset();
   expect(board.boards.value.map((b) => b.name)).toEqual([
@@ -224,4 +209,97 @@ it("excludes opening amounts, separates transfers from missing activity and scop
   expect(
     analyze(demo, { ...all, range: singleMonth("2026-03") }, cash).total,
   ).toBe(173900);
+});
+it("matches statement totals for preset scopes, including refunds, openings and transfers", () => {
+  const march = singleMonth("2026-03");
+  for (const [target, amount] of [
+    ["net", 178100],
+    ["food", 11400],
+    ["income", 292000],
+    ["expense", 113900],
+    ["assets", 1378200],
+    ["liabilities", 120500],
+    ["balance", 1257700],
+    ["cash", 173900],
+  ] as const) {
+    const report = runQuery(demo, march, preset(target).query);
+    expect(report.total, target).toBe(amount);
+    expect(report.details().reduce((sum, d) => sum + d.amount, 0)).toBe(amount);
+  }
+  const cash = preset("cash").query;
+  expect(runQuery(demo, singleMonth("2025-12"), cash).total).toBe(270000);
+  const transfer = demo.filter((t) => t.date === "2026-01-22");
+  expect(
+    runQuery(transfer, all.range, cash).points.map((p) => p.value),
+  ).toEqual([null, 0, null, null]);
+  expect(
+    runQuery(transfer, all.range, { ...cash, accounts: ["assets:cash"] }).total,
+  ).toBe(20000);
+});
+it("unions nested paths, matches exact amounts and counts transactions once", () => {
+  const q = {
+    ...preset("expense", "category").query,
+    accounts: ["expenses:food", "expenses:food:one"],
+  };
+  const direct = split.map((t) => ({
+    ...t,
+    postings: [...t.postings, { account: "expenses:food", amount: -10 }],
+  }));
+  const report = runQuery(direct, all.range, q);
+  expect(report.total).toBe(90);
+  expect(report.details("expenses:food")[0]?.amount).toBe(90);
+  expect(
+    runQuery(direct, all.range, { ...q, min: 30, max: 30, merchants: ["cafe"] })
+      .total,
+  ).toBe(30);
+  expect(
+    runQuery(direct, all.range, { ...q, group: "month", method: "count" })
+      .total,
+  ).toBe(1);
+  expect(
+    runQuery(direct, all.range, { ...q, accounts: ["expenses:foo"] }).total,
+  ).toBeNull();
+});
+it("uses earlier matching postings in a custom running balance and its drilldown", () => {
+  const q = { ...preset("assets").query, accounts: ["assets:bank:demo"] };
+  const report = runQuery(demo, { start: "2026-02", end: "2026-04" }, q);
+  for (const point of report.points) {
+    const expected = demo
+      .filter((t) => t.date.slice(0, 7) <= point.key)
+      .flatMap((t) => t.postings)
+      .filter((p) => p.account === "assets:bank:demo")
+      .reduce((sum, p) => sum + p.amount, 0);
+    expect(point.value).toBe(expected);
+    expect(
+      report.details(point.key).reduce((sum, d) => sum + d.amount, 0),
+    ).toBe(expected);
+  }
+  expect(chartReason(q, "pie", report.points)).toBeTruthy();
+});
+it("duplicates definitions without sharing editable conditions", () => {
+  const d = useDashboard();
+  const config = preset("food");
+  config.query.accounts = ["expenses:food"];
+  d.save(config);
+  d.duplicate(0);
+  const [first, copy] = d.widgets.value;
+  expect(copy?.id).not.toBe(first?.id);
+  if (copy && Array.isArray(copy.query.accounts))
+    copy.query.accounts.push("assets");
+  expect(first?.query.accounts).toEqual(["expenses:food"]);
+});
+it("keeps merchant and source unions independent of the selected posting scope", () => {
+  const criteria = {
+    ...preset("food").query,
+    merchants: ["cafe", "shop"],
+    sources: ["assets:cash", "assets:bank"],
+    terms: ["CAFE"],
+  };
+  expect(runQuery(split, all.range, criteria).total).toBe(100);
+  expect(
+    runQuery(split, all.range, { ...criteria, merchants: ["unknown"] }).total,
+  ).toBeNull();
+  const report = runQuery(split, all.range, { ...criteria, method: "count" });
+  expect(report.total).toBe(1);
+  expect(report.details()[0]?.accounts.size).toBe(2);
 });
