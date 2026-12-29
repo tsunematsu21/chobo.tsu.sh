@@ -49,10 +49,9 @@ const subgroupDisabled = computed(
   <div class="grouping-control">
     <div class="space-y-2">
       <div class="common-fields grid grid-cols-1 items-start gap-3">
-        <div class="min-w-0 space-y-1 text-xs text-muted">
-          <span>期間</span>
+        <UFormField label="期間" class="min-w-0 grid gap-1 text-xs text-muted">
           <PeriodFilter v-model:range="period" :limits="limits" />
-        </div>
+        </UFormField>
         <div class="grouping-fields grid grid-cols-1 items-start gap-2">
           <UFormField
             label="グループ化"

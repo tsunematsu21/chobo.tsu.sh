@@ -3,6 +3,7 @@ import type { Widget } from "../composables/useDashboard";
 import { paths, title } from "../utils/explore";
 import type { Transaction } from "../utils/ledger";
 import { defaults, type Range } from "../utils/period";
+import { snappedWidth } from "../utils/widget-width";
 
 const range = defineModel<Range>("range", { required: true });
 const dragging = ref<number>();
@@ -129,6 +130,74 @@ function reorder(event: KeyboardEvent, i: number) {
     announcement.value = `${props.widgets.length}件中${i + delta + 1}番目に移動しました`;
   });
 }
+const grid = ref<HTMLElement>();
+const resizing = ref<{
+  index: number;
+  pointer: number;
+  x: number;
+  width: Widget["width"];
+  columns: number;
+  step: number;
+}>();
+function startResize(event: PointerEvent, widget: Widget, index: number) {
+  if (!props.managing || !event.isPrimary || event.button !== 0 || !grid.value)
+    return;
+  const handle = event.currentTarget as HTMLElement;
+  const style = getComputedStyle(grid.value);
+  const columns = style.gridTemplateColumns.trim().split(/\s+/).length;
+  if (columns < 2) return;
+  const gap = Number.parseFloat(style.columnGap) || 0;
+  const step = (grid.value.clientWidth + gap) / columns;
+  event.preventDefault();
+  handle.focus({ preventScroll: true });
+  handle.setPointerCapture(event.pointerId);
+  resizing.value = {
+    index,
+    pointer: event.pointerId,
+    x: event.clientX,
+    width: widget.width,
+    columns,
+    step,
+  };
+}
+function moveResize(event: PointerEvent) {
+  const active = resizing.value;
+  if (!active || active.pointer !== event.pointerId) return;
+  const width = snappedWidth(
+    active.width,
+    active.columns,
+    active.step,
+    event.clientX - active.x,
+  );
+  if (props.widgets[active.index]?.width !== width)
+    emit("resize", active.index, width);
+}
+function finishResize(event: PointerEvent, cancel = false) {
+  const active = resizing.value;
+  if (!active || active.pointer !== event.pointerId) return;
+  if (cancel) emit("resize", active.index, active.width);
+  else {
+    moveResize(event);
+    const width = props.widgets[active.index]?.width;
+    announcement.value =
+      width === 3 ? "全幅に変更しました" : `${width}列幅に変更しました`;
+  }
+  resizing.value = undefined;
+}
+function keyResize(event: KeyboardEvent, widget: Widget, index: number) {
+  const delta =
+    event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+  if (!delta && !["Home", "End"].includes(event.key)) return;
+  event.preventDefault();
+  const width = (
+    event.key === "Home"
+      ? 1
+      : event.key === "End"
+        ? 3
+        : Math.max(1, Math.min(3, widget.width + delta))
+  ) as Widget["width"];
+  emit("resize", index, width);
+}
 function menu(widget: Widget, i: number) {
   return [
     [
@@ -141,13 +210,6 @@ function menu(widget: Widget, i: number) {
         label: "複製",
         icon: "i-lucide-copy",
         onSelect: () => emit("duplicate", i),
-      },
-    ],
-    [
-      {
-        label: "拡大表示",
-        icon: "i-lucide-maximize-2",
-        onSelect: () => inspect(widget),
       },
     ],
     ([1, 2, 3] as const).map((width) => ({
@@ -263,20 +325,20 @@ function menu(widget: Widget, i: number) {
       }}
     </p>
     <p class="sr-only" role="status">{{ announcement }}</p>
-    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+    <div ref="grid" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
       <article
         v-for="(widget, i) in widgets"
         :key="widget.id"
-        class="min-w-0 rounded-xl border border-default bg-default p-4 sm:p-5"
+        class="relative min-w-0 rounded-xl border border-default bg-default p-4 sm:p-5"
         :class="[
-          { 'ring-2 ring-primary': over === i },
+          { 'ring-2 ring-primary': over === i || resizing?.index === i },
           widget.width === 3
             ? 'col-span-full'
             : widget.width === 2
               ? 'md:col-span-2'
               : '',
         ]"
-        :draggable="managing"
+        :draggable="managing && !resizing"
         @dragstart="
           dragging = i;
           $event.dataTransfer?.setData('text/plain', String(i));
@@ -334,6 +396,28 @@ function menu(widget: Widget, i: number) {
             />
           </UDropdownMenu>
         </header>
+        <button
+          v-if="managing"
+          type="button"
+          draggable="false"
+          class="absolute right-0 bottom-0 z-10 hidden size-9 touch-none cursor-ew-resize select-none items-center justify-center rounded-tl-lg rounded-br-xl text-muted hover:bg-elevated hover:text-primary focus-visible:outline-2 focus-visible:outline-primary md:flex"
+          :aria-label="`${title(widget)}の幅（矢印キーで変更）`"
+          role="slider"
+          aria-valuemin="1"
+          aria-valuemax="3"
+          :aria-valuenow="widget.width"
+          :aria-valuetext="widget.width === 3 ? '全幅' : `${widget.width}列幅`"
+          title="ドラッグまたは矢印キーで幅を変更"
+          @pointerdown.stop="startResize($event, widget, i)"
+          @pointermove.stop="moveResize"
+          @pointerup.stop="finishResize($event)"
+          @pointercancel.stop="finishResize($event, true)"
+          @lostpointercapture="finishResize($event, true)"
+          @dragstart.stop.prevent
+          @keydown="keyResize($event, widget, i)"
+        >
+          <UIcon name="i-lucide-move-horizontal" class="size-4" />
+        </button>
         <SavedQuery
           :widget="widget"
           :rows="rows"

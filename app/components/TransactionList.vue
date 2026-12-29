@@ -121,16 +121,26 @@ function reset() {
               size="sm"
               color="neutral"
               variant="ghost"
-              :icon="
-                showFilters ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
-              "
               :aria-expanded="showFilters"
               aria-controls="transaction-filters"
               @click="showFilters = !showFilters"
-              >{{
-                showFilters ? "閉じる" : "開く"
-              }}</UButton
             >
+              <UIcon
+                :name="
+                  showFilters
+                    ? 'i-lucide-panel-left-close'
+                    : 'i-lucide-panel-left-open'
+                "
+                class="hidden size-4 lg:inline-block"
+              />
+              <UIcon
+                :name="
+                  showFilters ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'
+                "
+                class="size-4 lg:hidden"
+              />
+              {{ showFilters ? "閉じる" : "開く" }}
+            </UButton>
           </div>
         </div>
       </div>
