@@ -139,29 +139,44 @@ function setFilterEditing(open: boolean) {
         取引一覧
       </h2>
     </div>
-    <div
-      v-if="linked"
+    <section
+      aria-label="絞り込み条件"
       class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-default bg-default p-4"
     >
-      <div class="min-w-0 space-y-1">
-        <p class="text-xs text-muted">
-          分析の絞り込み · {{ rangeLabel(linked.period) }}
-        </p>
-        <p class="font-medium break-words">
-          {{ linked.label
-          }}<span v-if="linked.selectedLabel">
-            / {{ linked.selectedLabel }}</span
-          >
-        </p>
-      </div>
-      <UButton
-        variant="ghost"
-        color="neutral"
-        icon="i-lucide-x"
-        @click="emit('clear')"
-        >絞り込みを解除</UButton
-      >
-    </div>
+      <template v-if="linked">
+        <div class="min-w-0 space-y-1">
+          <p class="text-xs text-muted">
+            分析の絞り込み · {{ rangeLabel(linked.period) }}
+          </p>
+          <p class="font-medium break-words">
+            {{ linked.label
+            }}<span v-if="linked.selectedLabel">
+              / {{ linked.selectedLabel }}</span
+            >
+          </p>
+        </div>
+        <UButton
+          variant="ghost"
+          color="neutral"
+          icon="i-lucide-x"
+          @click="emit('clear')"
+          >絞り込みを解除</UButton
+        >
+      </template>
+      <ActiveTransactionFilters
+        v-else
+        v-model="scope"
+        v-model:period="period"
+        :filters="activeFilters"
+        :rows="rows"
+        :options="options"
+        :limits="limits"
+        @editing="setFilterEditing"
+        @focus-results="focusResults"
+        @remove="removeFilter"
+        @reset="reset"
+      />
+    </section>
     <div
       ref="resultsTop"
       class="chobo-surface min-w-0 space-y-3 p-4 sm:p-5"
@@ -201,19 +216,6 @@ function setFilterEditing(open: boolean) {
           >
         </fieldset>
       </div>
-      <ActiveTransactionFilters
-        v-if="!linked"
-        v-model="scope"
-        v-model:period="period"
-        :filters="activeFilters"
-        :rows="rows"
-        :options="options"
-        :limits="limits"
-        @editing="setFilterEditing"
-        @focus-results="focusResults"
-        @remove="removeFilter"
-        @reset="reset"
-      />
       <p v-if="invalid" role="alert" class="text-sm text-warning">
         金額の下限を上限以下にしてください。
       </p>
@@ -221,7 +223,6 @@ function setFilterEditing(open: boolean) {
         <p v-if="linked" class="text-xs text-muted">
           {{ result.evidence(linked.drill) }}
         </p>
-        <p v-else-if="period.all" class="text-xs text-muted">全期間</p>
         <p
           v-if="
             linked?.definition.lines.some(

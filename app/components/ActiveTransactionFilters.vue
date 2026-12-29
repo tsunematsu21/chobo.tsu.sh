@@ -39,11 +39,7 @@ watch(
 const activeFields = computed(
   () => new Set(props.filters.map((filter) => filter.field)),
 );
-const available = computed(() =>
-  (Object.keys(filterLabels) as FilterField[]).filter(
-    (field) => !activeFields.value.has(field),
-  ),
-);
+const fields = Object.keys(filterLabels) as FilterField[];
 // Keep the anchor while a filter is being cleared or replaced in its editor.
 const displayed = computed(() => {
   const open = openFilter.value;
@@ -112,7 +108,7 @@ function toggleEditor(filter: ActiveFilter, open: boolean) {
 </script>
 
 <template>
-  <div class="flex flex-wrap items-center gap-2 border-b border-default pb-3">
+  <div class="flex w-full min-w-0 flex-wrap items-center gap-2">
     <UPopover
       :open="adding"
       :content="popoverContent"
@@ -132,33 +128,33 @@ function toggleEditor(filter: ActiveFilter, open: boolean) {
           v-if="!newField"
           ref="menu"
           class="space-y-1 min-w-0"
-          aria-label="追加する条件"
+          aria-label="条件を選ぶ"
         >
           <legend class="px-2 py-1 text-xs font-medium text-muted">
-            追加する条件
+            条件を選ぶ
           </legend>
           <UButton
-            v-for="field in available"
+            v-for="field in fields"
             :key="field"
             type="button"
             color="neutral"
             variant="ghost"
             trailing-icon="i-lucide-chevron-right"
             class="w-full min-h-11 justify-between"
+            :aria-label="
+              activeFields.has(field)
+                ? `${filterLabels[field]}（設定済み）を変更`
+                : filterLabels[field]
+            "
             @click="chooseField(field)"
-            >{{
-              filterLabels[field]
-            }}</UButton
           >
-          <template v-if="!available.length">
-            <p class="p-2 text-sm text-muted">すべての条件を追加済みです。</p>
-            <UButton
-              class="min-h-10 w-full justify-center"
-              variant="soft"
-              @click="close"
-              >完了</UButton
+            <span>{{ filterLabels[field] }}</span>
+            <span
+              v-if="activeFields.has(field)"
+              class="ml-auto text-xs text-muted"
+              >設定済み</span
             >
-          </template>
+          </UButton>
         </fieldset>
         <div v-else class="space-y-3">
           <UButton
@@ -184,6 +180,7 @@ function toggleEditor(filter: ActiveFilter, open: boolean) {
         </div>
       </template>
     </UPopover>
+    <span v-if="period.all" class="shrink-0 text-xs text-muted">全期間</span>
     <ul
       v-if="displayed.length"
       class="flex min-w-0 max-w-full flex-wrap gap-2"
