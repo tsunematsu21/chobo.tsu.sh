@@ -1,23 +1,15 @@
 <script setup lang="ts">
 import { accountLabel } from "../utils/account-label";
-import {
-  type Criteria,
-  groupOptions,
-  groupReason,
-  isFlow,
-  methods,
-  type Subgroup,
-  subgroupReason,
-  subgroups,
-  targets,
-} from "../utils/explore";
+import { isFlow, methods, type Scope, targets } from "../utils/explore";
 import type { Transaction } from "../utils/ledger";
-import { defaults, type Range } from "../utils/period";
 
-const props = defineProps<{ rows: Transaction[]; options: string[] }>();
-const query = defineModel<Criteria>({ required: true });
-const range = defineModel<Range>("range", { required: true });
-const limits = computed(() => defaults(props.rows));
+const props = defineProps<{
+  rows: Transaction[];
+  options: string[];
+  lineId: string;
+}>();
+const query = defineModel<Scope>({ required: true });
+
 const selection = computed({
   get: () => targets(query.value.accounts, props.options),
   set: (value: string[]) => {
@@ -57,23 +49,6 @@ const choices = Object.entries(methods).map(([value, label]) => ({
   value,
   label,
 }));
-function choice(value: string, label: string, reason: string) {
-  return {
-    value,
-    label: reason ? `${label}（利用不可）` : label,
-    disabled: !!reason,
-  };
-}
-const grouping = computed(() =>
-  Object.entries(groupOptions).map(([value, label]) =>
-    choice(value, label, groupReason(query.value, value as Criteria["group"])),
-  ),
-);
-const secondary = computed(() =>
-  Object.entries(subgroups).map(([value, label]) =>
-    choice(value, label, subgroupReason(query.value, value as Subgroup)),
-  ),
-);
 function bound(key: "min" | "max", event: Event) {
   const value = (event.target as HTMLInputElement).valueAsNumber;
   query.value[key] = Number.isFinite(value) ? Math.max(0, value) : undefined;
@@ -81,8 +56,6 @@ function bound(key: "min" | "max", event: Event) {
 </script>
 <template>
   <div class="space-y-4 min-w-0">
-    <h3 class="font-semibold">1　対象</h3>
-    <PeriodFilter v-model:range="range" :limits="limits" />
     <div class="space-y-1">
       <p class="text-sm">{{ flow ? "入出金を測る口座" : "勘定科目" }}</p>
       <USelectMenu
@@ -149,7 +122,7 @@ function bound(key: "min" | "max", event: Event) {
           />
         </div>
         <SearchTerms
-          id="memo"
+          :id="`memo-${lineId}`"
           v-model="query.terms"
           mode="all"
           label="摘要にすべて含む"
@@ -171,7 +144,7 @@ function bound(key: "min" | "max", event: Event) {
       </div>
     </details>
     <div class="border-t border-default pt-4 space-y-2">
-      <h3 class="font-semibold">2　集計</h3>
+      <h3 class="font-semibold">集計</h3>
       <USelect
         v-model="query.method"
         :items="choices"
@@ -201,23 +174,6 @@ function bound(key: "min" | "max", event: Event) {
           }}
         </p>
       </template>
-    </div>
-    <div class="border-t border-default pt-4 space-y-2">
-      <h3 class="font-semibold">3　グループ化</h3>
-      <USelect
-        v-model="query.group"
-        :items="grouping"
-        aria-label="グループ化"
-        class="w-full min-h-10"
-      />
-      <p class="text-sm">第2軸（任意）</p>
-      <USelect
-        v-model="query.subgroup"
-        aria-label="第2軸"
-        :items="secondary"
-        class="w-full min-h-10"
-      />
-      <p class="text-xs text-muted">{{ subgroupReason(query, "account") }}</p>
     </div>
   </div>
 </template>

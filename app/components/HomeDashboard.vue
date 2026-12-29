@@ -15,12 +15,15 @@ function drop(i: number) {
   over.value = undefined;
 }
 const props = defineProps<{
+  managing: boolean;
   widgets: Widget[];
   boards: { id: string; name: string; widgets: Widget[] }[];
   rows: Transaction[];
 }>();
 const board = defineModel<string>("board", { required: true });
 const emit = defineEmits<{
+  begin: [];
+  finish: [cancel: boolean];
   analyze: [widget?: Widget];
   detail: [widget: Widget, selection?: Drill];
   resize: [index: number, width: 1 | 2 | 3];
@@ -177,7 +180,25 @@ function menu(widget: Widget, i: number) {
       >
         ダッシュボード
       </h2>
-      <PeriodFilter v-model:range="range" :limits="limits" />
+      <div class="flex flex-wrap items-center gap-2">
+        <PeriodFilter v-model:range="range" :limits="limits" />
+        <template v-if="managing"
+          ><UButton
+            color="neutral"
+            variant="ghost"
+            @click="emit('finish', true)"
+            >キャンセル</UButton
+          ><UButton @click="emit('finish', false)">完了</UButton></template
+        >
+        <UButton
+          v-else
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-pencil"
+          @click="emit('begin')"
+          >ダッシュボードを編集</UButton
+        >
+      </div>
     </div>
     <div
       class="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-default pb-3"
@@ -190,7 +211,7 @@ function menu(widget: Widget, i: number) {
         <div
           v-for="tab in boards"
           :key="tab.id"
-          class="flex min-w-0 items-center rounded-lg border"
+          class="group flex min-w-0 items-center rounded-lg border"
           :class="
             board === tab.id
               ? 'border-accented bg-elevated'
@@ -199,18 +220,23 @@ function menu(widget: Widget, i: number) {
         >
           <button
             type="button"
-            class="min-h-10 pl-3 pr-1 text-sm break-all hover:text-primary aria-pressed:font-semibold"
+            class="min-h-10 px-3 text-sm break-all hover:text-primary aria-pressed:font-semibold"
             :aria-pressed="board === tab.id"
             @click="board = tab.id"
           >
             {{ tab.name }}
           </button>
-          <UDropdownMenu :modal="false" :items="tabMenu(tab.id)"
+          <UDropdownMenu v-if="managing" :modal="false" :items="tabMenu(tab.id)"
             ><UButton
               icon="i-lucide-ellipsis-vertical"
               color="neutral"
               variant="ghost"
               :aria-label="`${tab.name}タブのメニュー`"
+              :class="
+                board === tab.id
+                  ? ''
+                  : 'lg:opacity-40 group-hover:opacity-100 focus-visible:opacity-100'
+              "
             /></UDropdownMenu
           >
         </div>
@@ -218,13 +244,14 @@ function menu(widget: Widget, i: number) {
           icon="i-lucide-plus"
           color="neutral"
           variant="ghost"
+          v-if="managing"
           title="タブを追加"
           aria-label="タブを追加"
           @click="ask('add')"
         />
       </nav>
       <UButton
-        v-if="active"
+        v-if="managing && active"
         icon="i-lucide-plus"
         class="min-h-10"
         @click="emit('analyze')"
@@ -252,7 +279,7 @@ function menu(widget: Widget, i: number) {
               ? 'md:col-span-2'
               : '',
         ]"
-        draggable="true"
+        :draggable="managing"
         @dragstart="
           dragging = i;
           $event.dataTransfer?.setData('text/plain', String(i));
@@ -265,12 +292,14 @@ function menu(widget: Widget, i: number) {
         @drop.prevent="drop(i)"
       >
         <header
-          class="flex items-center gap-2 mb-3 cursor-grab active:cursor-grabbing"
+          class="flex items-center gap-2 mb-3"
+          :class="{ 'cursor-grab active:cursor-grabbing': managing }"
         >
           <button
             type="button"
             class="inline-flex size-7 shrink-0 cursor-grab items-center justify-center rounded text-muted hover:bg-muted"
             :aria-label="`${title(widget)}を並べ替え（矢印キー）`"
+            v-if="managing"
             title="ドラッグまたは矢印キーで移動"
             @keydown="reorder($event, i)"
           >
@@ -279,7 +308,16 @@ function menu(widget: Widget, i: number) {
           <h3 class="mr-auto font-semibold text-highlighted break-all">
             {{ title(widget) }}
           </h3>
-          <UDropdownMenu :modal="false" :items="menu(widget, i)">
+          <UButton
+            v-if="!managing"
+            :id="`edit-widget-${widget.id}`"
+            icon="i-lucide-maximize-2"
+            variant="ghost"
+            color="neutral"
+            :aria-label="`${title(widget)}を拡大`"
+            @click="expand(widget)"
+          />
+          <UDropdownMenu v-else :modal="false" :items="menu(widget, i)">
             <UButton
               :id="`edit-widget-${widget.id}`"
               icon="i-lucide-ellipsis-vertical"
@@ -304,6 +342,7 @@ function menu(widget: Widget, i: number) {
     >
       <p>設定は再読み込みや帳簿の消去でリセットされます。</p>
       <UButton
+        v-if="managing"
         icon="i-lucide-rotate-ccw"
         color="neutral"
         variant="ghost"

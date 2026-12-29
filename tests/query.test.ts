@@ -6,9 +6,12 @@ import { demoLedger } from "../app/utils/demo";
 import {
   chartReason,
   comparison,
+  criteria,
   preset,
   runQuery,
+  sourceLine,
   subgroupReason,
+  type Target,
 } from "../app/utils/explore";
 import { parseLedger, totals } from "../app/utils/ledger";
 import { defaults, singleMonth } from "../app/utils/period";
@@ -19,7 +22,12 @@ import {
   selectRows,
   summarize,
 } from "../app/utils/query";
+import { calculate, evaluateWidget } from "../app/utils/series";
 
+const scopeFor = (
+  target: Target,
+  group: Parameters<typeof preset>[1] = "month",
+) => criteria(sourceLine("A", target).scope, { group, subgroup: "none" });
 const demo = demoLedger();
 const all: Query = {
   range: defaults(demo).all,
@@ -134,7 +142,7 @@ it("edits definitions in place, reorders by id and resets the dashboard", () => 
 it("isolates widget edits between presets and restores all tabs on reset", () => {
   const board = useDashboard();
   const kinds = () =>
-    board.widgets.value.map((widget) => widget.query.accounts);
+    board.widgets.value.map((widget) => widget.lines[0]?.scope.accounts);
   const original = kinds();
   board.activeBoard.value = "assets";
   const assets = ["balance", "assets", "liabilities"];
@@ -229,11 +237,11 @@ it("matches statement totals for preset scopes, including refunds, openings and 
     ["balance", 1257700],
     ["cash", 173900],
   ] as const) {
-    const report = runQuery(demo, march, preset(target).query);
+    const report = runQuery(demo, march, scopeFor(target));
     expect(report.total, target).toBe(amount);
     expect(report.details().reduce((sum, d) => sum + d.amount, 0)).toBe(amount);
   }
-  const cash = preset("cash").query;
+  const cash = scopeFor("cash");
   expect(runQuery(demo, singleMonth("2025-12"), cash).total).toBe(270000);
   const transfer = demo.filter((t) => t.date === "2026-01-22");
   expect(
@@ -245,7 +253,7 @@ it("matches statement totals for preset scopes, including refunds, openings and 
 });
 it("unions nested paths, matches exact amounts and counts transactions once", () => {
   const q = {
-    ...preset("expense", "category").query,
+    ...scopeFor("expense", "category"),
     accounts: ["expenses:food", "expenses:food:one"],
   };
   const direct = split.map((t) => ({
@@ -268,7 +276,7 @@ it("unions nested paths, matches exact amounts and counts transactions once", ()
   ).toBeNull();
 });
 it("uses earlier matching postings in a custom running balance and its drilldown", () => {
-  const q = { ...preset("assets").query, accounts: ["assets:bank:demo"] };
+  const q = { ...scopeFor("assets"), accounts: ["assets:bank:demo"] };
   const report = runQuery(demo, { start: "2026-02", end: "2026-04" }, q);
   for (const point of report.points) {
     const expected = demo
@@ -286,18 +294,18 @@ it("uses earlier matching postings in a custom running balance and its drilldown
 it("duplicates definitions without sharing editable conditions", () => {
   const d = useDashboard();
   const config = preset("food");
-  config.query.accounts = ["expenses:food"];
+  if (config.lines[0]) config.lines[0].scope.accounts = ["expenses:food"];
   d.save(config);
   d.duplicate(0);
   const [first, copy] = d.widgets.value;
   expect(copy?.id).not.toBe(first?.id);
-  if (copy && Array.isArray(copy.query.accounts))
-    copy.query.accounts.push("assets");
-  expect(first?.query.accounts).toEqual(["expenses:food"]);
+  if (copy?.lines[0] && Array.isArray(copy.lines[0].scope.accounts))
+    copy.lines[0].scope.accounts.push("assets");
+  expect(first?.lines[0]?.scope.accounts).toEqual(["expenses:food"]);
 });
 it("keeps merchant and source unions independent of the selected posting scope", () => {
   const criteria = {
-    ...preset("food").query,
+    ...scopeFor("food"),
     merchants: ["cafe", "shop"],
     sources: ["assets:cash", "assets:bank"],
     terms: ["CAFE"],
@@ -311,7 +319,7 @@ it("keeps merchant and source unions independent of the selected posting scope",
   expect(report.details()[0]?.accounts.size).toBe(2);
 });
 it("reconciles signed monthly series and their matching details", () => {
-  const q = comparison().query;
+  const q = { ...scopeFor("net"), subgroup: "root" as const };
   const report = runQuery(demo, all.range, q);
   expect(report.series.find((s) => s.key === "income")?.values.at(-1)).toBe(
     292000,
@@ -341,7 +349,7 @@ it("separates direct parent entries, child postings, refunds, missing and zero",
     ],
   }));
   const query = {
-    ...preset("food").query,
+    ...scopeFor("food"),
     accounts: ["expenses:food", "expenses:food:one"],
     subgroup: "account" as const,
   };
@@ -355,7 +363,7 @@ it("separates direct parent entries, child postings, refunds, missing and zero",
   expect(report.details("2026-02", "expenses:food")).toHaveLength(0);
 });
 it("carries independent opening balances and excludes internal transfers from cash series", () => {
-  const query = preset("balance").query;
+  const query = scopeFor("balance");
   query.subgroup = "account";
   const report = runQuery(demo, { start: "2026-02", end: "2026-04" }, query);
   for (const [i, point] of report.points.entries()) {
@@ -367,7 +375,7 @@ it("carries independent opening balances and excludes internal transfers from ca
         report.details(point.key, s.key).reduce((sum, e) => sum + e.amount, 0),
       ).toBe(s.values[i] ?? 0);
   }
-  const cash = preset("cash").query;
+  const cash = scopeFor("cash");
   cash.subgroup = "merchant";
   const flow = runQuery(demo, all.range, cash);
   expect(flow.points[0]?.value).toBe(270000);
@@ -402,4 +410,118 @@ it("retains chart preferences when copying, moving and editing non-active boards
   d.deleteBoard("income");
   expect(d.activeBoard.value).toBe("all");
   expect(d.boards.value[1]?.name).toBe("変更");
+});
+it("compares independently signed monthly inputs, net and savings without altering postings", () => {
+  const original = JSON.stringify(demo);
+  const config = comparison("difference");
+  for (const line of config.lines) line.visible = true;
+  const report = evaluateWidget(demo, all.range, config);
+  expect(report.series.map((s) => s.values.at(-1))).toEqual([
+    292000, 113900, 178100,
+  ]);
+  expect(report.series[2]?.values[0]).toBeNull();
+  expect(report.series[2]?.reasons[0]).toBe("元の記録なし");
+  expect(report.totals.map((t) => t.value)).toEqual([1132000, 321800, 810200]);
+  const refund = report
+    .details({ key: "2026-03", series: "B" })
+    .find((d) => d.row.date === "2026-03-11");
+  expect(refund?.parts).toEqual(["B  -￥500"]);
+  const savings = evaluateWidget(demo, all.range, comparison("savings"));
+  expect(savings.points.at(-1)?.value).toBeCloseTo((100 * 178100) / 292000);
+  expect(savings.totals[0]?.value).toBeCloseTo((100 * 810200) / 1132000);
+  expect(savings.unit).toBe("%");
+  expect(JSON.stringify(demo)).toBe(original);
+});
+it("uses each raw transaction once in formula evidence and deduplicates overlapping account paths", () => {
+  const c = comparison("difference");
+  const b = c.lines[1];
+  if (!b) throw new Error("missing source");
+  b.scope.accounts = ["expenses:food", "expenses:food:one"];
+  const result = evaluateWidget(split, all.range, c);
+  expect(result.totals[0]?.value).toBe(-80);
+  const details = result.details({ key: "2026-01", series: "C" });
+  expect(details).toHaveLength(1);
+  expect(details[0]?.parts).toEqual(["A  ￥20", "B  ￥100"]);
+  expect(result.details({ key: "2026-02", series: "C" })).toHaveLength(0);
+  c.group = "merchant";
+  expect(evaluateWidget(split, all.range, c).points[0]?.value).toBe(-80);
+});
+it("explains invalid divisions and incompatible units, and recomputes formulas from hidden sources", () => {
+  expect(calculate("ratio", 5, 0)).toMatchObject({
+    value: null,
+    reason: "ゼロ除算",
+  });
+  expect(calculate("savings", 0, 1).value).toBeNull();
+  expect(calculate("add", 2, -2).value).toBe(0);
+  expect(calculate("difference", null, 0).value).toBeNull();
+  const c = comparison("difference");
+  const b = c.lines[1];
+  if (!b) throw new Error("missing source");
+  b.scope.method = "count";
+  expect(evaluateWidget(demo, all.range, c).errors[0]).toContain("円と件数");
+  c.formulas = [];
+  for (const l of c.lines) l.visible = true;
+  const mixed = evaluateWidget(demo, all.range, c);
+  expect(mixed.reason("bar")).toContain("単位");
+  expect(mixed.reason("table")).toBe("");
+  expect(mixed.totals.map((t) => t.unit)).toEqual(["円", "件"]);
+});
+it("aligns account series by key including prior records and preserves cash exclusions", () => {
+  const c = preset("assets");
+  c.subgroup = "account";
+  const bs = evaluateWidget(demo, singleMonth("2026-03"), c);
+  expect(bs.totals[0]?.value).toBe(1378200);
+  for (const s of bs.series) {
+    const supporting = bs.details({ key: "2026-03", series: s.key });
+    expect(supporting.length).toBeGreaterThan(0);
+  }
+  expect(
+    evaluateWidget(demo, singleMonth("2026-03"), preset("balance")).totals[0]
+      ?.value,
+  ).toBe(1257700);
+  expect(evaluateWidget(demo, all.range, preset("cash")).totals[0]?.value).toBe(
+    908200,
+  );
+});
+it("discards nested widget, formula, width, order and tab changes or commits them together", () => {
+  const d = useDashboard();
+  d.save(comparison("difference"));
+  const before = JSON.stringify(d.boards.value);
+  d.begin();
+  const w = d.widgets.value[0];
+  if (w?.lines[0]) w.lines[0].scope.merchants.push("test");
+  if (w?.formulas[0]) w.formulas[0].op = "add";
+  d.resize(0, 3);
+  d.duplicate(0);
+  d.move(0, 1);
+  d.renameBoard("仮");
+  d.addBoard("追加");
+  d.finish(true);
+  expect(d.boards.value).toEqual(JSON.parse(before));
+  expect(d.activeBoard.value).toBe("all");
+  d.begin();
+  d.addBoard("確定");
+  d.finish();
+  expect(d.boards.value.at(-1)?.name).toBe("確定");
+});
+it("does not create phantom account columns or include unrelated evidence when hiding a series", () => {
+  const c = comparison();
+  c.subgroup = "account";
+  const result = evaluateWidget(demo, all.range, c);
+  expect(result.series.every((s) => s.values.some((v) => v !== null))).toBe(
+    true,
+  );
+  const column = result.series.find((s) => s.sources.includes("B"));
+  expect(result.evidence({ key: "2026-03", series: column?.key })).toBe(
+    "B 支出（帳簿の符号・円）",
+  );
+  c.group = "account";
+  c.subgroup = "none";
+  const a = c.lines[0];
+  if (a) a.visible = false;
+  expect(
+    evaluateWidget(demo, all.range, c).points.every(
+      (p) => !p.key.startsWith("income"),
+    ),
+  ).toBe(true);
 });

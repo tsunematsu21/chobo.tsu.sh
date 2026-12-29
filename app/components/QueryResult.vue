@@ -1,27 +1,18 @@
 <script setup lang="ts">
 import { compositionColor, compositionGradient } from "../utils/composition";
-import {
-  chartReason,
-  type Definition,
-  type Drill,
-  methods,
-  type runQuery,
-} from "../utils/explore";
-import { formatYen } from "../utils/ledger";
+import type { Definition, Drill } from "../utils/explore";
+import { formatted, type WidgetResult } from "../utils/series";
 
 const props = defineProps<{
-  result: ReturnType<typeof runQuery>;
+  result: WidgetResult;
   config: Definition;
   selected?: Drill;
   large?: boolean;
 }>();
 const emit = defineEmits<{ drill: [key?: Drill] }>();
-const reason = computed(() =>
-  chartReason(props.config.query, props.config.chart, props.result.points),
-);
-const chart = computed(() => (reason.value ? "number" : props.config.chart));
-const format = (n: number) =>
-  props.config.query.method === "count" ? `${n}件` : formatYen(n);
+const reason = computed(() => props.result.reason(props.config.chart));
+const chart = computed(() => (reason.value ? "table" : props.config.chart));
+const format = (n: number) => formatted(n, props.result.unit);
 const scale = computed(() => {
   const values = props.result.points.map((p) => p.value ?? 0);
   const min = values.reduce((a, b) => Math.min(a, b), 0);
@@ -54,37 +45,26 @@ const step = computed(() =>
 </script>
 <template>
   <div class="min-w-0 tabular-nums">
-    <button
-      type="button"
-      class="flex items-baseline flex-wrap gap-3 text-left hover:text-primary"
-      @click="emit('drill')"
-    >
-      <span class="text-sm text-muted">{{
-        config.query.method === "running"
-          ? "期末累計"
-          : methods[config.query.method]
-      }}</span>
-      <strong
-        v-if="result.total !== null"
-        class="text-2xl tracking-tight break-all"
-        >{{
-          format(result.total)
-        }}</strong
+    <div class="flex flex-wrap gap-x-6 gap-y-3">
+      <button
+        v-for="(total, i) in result.totals"
+        :key="total.key"
+        type="button"
+        class="min-w-0 text-left hover:text-primary"
+        @click="emit('drill', { series: total.key })"
       >
-      <span v-else class="text-sm">記録なし</span>
-      <UIcon name="i-lucide-arrow-down-right" class="size-4" />
-    </button>
-    <p
-      v-if="
-        config.query.accounts === 'net' &&
-        config.query.reverse &&
-        config.query.method === 'sum' &&
-        config.query.subgroup === 'root'
-      "
-      class="text-xs text-muted"
-    >
-      収入は正、支出は負、返金は正。合計は差引収支です。
-    </p>
+        <span class="block text-xs text-muted break-all"
+          ><i
+            v-if="config.subgroup === 'none' && result.series.length"
+            class="inline-block mr-1 size-2 rounded-full"
+            :style="{ background: compositionColor(i) }"
+          />{{ total.label }}</span
+        >
+        <strong class="block text-xl font-semibold break-all">{{
+          total.reason || formatted(total.value, total.unit)
+        }}</strong>
+      </button>
+    </div>
     <p v-if="reason" class="text-xs text-muted">{{ reason }}</p>
     <p v-for="note in result.notes" :key="note" class="mt-1 text-xs text-muted">
       {{ note }}
@@ -137,8 +117,8 @@ const step = computed(() =>
               class="relative h-11 min-w-0 flex-1 rounded-lg enabled:hover:bg-elevated enabled:before:absolute enabled:before:inset-x-0 enabled:before:bottom-full enabled:hover:before:bg-primary/5"
               :class="large ? 'enabled:before:h-80' : 'enabled:before:h-32'"
               :aria-pressed="selected?.key === m.key"
-              :aria-label="`${m.label} · ${m.value === null ? '記録なし' : format(m.value)}`"
-              :title="`${m.label} · ${m.value === null ? '記録なし' : format(m.value)}`"
+              :aria-label="`${m.label} · ${m.value === null ? m.reason || '記録なし' : format(m.value)}`"
+              :title="`${m.label} · ${m.value === null ? m.reason || '記録なし' : format(m.value)}`"
               @click="emit('drill', { key: m.key })"
             >
               <span
@@ -149,7 +129,7 @@ const step = computed(() =>
                 }"
                 >{{ m.label
                 }}<span class="block truncate font-medium text-default">{{
-                  m.value === null ? "記録なし" : format(m.value)
+                  m.value === null ? m.reason || "記録なし" : format(m.value)
                 }}</span></span
               >
             </button>
@@ -182,7 +162,11 @@ const step = computed(() =>
                 />{{ item.label }}
               </span>
               <span class="shrink-0 font-medium">
-                {{ item.value === null ? "記録なし" : format(item.value) }}
+                {{
+                  item.value === null
+                    ? item.reason || "記録なし"
+                    : format(item.value)
+                }}
               </span>
             </div>
           </button>
@@ -202,13 +186,17 @@ const step = computed(() =>
           >
             <button
               type="button"
-              :disabled="point.value === null"
+              :disabled="!result.series.length && point.value === null"
               class="flex w-full justify-between gap-2 text-left py-1 font-semibold hover:text-primary"
               @click="emit('drill', { key: point.key })"
             >
               <span class="break-all">{{ point.label }}</span
               ><span>{{
-                point.value === null ? "記録なし" : format(point.value)
+                result.series.length
+                  ? ""
+                  : point.value === null
+                    ? point.reason || "記録なし"
+                    : format(point.value)
               }}</span>
             </button>
             <button
@@ -221,7 +209,7 @@ const step = computed(() =>
             >
               <span class="break-all">{{ s.label }}</span
               ><span>{{
-                s.values[i] == null ? "記録なし" : format(s.values[i] ?? 0)
+                s.reasons[i] || formatted(s.values[i] ?? null, s.unit)
               }}</span>
             </button>
           </div>

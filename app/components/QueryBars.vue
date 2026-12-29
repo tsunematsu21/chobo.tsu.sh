@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { barLayout } from "../utils/bar-layout";
 import { compositionColor } from "../utils/composition";
-import type { Definition, Drill, runQuery } from "../utils/explore";
-import { compactYen, formatYen } from "../utils/ledger";
+import type { Definition, Drill } from "../utils/explore";
+import { compactYen } from "../utils/ledger";
+import { formatted, type WidgetResult } from "../utils/series";
 
 const props = defineProps<{
   config: Definition;
-  result: ReturnType<typeof runQuery>;
+  result: WidgetResult;
   selected?: Drill;
   large?: boolean;
 }>();
@@ -14,11 +15,12 @@ const emit = defineEmits<{ drill: [selection: Drill] }>();
 const horizontal = computed(
   () =>
     props.config.orientation === "horizontal" ||
-    (props.config.orientation === "auto" &&
-      props.config.query.group !== "month"),
+    (props.config.orientation === "auto" && props.config.group !== "month"),
 );
 const multi = computed(() => props.result.series.length > 0);
-const stacked = computed(() => multi.value && props.config.stacked);
+const stacked = computed(
+  () => multi.value && props.result.unit !== "%" && props.config.stacked,
+);
 const chart = computed(() =>
   barLayout(
     props.result.points.map((p, i) =>
@@ -44,19 +46,14 @@ const step = computed(() =>
 );
 const color = (i: number) =>
   multi.value ? compositionColor(i) : "var(--ui-primary)";
-const format = (n: number | null) =>
-  n === null
-    ? "記録なし"
-    : props.config.query.method === "count"
-      ? `${n}件`
-      : formatYen(n);
+const format = (n: number | null) => formatted(n, props.result.unit);
 const axis = (n: number) =>
-  props.config.query.method === "count" ? format(n) : compactYen(n);
+  props.result.unit === "円" ? compactYen(n) : format(n);
 function caption(i: number, j: number, value: number | null) {
   return [
     props.result.points[i]?.label,
     props.result.series[j]?.label,
-    format(value),
+    j < 0 && multi.value ? "" : format(value),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -78,7 +75,7 @@ function style(start: number, end: number, j: number) {
 <template>
   <div ref="area" class="mt-4 min-w-0 space-y-3 text-xs tabular-nums">
     <div
-      v-if="multi"
+      v-if="multi && config.subgroup !== 'none'"
       class="flex max-h-24 flex-wrap gap-x-4 gap-y-2 overflow-auto"
     >
       <span v-for="(s, j) in result.series" :key="s.key" class="break-all"
@@ -90,7 +87,7 @@ function style(start: number, end: number, j: number) {
     </div>
     <div class="text-muted">
       {{ axis(chart.min) }} ～ {{ axis(chart.max) }} ·
-      {{ config.query.method === "count" ? "件" : "円" }}
+      {{ result.unit }}
     </div>
     <div :class="horizontal ? 'space-y-3 max-h-96 overflow-y-auto' : 'flex'">
       <div
@@ -104,7 +101,9 @@ function style(start: number, end: number, j: number) {
       >
         <div v-if="horizontal" class="truncate text-left" :title="point.label">
           {{ point.label
-          }}<span class="block font-medium">{{ format(point.value) }}</span>
+          }}<span class="block font-medium">{{
+            multi ? "" : point.reason || format(point.value)
+          }}</span>
         </div>
         <div
           class="relative"
@@ -147,7 +146,7 @@ function style(start: number, end: number, j: number) {
         <button
           v-if="!horizontal && i % step === 0"
           type="button"
-          :disabled="point.value === null"
+          :disabled="!multi && point.value === null"
           class="mt-2 block w-full truncate text-muted hover:text-primary"
           :title="caption(i, -1, point.value)"
           :style="{
@@ -157,7 +156,7 @@ function style(start: number, end: number, j: number) {
         >
           {{ point.label
           }}<span class="block font-semibold text-default">{{
-            format(point.value)
+            multi ? "" : point.reason || format(point.value)
           }}</span>
         </button>
       </div>

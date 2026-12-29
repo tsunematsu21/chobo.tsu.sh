@@ -27,7 +27,7 @@ export const chartOptions = {
   number: "数値",
 };
 export type Chart = keyof typeof chartOptions;
-type Target =
+export type Target =
   | "food"
   | "expense"
   | "income"
@@ -44,7 +44,7 @@ export const subgroups = {
   merchant: "取引先別",
 };
 export type Subgroup = keyof typeof subgroups;
-export type Drill = { key: string; series?: string };
+export type Drill = { key?: string; series?: string };
 export type Criteria = {
   subgroup: Subgroup;
   accounts: Target | string[];
@@ -58,19 +58,28 @@ export type Criteria = {
   method: keyof typeof methods;
   group: keyof typeof groupOptions;
 };
+export type Scope = Omit<Criteria, "group" | "subgroup">;
+export type Line = { id: string; name: string; visible: boolean; scope: Scope };
+export type Formula = {
+  id: string;
+  name: string;
+  visible: boolean;
+  left: string;
+  right: string;
+  op: "difference" | "add" | "ratio" | "savings";
+};
 export type Definition = {
-  query: Criteria;
+  lines: Line[];
+  formulas: Formula[];
+  group: Criteria["group"];
+  subgroup: Subgroup;
   chart: Chart;
   name: string;
   orientation: "auto" | "vertical" | "horizontal";
   stacked: boolean;
   width: 1 | 2 | 3;
 };
-export function preset(
-  target: Target,
-  group: Criteria["group"] = "month",
-  chart: Chart = "bar",
-): Definition {
+export function sourceLine(id: string, target: Target = "expense"): Line {
   const method =
     target === "cash"
       ? "cash"
@@ -78,17 +87,36 @@ export function preset(
         ? "running"
         : "sum";
   return {
-    query: {
+    id,
+    name: "",
+    visible: true,
+    scope: {
       accounts: target,
-      subgroup: "none",
       method,
-      group,
       reverse: ["net", "income", "liabilities"].includes(target),
       merchants: [],
       sources: [],
       terms: [],
       unclassified: false,
     },
+  };
+}
+export function criteria(
+  scope: Scope,
+  { group, subgroup }: Pick<Definition, "group" | "subgroup">,
+): Criteria {
+  return { ...scope, group, subgroup };
+}
+export function preset(
+  target: Target,
+  group: Definition["group"] = "month",
+  chart: Chart = "bar",
+): Definition {
+  return {
+    lines: [sourceLine("A", target)],
+    formulas: [],
+    group,
+    subgroup: "none",
     chart,
     name: "",
     orientation: "auto",
@@ -97,12 +125,15 @@ export function preset(
   };
 }
 export function copyDefinition({
-  query,
-  chart,
+  lines,
+  formulas,
+  group,
+  subgroup,
   name,
   width,
   orientation,
   stacked,
+  chart,
 }: Definition): Definition {
   return {
     name,
@@ -110,15 +141,21 @@ export function copyDefinition({
     orientation,
     stacked,
     chart,
-    query: {
-      ...query,
-      accounts: Array.isArray(query.accounts)
-        ? [...query.accounts]
-        : query.accounts,
-      merchants: [...query.merchants],
-      sources: [...query.sources],
-      terms: [...query.terms],
-    },
+    group,
+    subgroup,
+    formulas: formulas.map((f) => ({ ...f })),
+    lines: lines.map(({ scope, ...line }) => ({
+      ...line,
+      scope: {
+        ...scope,
+        accounts: Array.isArray(scope.accounts)
+          ? [...scope.accounts]
+          : scope.accounts,
+        merchants: [...scope.merchants],
+        sources: [...scope.sources],
+        terms: [...scope.terms],
+      },
+    })),
   };
 }
 export function paths(rows: Transaction[]) {
@@ -156,10 +193,21 @@ export function targets(accounts: Criteria["accounts"], options: string[]) {
 }
 export const isFlow = (method: Criteria["method"]) =>
   method === "cash" || method === "inflow" || method === "outflow";
-export function comparison() {
-  const item = preset("net");
-  item.query.subgroup = "root";
+export function comparison(op?: "difference" | "savings") {
+  const item = preset("income");
+  item.lines.push(sourceLine("B", "expense"));
   item.width = 2;
+  if (op) {
+    for (const line of item.lines) line.visible = false;
+    item.formulas.push({
+      id: "C",
+      name: op === "difference" ? "差引収支" : "貯蓄率",
+      visible: true,
+      op,
+      left: "A",
+      right: "B",
+    });
+  }
   return item;
 }
 export function subgroupReason(q: Criteria, axis: Subgroup) {
@@ -206,7 +254,7 @@ const names = {
   balance: "純資産",
   cash: "現預金",
 };
-export function title({ name, query: q }: Definition) {
+export function lineName({ scope: q, name }: Line) {
   if (name.trim()) return name.trim();
   let target = Array.isArray(q.accounts)
     ? q.accounts.map((a) => accountLabel(a)).join("・") || "対象なし"
@@ -215,9 +263,16 @@ export function title({ name, query: q }: Definition) {
     target = "収入・支出";
   if (q.accounts === "balance" && (q.reverse || q.method !== "running"))
     target = "資産・負債";
+  return target;
+}
+export function title(q: Definition) {
+  if (q.name.trim()) return q.name.trim();
+  const names = [
+    ...q.lines.filter((l) => l.visible).map(lineName),
+    ...q.formulas.filter((f) => f.visible).map((f) => f.name.trim() || f.id),
+  ];
   return [
-    target,
-    q.method === "sum" ? "" : methods[q.method],
+    names.join("・") || "系列なし",
     q.group === "none" ? "" : groupOptions[q.group],
     q.subgroup === "none" ? "" : subgroups[q.subgroup],
   ]

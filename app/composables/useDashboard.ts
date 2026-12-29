@@ -1,5 +1,6 @@
-import { computed, ref } from "vue";
+import { computed, ref, shallowRef } from "vue";
 import {
+  comparison,
   copyDefinition,
   type Definition,
   preset as definition,
@@ -13,14 +14,15 @@ export function useDashboard() {
   const editingId = ref<number>();
   function preset(
     target: Parameters<typeof definition>[0],
-    group: Definition["query"]["group"] = "none",
+    group: Definition["group"] = "none",
     chart: Definition["chart"] = "number",
   ): Widget {
     return { ...definition(target, group, chart), id: ++serial };
   }
   function movement(method: "inflow" | "outflow") {
     const item = preset("cash", "month", "bar");
-    item.query.method = method;
+    const first = item.lines[0];
+    if (first) first.scope.method = method;
     return item;
   }
   function initialBoards(): Board[] {
@@ -41,8 +43,7 @@ export function useDashboard() {
         name: "収支",
         widgets: [
           preset("net"),
-          preset("income", "month", "bar"),
-          preset("expense", "month", "bar"),
+          { ...comparison(), id: ++serial },
           preset("expense", "category", "bar"),
           preset("expense", "merchant", "bar"),
         ],
@@ -64,6 +65,28 @@ export function useDashboard() {
     ];
   }
   const boards = ref(initialBoards());
+  const snapshot = shallowRef<{ boards: Board[]; active: string }>();
+  const managing = computed(() => !!snapshot.value);
+  function begin() {
+    if (snapshot.value) return;
+    snapshot.value = {
+      active: activeBoard.value,
+      boards: boards.value.map((board) => ({
+        ...board,
+        widgets: board.widgets.map((widget) => ({
+          ...copyDefinition(widget),
+          id: widget.id,
+        })),
+      })),
+    };
+  }
+  function finish(cancel = false) {
+    if (cancel && snapshot.value) {
+      boards.value = snapshot.value.boards;
+      activeBoard.value = snapshot.value.active;
+    }
+    snapshot.value = undefined;
+  }
   const current = computed(() =>
     boards.value.find((board) => board.id === activeBoard.value),
   );
@@ -126,6 +149,9 @@ export function useDashboard() {
   }
   return {
     boards,
+    managing,
+    begin,
+    finish,
     activeBoard,
     widgets,
     editingId,

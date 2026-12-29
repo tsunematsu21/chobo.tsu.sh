@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import type { Widget } from "../composables/useDashboard";
 
-import { conditionLabel, type Drill, runQuery } from "../utils/explore";
+import type { Drill } from "../utils/explore";
 import type { Transaction } from "../utils/ledger";
 import type { Range } from "../utils/period";
+import { rangeLabel } from "../utils/period";
+import { describe, evaluateWidget } from "../utils/series";
 
 const props = defineProps<{
   widget: Widget;
@@ -14,14 +16,17 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ drill: [key?: Drill] }>();
 const result = computed(() =>
-  runQuery(props.rows, props.range, props.widget.query, props.options),
+  evaluateWidget(props.rows, props.range, props.widget, props.options),
 );
-const summary = computed(() =>
-  conditionLabel(props.widget.query, props.range, props.options),
-);
+const summary = computed(() => rangeLabel(props.range));
 </script>
 <template>
-  <p class="mb-3 text-xs text-muted break-all leading-relaxed">{{ summary }}</p>
+  <p
+    :title="describe(widget, range, options)"
+    class="mb-3 text-xs text-muted break-all leading-relaxed"
+  >
+    {{ summary }}
+  </p>
   <QueryResult
     :config="widget"
     :large="large"

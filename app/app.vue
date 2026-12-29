@@ -88,8 +88,26 @@ const {
   save,
   move,
   duplicate,
+  managing,
+  begin,
+  finish,
   resize,
 } = useDashboard();
+let beforeEdit: Range | undefined;
+function beginDashboard() {
+  beforeEdit = { ...range.value };
+  begin();
+}
+function finishDashboard(cancel: boolean) {
+  if (cancel && beforeEdit) range.value = beforeEdit;
+  finish(cancel);
+  beforeEdit = undefined;
+}
+function editOriginal() {
+  editingId.value = original.value?.id;
+  drillKey.value = undefined;
+  nextTick(() => document.getElementById("analysis-title")?.focus());
+}
 function windowTop() {
   window.scrollTo(0, 0);
 }
@@ -127,6 +145,7 @@ function clear() {
   clearDisplay();
 }
 function clearDisplay() {
+  finishDashboard(false);
   resetDashboard();
   fileMenuOpen.value = false;
   rows.value = [];
@@ -509,6 +528,9 @@ function navigate(next: View) {
             v-if="view === 'home'"
             v-model:range="range"
             :rows="rows"
+            :managing="managing"
+            @begin="beginDashboard"
+            @finish="finishDashboard"
             @duplicate="duplicate"
             @resize="resize"
             @detail="inspect"
@@ -533,7 +555,8 @@ function navigate(next: View) {
             :boards="boards"
             :board="activeBoard"
             :original="original"
-            :key="original?.id ?? 0"
+            :key="`${original?.id ?? 0}-${editingId ?? 0}`"
+            @edit="editOriginal"
             :read-only="!!original && !editingId"
             :period="range"
             :drill-key="drillKey"

@@ -3,22 +3,20 @@ import { accountLabel } from "../utils/account-label";
 import {
   type Chart,
   chartOptions,
-  chartReason,
   comparison,
-  conditionLabel,
   copyDefinition,
+  criteria,
   type Definition,
   type Drill,
   groupReason,
   paths,
   preset,
-  runQuery,
   subgroupReason,
-  targets,
   title,
 } from "../utils/explore";
 import { formatYen, type Transaction } from "../utils/ledger";
 import { type Range, rangeLabel } from "../utils/period";
+import { describe, evaluateWidget, formatted } from "../utils/series";
 
 const props = defineProps<{
   original?: Definition;
@@ -32,22 +30,24 @@ const props = defineProps<{
 const emit = defineEmits<{
   save: [config: Definition, period: Range, destination: string];
   back: [];
+  edit: [];
 }>();
 const presets = {
-  食費: preset("food"),
+  "収入・支出比較": comparison(),
+  差引収支: comparison("difference"),
+  食費内訳: preset("food", "account"),
+  貯蓄率: comparison("savings"),
   月別支出: preset("expense"),
-  収支: preset("net"),
-  収支比較: comparison(),
   資産残高: preset("assets", "month", "line"),
   純資産: preset("balance", "month", "line"),
   現預金の流れ: preset("cash"),
 };
-const config = ref(copyDefinition(props.original ?? presets.月別支出));
+const config = ref(copyDefinition(props.original ?? presets["収入・支出比較"]));
 const period = ref({ ...props.period });
 const destination = ref(props.board);
 const options = computed(() => paths(props.rows));
 const result = computed(() =>
-  runQuery(props.rows, period.value, config.value.query, options.value),
+  evaluateWidget(props.rows, period.value, config.value, options.value),
 );
 const key = ref(props.drillKey);
 const showFilters = ref(!props.readOnly);
@@ -60,70 +60,57 @@ const expanded = ref<number[]>([]);
 const heading = ref<HTMLElement>();
 
 const size = 30;
-const selected = computed(() => {
-  const index = result.value.points.findIndex((p) => p.key === key.value?.key);
-  const point = result.value.points[index];
-  if (!point) return;
-  const axis = result.value.series.find((s) => s.key === key.value?.series);
-  return {
-    label: [point.label, axis?.label].filter(Boolean).join(" · "),
-    value: axis ? axis.values[index] : point.value,
-  };
-});
+const selected = computed(() => result.value.selection(key.value));
 const selectionLabel = computed(() => {
   const point = selected.value;
-  if (!point) return "";
-  const value =
-    point.value == null
-      ? "記録なし"
-      : config.value.query.method === "count"
-        ? `${point.value}件`
-        : formatYen(point.value);
-  return `${rangeLabel(period.value)} / ${point.label} · ${value}`;
+  return point
+    ? [
+        rangeLabel(period.value),
+        point.label,
+        point.value == null ? "" : formatted(point.value, point.unit),
+      ]
+        .filter(Boolean)
+        .join(" / ")
+    : "";
 });
-const reason = (chart: Chart) =>
-  chartReason(config.value.query, chart, result.value.points);
+const reason = (chart: Chart) => result.value.reason(chart);
 const invalid = computed(() => {
-  const q = config.value.query;
-  if (q.min !== undefined && q.max !== undefined && q.min > q.max)
-    return "金額の下限は上限以下にしてください。";
-  if (!targets(q.accounts, options.value).length)
-    return "対象の勘定科目を選んでください。";
-  return "";
+  for (const { scope: q, id } of config.value.lines) {
+    if (q.min !== undefined && q.max !== undefined && q.min > q.max)
+      return `${id} の下限は上限以下にしてください。`;
+    if (Array.isArray(q.accounts) && !q.accounts.length)
+      return `${id} の勘定科目を選んでください。`;
+  }
+  return result.value.errors.join(" ");
 });
 const detail = computed(() =>
-  invalid.value ? [] : result.value.details(key.value?.key, key.value?.series),
+  invalid.value ? [] : result.value.details(key.value),
 );
 watch(
-  () => config.value.query.method,
+  () => [
+    config.value.group,
+    config.value.subgroup,
+    ...config.value.lines.map((l) => l.scope.method),
+  ],
   () => {
-    const q = config.value.query;
-    if (groupReason(q, q.group)) q.group = "month";
-  },
-);
-watch(
-  () => config.value.query.group,
-  (g) => {
-    if (g === "none") config.value.chart = "number";
-    else if (config.value.chart === "line" && g !== "month")
-      config.value.chart = "bar";
+    const c = config.value;
+    for (const line of c.lines) {
+      const q = criteria(line.scope, c);
+      if (groupReason(q, c.group)) c.group = "month";
+      if (subgroupReason(q, c.subgroup)) c.subgroup = "none";
+    }
+    if (c.group === "none") c.chart = "number";
+    else if (c.chart === "line" && c.group !== "month") c.chart = "bar";
   },
 );
 watch(
   () => [
-    config.value.query.method,
-    config.value.query.group,
-    config.value.query.subgroup,
+    config.value.lines,
+    config.value.formulas,
+    config.value.group,
+    config.value.subgroup,
+    period.value,
   ],
-  () => {
-    const q = config.value.query;
-    if (subgroupReason(q, q.subgroup)) q.subgroup = "none";
-    if (q.subgroup !== "none" && ["line", "pie"].includes(config.value.chart))
-      config.value.chart = "bar";
-  },
-);
-watch(
-  [() => config.value.query, period],
   () => {
     key.value = undefined;
     page.value = 1;
@@ -173,13 +160,12 @@ function toggle(id: number) {
             : "取引・分析"
         }}
       </h2>
-      <UButton
-        v-if="readOnly"
-        color="neutral"
-        variant="outline"
-        @click="emit('back')"
-        >元のカードに戻る</UButton
-      >
+      <div v-if="readOnly" class="flex gap-2">
+        <UButton icon="i-lucide-pencil" @click="emit('edit')">編集</UButton>
+        <UButton color="neutral" variant="outline" @click="emit('back')"
+          >元のカードに戻る</UButton
+        >
+      </div>
     </div>
     <div v-if="original && !readOnly">
       <div
@@ -221,43 +207,43 @@ function toggle(id: number) {
           showFilters ? "条件を閉じる" : "条件を開く"
         }}</UButton
       >
-      <template v-if="!readOnly">
-        <span class="text-sm text-muted mr-1">プリセット</span>
-        <UButton
-          v-for="(item, label) in presets"
-          :key="label"
-          color="neutral"
-          variant="outline"
-          class="rounded-full min-h-9 px-4"
-          @click="
-            revision++;
-            config = copyDefinition(item);
-            if (original) config.width = original.width;
-          "
-          >{{
-            label
-          }}</UButton
-        >
-      </template>
     </div>
     <p v-if="!showFilters" class="break-all text-sm text-muted">
-      {{ conditionLabel(config.query, period, options) }}
+      {{ describe(config, period, options) }}
     </p>
     <p v-if="readOnly && showFilters" class="text-xs text-muted">
       ここでの変更は詳細表示にのみ適用されます。
     </p>
     <div
       class="grid items-start gap-6"
-      :class="{ 'lg:grid-cols-[minmax(21rem,32%)_minmax(0,1fr)]': showFilters }"
+      :class="{ 'lg:grid-cols-[minmax(22rem,34%)_minmax(0,1fr)]': showFilters }"
     >
       <div
         v-show="showFilters"
         class="min-w-0 space-y-4 rounded-2xl border border-default bg-default p-5"
       >
-        <QueryControls
+        <div v-if="!readOnly" class="flex flex-wrap items-center gap-2">
+          <span class="text-sm font-semibold w-full">プリセット</span>
+          <UButton
+            v-for="(item, label) in presets"
+            :key="label"
+            color="neutral"
+            variant="outline"
+            class="rounded-full min-h-9 px-4"
+            @click="
+              revision++;
+              config = copyDefinition(item);
+              if (original) config.width = original.width;
+            "
+            >{{
+              label
+            }}</UButton
+          >
+        </div>
+        <SeriesBuilder
           :key="revision"
-          v-model="config.query"
-          v-model:range="period"
+          v-model="config"
+          v-model:period="period"
           :rows="rows"
           :options="options"
         />
@@ -292,7 +278,11 @@ function toggle(id: number) {
               { label: '横棒', value: 'horizontal' },
             ]"
           />
-          <template v-if="config.query.subgroup !== 'none'">
+          <template
+            v-if="
+              result.series.length > 1 && !result.mixed && result.unit !== '%'
+            "
+          >
             <UButton
               v-for="mode in [false, true]"
               :key="String(mode)"
@@ -307,7 +297,7 @@ function toggle(id: number) {
         </div>
         <p class="text-xs text-muted">
           {{ rangeLabel(period) }} ·
-          {{ config.query.method === "count" ? "件" : "円" }} ·
+          {{ result.mixed ? "単位別に表示" : result.unit }} ·
           数値や行を選ぶと明細を表示
         </p>
         <div
@@ -396,12 +386,18 @@ function toggle(id: number) {
             >絞り込みを戻す</UButton
           >
         </div>
-        <p v-if="config.query.method === 'running'" class="text-xs text-muted">
+        <p
+          v-if="config.lines.some((line) => line.scope.method === 'running')"
+          class="text-xs text-muted"
+        >
           選択月末までの仕訳を、期間開始前も含めて表示します。
+        </p>
+        <p v-if="!invalid" class="text-xs text-muted break-all">
+          {{ result.evidence(key) }}
         </p>
         <div class="divide-y divide-default">
           <div
-            v-for="{ row, amount, accounts } in detail.slice(
+            v-for="{ row, parts, accounts } in detail.slice(
               (page - 1) * size,
               page * size,
             )"
@@ -420,8 +416,8 @@ function toggle(id: number) {
                   [...accounts].map((a) => accountLabel(a)).join(" / ")
                 }}</span></span
               >
-              <strong class="tabular-nums">{{
-                config.query.method === "count" ? "1件" : formatYen(amount)
+              <strong class="max-w-[48%] text-right tabular-nums break-words">{{
+                parts.join(" / ")
               }}</strong>
               <UIcon name="i-lucide-chevron-down" class="shrink-0" />
             </button>
