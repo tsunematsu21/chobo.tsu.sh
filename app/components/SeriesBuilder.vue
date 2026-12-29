@@ -12,6 +12,7 @@ import { expression, operators, seriesLabels } from "../utils/series";
 defineProps<{ rows: Transaction[]; options: string[] }>();
 const config = defineModel<Definition>({ required: true });
 const open = ref("");
+const editorId = useId();
 const labels = computed(() => seriesLabels(config.value));
 const inputs = computed(() =>
   config.value.lines.map((line) => ({
@@ -32,10 +33,14 @@ function nextId() {
     if (!used.has(id)) return id;
   }
 }
+function revealNew(id: string) {
+  open.value = id;
+  void nextTick(() => document.getElementById(`${editorId}-${id}`)?.focus());
+}
 function addLine() {
   const line = sourceLine(nextId(), "all");
   config.value.lines.push(line);
-  open.value = line.id;
+  revealNew(line.id);
 }
 function addFormula() {
   const [a, b] = config.value.lines;
@@ -49,7 +54,7 @@ function addFormula() {
       visible: true,
       name: "",
     });
-    open.value = id;
+    revealNew(id);
   }
 }
 function referenced(id: string) {
@@ -65,27 +70,7 @@ function toggle(id: string) {
 </script>
 <template>
   <div class="space-y-3">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <h3 class="chobo-section-title">集計項目</h3>
-      <div class="flex flex-wrap gap-2">
-        <UButton
-          variant="outline"
-          icon="i-lucide-plus"
-          color="neutral"
-          @click="addLine"
-          >勘定科目を追加</UButton
-        >
-        <UButton
-          variant="outline"
-          icon="i-lucide-plus"
-          color="neutral"
-          :disabled="config.lines.length < 2"
-          title="計算式には勘定科目が2つ以上必要です。"
-          @click="addFormula"
-          >計算式を追加</UButton
-        >
-      </div>
-    </div>
+    <h3 class="chobo-section-title">集計項目</h3>
     <div class="chobo-surface overflow-hidden">
       <table class="query-table w-full text-sm text-left">
         <thead class="bg-muted text-muted text-xs">
@@ -116,21 +101,26 @@ function toggle(id: string) {
               <td class="p-2 sm:p-3" data-label="勘定科目">
                 <button
                   type="button"
-                  class="min-h-11 sm:min-h-9 text-left break-words font-medium hover:underline"
+                  :id="`${editorId}-${line.id}`"
+                  class="flex w-full min-w-0 min-h-11 sm:min-h-9 items-center gap-1 rounded text-left font-medium hover:underline focus-visible:outline-2 focus-visible:outline-primary"
                   :aria-expanded="open === line.id"
+                  :title="open === line.id ? '詳細を閉じる' : '詳細を開く'"
                   @click="toggle(line.id)"
                 >
-                  <span class="desktop-label">{{
+                  <span class="desktop-label min-w-0 break-words">{{
                     lineName({ ...line, name: "" })
                   }}</span>
-                  <span class="mobile-label">{{ lineName(line) }}</span>
+                  <span class="mobile-label min-w-0 break-words">{{
+                    lineName(line)
+                  }}</span>
                   <UIcon
                     :name="
                       open === line.id
                         ? 'i-lucide-chevron-up'
                         : 'i-lucide-chevron-down'
                     "
-                    class="align-middle ml-1"
+                    class="size-4 shrink-0 text-muted"
+                    aria-hidden="true"
                   />
                 </button>
                 <p class="mobile-label text-xs text-muted">
@@ -173,24 +163,13 @@ function toggle(id: string) {
                 <span v-else class="text-muted">—</span>
               </td>
               <td class="p-2" data-label="表示">
-                <USwitch
+                <SeriesVisibilityButton
                   v-model="line.visible"
-                  size="sm"
-                  :aria-label="`${labels.get(line.id)}を表示`"
+                  :label="labels.get(line.id) ?? line.id"
                 />
               </td>
               <td class="p-2 actions">
                 <div class="flex items-center gap-1 justify-end">
-                  <UButton
-                    variant="ghost"
-                    color="neutral"
-                    icon="i-lucide-sliders-horizontal"
-                    class="min-h-11 min-w-11 justify-center sm:min-h-9 sm:min-w-9"
-                    :aria-label="`${labels.get(line.id)}の条件を編集`"
-                    :aria-expanded="open === line.id"
-                    title="条件を編集"
-                    @click="toggle(line.id)"
-                  />
                   <UButton
                     v-if="config.lines.length > 1"
                     :disabled="referenced(line.id)"
@@ -275,26 +254,36 @@ function toggle(id: string) {
             </tr>
           </template>
           <template v-for="(f, i) in config.formulas" :key="f.id">
-            <tr class="border-t border-muted">
+            <tr
+              class="border-t border-muted"
+              :class="{ 'bg-elevated/40': open === f.id }"
+            >
               <td class="p-2 sm:p-3 font-semibold text-primary" data-label="ID">
                 {{ labels.get(f.id) }}
               </td>
               <td class="p-2 sm:p-3" data-label="計算式">
                 <button
                   type="button"
-                  class="min-h-11 sm:min-h-9 font-medium hover:underline text-left"
+                  :id="`${editorId}-${f.id}`"
+                  class="flex w-full min-w-0 min-h-11 sm:min-h-9 items-center gap-1 rounded text-left font-medium hover:underline focus-visible:outline-2 focus-visible:outline-primary"
                   :aria-expanded="open === f.id"
+                  :title="open === f.id ? '詳細を閉じる' : '詳細を開く'"
                   @click="toggle(f.id)"
                 >
-                  <span class="desktop-label">{{ expression(f, labels) }}</span>
-                  <span class="mobile-label">{{ f.name || "計算式" }}</span>
+                  <span class="desktop-label min-w-0 break-words">{{
+                    expression(f, labels)
+                  }}</span>
+                  <span class="mobile-label min-w-0 break-words">{{
+                    f.name || "計算式"
+                  }}</span>
                   <UIcon
                     :name="
                       open === f.id
                         ? 'i-lucide-chevron-up'
                         : 'i-lucide-chevron-down'
                     "
-                    class="align-middle"
+                    class="size-4 shrink-0 text-muted"
+                    aria-hidden="true"
                   />
                 </button>
                 <p class="mobile-label text-xs text-muted">
@@ -315,23 +304,14 @@ function toggle(id: string) {
               </td>
               <td class="p-2 text-muted desktop-cell" data-label="符号">—</td>
               <td class="p-2" data-label="表示">
-                <USwitch
+                <SeriesVisibilityButton
                   v-model="f.visible"
-                  size="sm"
-                  :aria-label="`${labels.get(f.id)}を表示`"
+                  :label="labels.get(f.id) ?? f.id"
                 />
               </td>
               <td class="p-2 actions">
                 <div class="flex items-center gap-1 justify-end">
                   <UButton
-                    variant="ghost"
-                    color="neutral"
-                    icon="i-lucide-sliders-horizontal"
-                    class="min-h-11 min-w-11 justify-center sm:min-h-9 sm:min-w-9"
-                    :aria-label="`${labels.get(f.id)}の計算式を編集`"
-                    title="計算式を編集"
-                    @click="toggle(f.id)"
-                  /><UButton
                     variant="ghost"
                     color="neutral"
                     icon="i-lucide-x"
@@ -389,6 +369,26 @@ function toggle(id: string) {
           </template>
         </tbody>
       </table>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <UButton
+        variant="outline"
+        icon="i-lucide-plus"
+        color="neutral"
+        class="min-h-11"
+        @click="addLine"
+        >勘定科目を追加</UButton
+      >
+      <UButton
+        variant="outline"
+        icon="i-lucide-plus"
+        color="neutral"
+        class="min-h-11"
+        :disabled="config.lines.length < 2"
+        title="計算式には勘定科目が2つ以上必要です。"
+        @click="addFormula"
+        >計算式を追加</UButton
+      >
     </div>
   </div>
 </template>
