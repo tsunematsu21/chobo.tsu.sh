@@ -29,7 +29,8 @@ function updateWidth(event: MediaQueryListEvent) {
 }
 onMounted(() => wideMedia?.addEventListener("change", updateWidth));
 onBeforeUnmount(() => wideMedia?.removeEventListener("change", updateWidth));
-const filterPanel = ref<HTMLElement>();
+const editingFilter = ref(false);
+let editRevision = 0;
 const limits = computed(() => defaults(props.rows));
 const options = computed(() => paths(props.rows));
 const merchants = computed(
@@ -80,7 +81,11 @@ function setPageSize(value: (typeof pageSizes)[number]) {
 }
 watch(detail, () => {
   page.value = 1;
-  if (resultsTop.value && resultsTop.value.getBoundingClientRect().top < 120)
+  if (
+    !editingFilter.value &&
+    resultsTop.value &&
+    resultsTop.value.getBoundingClientRect().top < 120
+  )
     scrollResults();
 });
 const showDebit = computed(() => {
@@ -125,27 +130,15 @@ function toggleFilters() {
       ?.focus({ preventScroll: true }),
   );
 }
-function editFilter(field: FilterField) {
-  showFilters.value = true;
-  void nextTick(() => {
-    const section = filterPanel.value?.querySelector<HTMLElement>(
-      `[data-filter-field="${field}"]`,
-    );
-    if (!section) return;
-    const disclosure = section.closest("details");
-    if (disclosure) disclosure.open = true;
-    const control = section.querySelector<HTMLElement>(
-      "button, input, [role=combobox]",
-    );
-    control?.focus();
-    if (
-      field === "period" ||
-      field === "accounts" ||
-      field === "merchants" ||
-      field === "sources"
-    )
-      control?.click();
-  });
+function setFilterEditing(open: boolean) {
+  const revision = ++editRevision;
+  if (open) editingFilter.value = true;
+  else {
+    // Keep the edit active through the result update/close flush.
+    void nextTick(() => {
+      if (revision === editRevision) editingFilter.value = false;
+    });
+  }
 }
 </script>
 <template>
@@ -198,7 +191,6 @@ function editFilter(field: FilterField) {
     >
       <aside
         v-if="!linked"
-        ref="filterPanel"
         aria-label="絞り込み条件"
         class="min-w-0 lg:sticky lg:overflow-y-auto"
         :class="[
@@ -315,8 +307,14 @@ function editFilter(field: FilterField) {
         </div>
         <ActiveTransactionFilters
           v-if="!linked"
+          v-model="scope"
+          v-model:period="period"
           :filters="activeFilters"
-          @edit="editFilter"
+          :rows="rows"
+          :options="options"
+          :limits="limits"
+          @editing="setFilterEditing"
+          @focus-results="focusResults"
           @remove="removeFilter"
           @reset="reset"
         />
