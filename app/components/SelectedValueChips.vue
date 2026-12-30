@@ -37,7 +37,7 @@ function fullLabel(item: Choice) {
           type="button"
           :aria-label="`${fullLabel(item)}を外す`"
           :title="fullLabel(item)"
-          class="flex min-w-0 max-w-full min-h-11 sm:min-h-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center gap-1 rounded-md bg-elevated px-2 py-1 text-left text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-[-2px]"
+          class="flex min-w-0 max-w-full min-h-11 sm:min-h-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 items-center gap-1 rounded-lg bg-primary/10 px-2 py-1 text-left text-xs hover:bg-muted focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-[-2px]"
           @click="emit('remove', item.value)"
         >
           <span class="min-w-0" :class="inMenu ? 'break-all' : 'truncate'">{{

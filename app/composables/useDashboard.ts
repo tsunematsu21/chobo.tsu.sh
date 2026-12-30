@@ -1,4 +1,5 @@
 import { computed, ref, shallowRef } from "vue";
+import { editSignature } from "../utils/edit-state";
 import {
   comparison,
   copyDefinition,
@@ -12,6 +13,24 @@ import {
 } from "../utils/widget-grid";
 export type Widget = Definition & { id: number; slot?: number };
 type Board = { id: string; name: string; widgets: Widget[] };
+
+// An implicit grid position and the same explicit position render identically.
+function dashboardSignature(boards: Board[]): string {
+  return editSignature(
+    boards.map((board) => {
+      const slots = new Map(
+        widgetLayout(board.widgets).map((item) => [item.id, item.slot]),
+      );
+      return {
+        ...board,
+        widgets: board.widgets.map((widget) => ({
+          ...widget,
+          slot: slots.get(widget.id),
+        })),
+      };
+    }),
+  );
+}
 
 export function useDashboard() {
   let serial = 0;
@@ -72,6 +91,12 @@ export function useDashboard() {
   const boards = ref(initialBoards());
   const snapshot = shallowRef<{ boards: Board[]; active: string }>();
   const managing = computed(() => !!snapshot.value);
+  const dirty = computed(() =>
+    snapshot.value
+      ? dashboardSignature(boards.value) !==
+        dashboardSignature(snapshot.value.boards)
+      : false,
+  );
   function begin() {
     if (snapshot.value) return;
     snapshot.value = {
@@ -101,6 +126,15 @@ export function useDashboard() {
     activeBoard.value = "all";
     editingId.value = undefined;
     boards.value = initialBoards();
+  }
+  // The prototype exposes only the existing primary dashboard. Resetting it
+  // leaves the other, hidden boards and their widget definitions untouched.
+  function resetCurrent() {
+    const primary = boards.value.find(
+      (board) => board.id === activeBoard.value,
+    );
+    const defaults = initialBoards().find((board) => board.id === "all");
+    if (primary && defaults) primary.widgets = defaults.widgets;
   }
   function addBoard(name: string) {
     if (!name.trim()) return;
@@ -194,12 +228,14 @@ export function useDashboard() {
   return {
     boards,
     managing,
+    dirty,
     begin,
     finish,
     activeBoard,
     widgets,
     editingId,
     reset,
+    resetCurrent,
     addBoard,
     renameBoard,
     deleteBoard,

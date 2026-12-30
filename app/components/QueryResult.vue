@@ -92,7 +92,7 @@ const step = computed(() =>
       >
         <span
           v-if="!hideTotalLabel"
-          class="mb-0.5 block text-xs font-medium text-muted break-words"
+          class="mb-1 block text-sm font-medium text-muted break-words"
           ><i
             v-if="config.subgroup === 'none' && result.series.length"
             class="inline-block mr-1 size-2 rounded-full"
@@ -100,11 +100,11 @@ const step = computed(() =>
           />{{ total.label }}</span
         >
         <strong
-          class="block font-semibold tracking-tight leading-tight text-highlighted break-words"
+          class="hig-amount block font-semibold tracking-tight leading-tight text-highlighted break-words"
           :class="
             large || drillable
-              ? 'text-2xl sm:text-3xl'
-              : 'text-2xl sm:text-[1.625rem]'
+              ? 'text-[1.75rem] sm:text-[2.125rem]'
+              : 'text-[1.75rem] sm:text-[2rem]'
           "
           >{{
             total.reason || formatted(total.value, total.unit)

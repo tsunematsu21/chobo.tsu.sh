@@ -87,26 +87,21 @@ function apply() {
         @click="setDraft(singleMonth(limits.latest))"
         >最新月</UButton
       >
-      <select
+      <USelect
         v-if="years.length > 1"
         aria-label="年を選択"
-        style="width: auto;"
-        :value="
+        placeholder="年を選択"
+        :items="years.map((year) => ({ label: `${year}年`, value: year }))"
+        :model-value="
           draft.start.endsWith('-01') &&
           draft.end === `${draft.start.slice(0, 4)}-12` &&
           !draft.all
             ? draft.start.slice(0, 4)
-            : ''
+            : undefined
         "
-        @change="
-          setDraft(yearRange(($event.target as HTMLSelectElement).value))
-        "
-      >
-        <option value="" disabled>年を選択</option>
-        <option v-for="year in years" :key="year" :value="year">
-          {{ year }}年
-        </option>
-      </select>
+        :content="{ position: 'popper', align: 'start' }"
+        @update:model-value="setDraft(yearRange($event))"
+      />
     </div>
     <div class="grid grid-cols-2 gap-3">
       <div class="grid gap-1">
@@ -171,16 +166,3 @@ function apply() {
     </div>
   </form>
 </template>
-<style scoped>
-select {
-  display: block;
-  width: 100%;
-  background: var(--ui-bg);
-  border: 1px solid var(--ui-border);
-  border-radius: 0.5rem;
-  padding: 0.5rem;
-}
-label {
-  min-width: 0;
-}
-</style>

@@ -39,51 +39,57 @@ const hint = computed(() =>
   <div class="grid min-w-0 gap-1 text-xs text-muted">
     <label :for="id">{{ label }}</label>
     <div
-      class="flex h-11 min-w-0 items-center gap-2 rounded-lg border border-default bg-default pl-3 pr-1 text-sm text-default focus-within:border-primary"
+      class="chobo-token-field flex min-h-11 min-w-0 flex-wrap items-center gap-1.5 rounded-lg border border-default bg-default p-1.5 text-sm text-default focus-within:border-primary"
     >
-      <UIcon name="i-lucide-search" class="size-4 shrink-0 text-muted" />
-      <input
-        :id="id"
-        ref="input"
-        v-model="draft"
-        type="text"
-        enterkeyhint="search"
-        autocomplete="off"
-        :placeholder="placeholder"
-        :aria-describedby="`${id}-hint`"
-        class="min-w-0 flex-1 bg-transparent py-2 text-base outline-none placeholder:text-dimmed sm:text-sm"
-        @compositionstart="composing = true"
-        @compositionend="composing = false"
-        @keydown="keydown"
+      <ul
+        v-if="terms.length"
+        class="flex min-w-0 max-w-full flex-wrap gap-1.5"
+        aria-label="検索語"
       >
-      <button
-        type="button"
-        class="min-h-9 shrink-0 rounded-md px-2 text-xs font-semibold text-primary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40"
-        :disabled="!draft.trim() || composing"
-        @click="add"
-      >
-        追加
-      </button>
+        <li
+          v-for="(term, index) in terms"
+          :key="term"
+          class="inline-flex max-w-full items-center gap-1 rounded-lg bg-primary/10 pl-2.5 text-xs text-highlighted"
+        >
+          <span class="min-w-0 break-all">{{ term }}</span>
+          <button
+            type="button"
+            :aria-label="`${term}の条件を解除`"
+            class="grid min-h-9 min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11 shrink-0 place-items-center rounded-lg text-primary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary"
+            @click="remove(index)"
+          >
+            <UIcon name="i-lucide-x" class="size-3.5" />
+          </button>
+        </li>
+      </ul>
+      <div class="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 basis-36">
+        <UIcon name="i-lucide-search" class="ml-1 size-4 shrink-0 text-muted" />
+        <input
+          :id="id"
+          ref="input"
+          v-model="draft"
+          type="text"
+          enterkeyhint="search"
+          autocomplete="off"
+          :placeholder="placeholder"
+          :aria-describedby="`${id}-hint`"
+          class="min-w-0 flex-1 bg-transparent py-2 text-base outline-none placeholder:text-dimmed sm:text-sm"
+          @compositionstart="composing = true"
+          @compositionend="composing = false"
+          @keydown="keydown"
+        >
+        <button
+          type="button"
+          class="min-h-9 pointer-coarse:min-h-11 shrink-0 rounded-md px-2 text-xs font-semibold text-primary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-40"
+          :disabled="!draft.trim() || composing"
+          @click="add"
+        >
+          追加
+        </button>
+      </div>
     </div>
     <p :id="`${id}-hint`" class="text-xs text-muted">
       Enterまたは「追加」で確定 · {{ hint }}
     </p>
-    <ul v-if="terms.length" class="flex flex-wrap gap-1.5" aria-label="検索語">
-      <li
-        v-for="(term, index) in terms"
-        :key="term"
-        class="inline-flex max-w-full items-center gap-1 rounded-md border border-primary/30 bg-primary/10 pl-2 text-xs text-highlighted"
-      >
-        <span class="min-w-0 break-all">{{ term }}</span>
-        <button
-          type="button"
-          :aria-label="`${term}の条件を解除`"
-          class="grid min-h-9 min-w-9 shrink-0 place-items-center rounded-md text-primary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary"
-          @click="remove(index)"
-        >
-          <UIcon name="i-lucide-x" class="size-3.5" />
-        </button>
-      </li>
-    </ul>
   </div>
 </template>

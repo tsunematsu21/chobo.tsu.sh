@@ -71,7 +71,9 @@ function toggle(id: string) {
 <template>
   <div class="space-y-3">
     <h3 class="chobo-section-title">集計項目</h3>
-    <div class="chobo-surface overflow-hidden">
+    <div
+      class="chobo-series-table min-w-0 overflow-hidden rounded-xl bg-default"
+    >
       <table class="query-table w-full text-sm text-left">
         <thead class="bg-muted text-muted text-xs">
           <tr>
@@ -116,8 +118,8 @@ function toggle(id: string) {
                   <UIcon
                     :name="
                       open === line.id
-                        ? 'i-lucide-chevron-up'
-                        : 'i-lucide-chevron-down'
+                        ? 'i-lucide-chevron-down'
+                        : 'i-lucide-chevron-right'
                     "
                     class="size-4 shrink-0 text-muted"
                     aria-hidden="true"
@@ -181,7 +183,7 @@ function toggle(id: string) {
                     :aria-label="`${labels.get(line.id)}を削除`"
                     variant="ghost"
                     color="neutral"
-                    icon="i-lucide-x"
+                    icon="i-lucide-trash-2"
                     class="min-h-11 min-w-11 justify-center sm:min-h-9 sm:min-w-9"
                     @click="config.lines.splice(i, 1)"
                   />
@@ -279,8 +281,8 @@ function toggle(id: string) {
                   <UIcon
                     :name="
                       open === f.id
-                        ? 'i-lucide-chevron-up'
-                        : 'i-lucide-chevron-down'
+                        ? 'i-lucide-chevron-down'
+                        : 'i-lucide-chevron-right'
                     "
                     class="size-4 shrink-0 text-muted"
                     aria-hidden="true"
@@ -314,7 +316,7 @@ function toggle(id: string) {
                   <UButton
                     variant="ghost"
                     color="neutral"
-                    icon="i-lucide-x"
+                    icon="i-lucide-trash-2"
                     class="min-h-11 min-w-11 justify-center sm:min-h-9 sm:min-w-9"
                     :aria-label="`${labels.get(f.id)}を削除`"
                     title="削除"
@@ -372,9 +374,9 @@ function toggle(id: string) {
     </div>
     <div class="flex flex-wrap gap-2">
       <UButton
-        variant="outline"
+        variant="soft"
         icon="i-lucide-plus"
-        color="neutral"
+        color="primary"
         class="min-h-11"
         @click="addLine"
         >勘定科目を追加</UButton
@@ -397,7 +399,10 @@ function toggle(id: string) {
 .mobile-fields {
   display: none;
 }
-@media (max-width: 820px) {
+.chobo-series-table {
+  container-type: inline-size;
+}
+@container (max-width: 820px) {
   .query-table,
   .query-table tbody {
     display: block;

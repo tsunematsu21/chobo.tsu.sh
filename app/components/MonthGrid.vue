@@ -59,7 +59,7 @@ function move(offset: number) {
         v-for="cell in cells"
         :key="cell.key"
         type="button"
-        class="chobo-month min-h-11 rounded-lg px-1 text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
+        class="chobo-month hig-month min-h-11 rounded-full px-1 text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-40"
         :class="
           value === cell.key
             ? 'bg-primary text-inverted font-semibold'
