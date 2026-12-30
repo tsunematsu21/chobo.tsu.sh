@@ -1,26 +1,29 @@
 <script setup lang="ts">
 import type { AnalysisLink } from "../utils/analysis-link";
-import { paths, preset, sourceLine } from "../utils/explore";
+import { paths, preset, type Scope, sourceLine } from "../utils/explore";
 import type { Transaction } from "../utils/ledger";
 import { defaults, type Range, rangeLabel } from "../utils/period";
 import { evaluateWidget } from "../utils/series";
-import {
-  activeTransactionFilters,
-  clearTransactionFilter,
-  type FilterField,
-} from "../utils/transaction-filters";
+import { activeTransactionFilters } from "../utils/transaction-filters";
 
 const props = defineProps<{
   rows: Transaction[];
   period: Range;
   linked?: AnalysisLink;
   canReturn: boolean;
+  embedded?: boolean;
 }>();
 const emit = defineEmits<{ back: []; clear: [] }>();
 const scope = ref(sourceLine("A", "all").scope);
 const period = ref({ ...props.period });
-const editingFilter = ref(false);
-let editRevision = 0;
+const filterOpen = ref(false);
+const filterRevision = ref(0);
+function openFilters() {
+  if (filterOpen.value) return;
+  filterRevision.value++;
+  filterOpen.value = true;
+}
+const filterButton = ref<{ $el: HTMLElement }>();
 const limits = computed(() => defaults(props.rows));
 const options = computed(() => paths(props.rows));
 const merchants = computed(
@@ -52,6 +55,7 @@ const pageSizes = [25, 50, 100] as const;
 const pageSize = ref<(typeof pageSizes)[number]>(50);
 const page = ref(1);
 const resultsTop = ref<HTMLElement>();
+
 const start = computed(() => (page.value - 1) * pageSize.value);
 const end = computed(() =>
   Math.min(start.value + pageSize.value, detail.value.length),
@@ -72,7 +76,7 @@ function setPageSize(value: (typeof pageSizes)[number]) {
 watch(detail, () => {
   page.value = 1;
   if (
-    !editingFilter.value &&
+    !filterOpen.value &&
     resultsTop.value &&
     resultsTop.value.getBoundingClientRect().top < 120
   )
@@ -95,98 +99,122 @@ const invalid = computed(
     scope.value.max !== undefined &&
     scope.value.min > scope.value.max,
 );
-function reset() {
-  scope.value = sourceLine("A", "all").scope;
-  period.value = { ...limits.value.all };
-  focusResults();
+function applyFilters(next: Scope, nextPeriod: Range) {
+  if (!filterOpen.value) return;
+  scope.value = next;
+  period.value = nextPeriod;
+  filterOpen.value = false;
+  scrollResults();
 }
-function focusResults() {
-  void nextTick(() =>
-    document
-      .getElementById("transaction-results-title")
-      ?.focus({ preventScroll: true }),
-  );
-}
-function removeFilter(field: FilterField) {
-  if (field === "period") period.value = { ...limits.value.all };
-  else scope.value = clearTransactionFilter(scope.value, field);
-  focusResults();
-}
-function setFilterEditing(open: boolean) {
-  const revision = ++editRevision;
-  if (open) editingFilter.value = true;
-  else {
-    // Keep the edit active through the result update/close flush.
-    void nextTick(() => {
-      if (revision === editRevision) editingFilter.value = false;
-    });
-  }
+function restoreFilterFocus(event: Event) {
+  event.preventDefault();
+  void nextTick(() => filterButton.value?.$el.focus({ preventScroll: true }));
 }
 </script>
 <template>
   <section class="space-y-5" aria-label="取引一覧">
-    <ContextBackButton
-      v-if="canReturn"
-      label="分析に戻る"
+    <ContextToolbar
+      v-if="!embedded"
+      title="取引一覧"
+      heading-id="transactions-title"
+      :primary-in-toolbar="!!linked"
+      :back-label="canReturn ? '分析に戻る' : undefined"
       @back="emit('back')"
-    />
-    <div class="chobo-page-heading">
-      <h2
-        id="transactions-title"
-        tabindex="-1"
-        class="chobo-page-title scroll-mt-36"
-      >
-        取引一覧
-      </h2>
-    </div>
-    <section
-      aria-label="絞り込み条件"
-      class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-default bg-default p-4"
     >
-      <template v-if="linked">
-        <div class="min-w-0 space-y-1">
-          <p class="text-xs text-muted">
-            分析の絞り込み · {{ rangeLabel(linked.period) }}
-          </p>
-          <p class="font-medium break-words">
-            {{ linked.label
-            }}<span v-if="linked.selectedLabel">
-              / {{ linked.selectedLabel }}</span
-            >
-          </p>
-        </div>
+      <template #primary>
         <UButton
+          v-if="linked"
           variant="ghost"
           color="neutral"
           icon="i-lucide-x"
+          class="hig-toolbar-command"
+          aria-label="絞り込みを解除"
+          title="絞り込みを解除"
           @click="emit('clear')"
-          >絞り込みを解除</UButton
+          ><span class="hidden lg:inline">絞り込みを解除</span></UButton
         >
+        <UButton
+          v-else
+          ref="filterButton"
+          type="button"
+          icon="i-lucide-list-filter"
+          color="neutral"
+          variant="ghost"
+          class="hig-toolbar-command hig-filter-command relative"
+          :aria-label="
+            activeFilters.length
+              ? `絞り込み（${activeFilters.length}件）`
+              : '絞り込み'
+          "
+          title="絞り込み"
+          @click="openFilters"
+        >
+          <span class="hidden lg:inline">絞り込み</span>
+          <span
+            v-if="activeFilters.length"
+            class="hig-filter-badge"
+            aria-hidden="true"
+            >{{
+              activeFilters.length
+            }}</span
+          >
+        </UButton>
       </template>
-      <ActiveTransactionFilters
-        v-else
-        v-model="scope"
-        v-model:period="period"
-        :filters="activeFilters"
-        :rows="rows"
-        :options="options"
-        :limits="limits"
-        @editing="setFilterEditing"
-        @focus-results="focusResults"
-        @remove="removeFilter"
-        @reset="reset"
-      />
+    </ContextToolbar>
+    <UModal
+      v-model:open="filterOpen"
+      title="絞り込み"
+      description="取引の検索条件を設定します"
+      :dismissible="false"
+      :transition="false"
+      :close="false"
+      :ui="{
+        content:
+          'hig-widget-sheet hig-filter-sheet hig-motion-sheet hig-app-shell translate-x-0 translate-y-0 lg:-translate-x-1/2 lg:-translate-y-1/2',
+        overlay: 'bg-black/40 hig-sheet-overlay',
+      }"
+      :content="{ onCloseAutoFocus: restoreFilterFocus }"
+    >
+      <template #content>
+        <div class="hig-widget-sheet-body" :inert="!filterOpen">
+          <TransactionFilterSheet
+            :key="filterRevision"
+            :initial-scope="scope"
+            :period="period"
+            :rows="rows"
+            :options="options"
+            :limits="limits"
+            @cancel="filterOpen = false"
+            @apply="applyFilters"
+          />
+        </div>
+      </template>
+    </UModal>
+    <section
+      v-if="linked"
+      aria-label="分析の絞り込み"
+      class="chobo-surface flex flex-wrap items-center justify-between gap-3 p-4"
+    >
+      <div class="min-w-0 space-y-1">
+        <p class="text-xs text-muted">
+          分析の絞り込み · {{ rangeLabel(linked.period) }}
+        </p>
+        <p class="font-medium break-words">
+          {{ linked.label
+          }}<span v-if="linked.selectedLabel">
+            / {{ linked.selectedLabel }}</span
+          >
+        </p>
+      </div>
     </section>
     <div
       ref="resultsTop"
-      class="chobo-surface min-w-0 space-y-3 p-4 sm:p-5"
-      :class="
-        canReturn
-          ? 'scroll-mt-20 lg:scroll-mt-36'
-          : 'scroll-mt-4 lg:scroll-mt-[5.5rem]'
-      "
+      class="chobo-surface hig-transaction-results min-w-0 space-y-3 p-4 sm:p-6"
+      :style="{ scrollMarginTop: 'calc(var(--hig-toolbar-height) + 12px)' }"
     >
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div
+        class="flex flex-wrap items-center justify-between gap-2 border-b border-muted pb-3"
+      >
         <h3
           id="transaction-results-title"
           tabindex="-1"
@@ -197,29 +225,25 @@ function setFilterEditing(open: boolean) {
             invalid ? "取引一覧" : `${detail.length.toLocaleString("ja-JP")}件`
           }}
         </h3>
-        <fieldset
-          v-if="!invalid"
-          class="flex flex-wrap items-center gap-1"
-          aria-label="1ページの表示件数"
-        >
-          <span class="text-xs text-muted mr-1">表示件数</span>
-          <UButton
-            v-for="size in pageSizes"
-            :key="size"
-            size="sm"
-            class="min-h-10 sm:min-h-8"
-            :variant="pageSize === size ? 'soft' : 'ghost'"
-            :color="pageSize === size ? 'primary' : 'neutral'"
-            :aria-pressed="pageSize === size"
-            @click="setPageSize(size)"
-            >{{ size }}件</UButton
-          >
-        </fieldset>
+        <div v-if="!invalid" class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-muted">表示件数</span>
+          <SegmentedControl
+            :model-value="pageSize"
+            label="1ページの表示件数"
+            :options="
+              pageSizes.map((size) => ({ value: size, label: `${size}件` }))
+            "
+            @update:model-value="setPageSize"
+          />
+        </div>
       </div>
       <p v-if="invalid" role="alert" class="text-sm text-warning">
         金額の下限を上限以下にしてください。
       </p>
       <template v-else>
+        <p v-if="!linked" class="text-xs text-muted">
+          {{ rangeLabel(period) }}
+        </p>
         <p v-if="linked" class="text-xs text-muted">
           {{ result.evidence(linked.drill) }}
         </p>

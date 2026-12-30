@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { Widget } from "../composables/useDashboard";
+import type { PinnedWidget as Widget } from "../composables/useAnalysisLibrary";
 import { paths, title } from "../utils/explore";
 import type { Transaction } from "../utils/ledger";
-import { defaults, type Range } from "../utils/period";
+import { defaults, type Range, rangeLabel } from "../utils/period";
 import { placeWidget, vacantSlots, widgetLayout } from "../utils/widget-grid";
 import { snappedWidth } from "../utils/widget-width";
 
@@ -30,102 +30,61 @@ function dropInSlot(slot: number) {
 }
 const props = defineProps<{
   managing: boolean;
+  dirty: boolean;
   widgets: Widget[];
-  boards: { id: string; name: string; widgets: Widget[] }[];
   rows: Transaction[];
 }>();
-const board = defineModel<string>("board", { required: true });
 const emit = defineEmits<{
   begin: [];
+  "add-widget": [];
   finish: [cancel: boolean];
-  analyze: [widget?: Widget];
   detail: [widget: Widget];
   resize: [index: number, width: 1 | 2 | 3];
-  duplicate: [index: number];
   move: [index: number, delta: number];
   place: [index: number, slot: number];
   remove: [index: number];
-  addBoard: [name: string];
-  renameBoard: [name: string, id: string];
-  deleteBoard: [id: string];
   reset: [];
 }>();
 const limits = computed(() => defaults(props.rows));
 const actions = {
-  add: "タブを追加",
-  rename: "タブ名を変更",
-  delete: "タブを削除",
-  remove: "ウィジェットを削除",
+  remove: "ピン留めを解除",
   reset: "初期状態に戻す",
 };
-const action = ref<keyof typeof actions>("add");
+const action = ref<keyof typeof actions>("remove");
 const dialog = ref<HTMLDialogElement>();
-const name = ref("");
 const selected = ref(0);
 const selectedWidget = computed(() => props.widgets[selected.value]);
-const active = computed(() => props.boards.find((b) => b.id === board.value));
-const subjectId = ref("");
-const subject = computed(() =>
-  props.boards.find((b) => b.id === subjectId.value),
-);
-const naming = computed(
-  () => action.value === "add" || action.value === "rename",
-);
-const duplicate = computed(() =>
-  props.boards.some(
-    (b) =>
-      b.name === name.value.trim() &&
-      (action.value === "add" || b.id !== subjectId.value),
-  ),
-);
-const toolbar = ref<HTMLElement>();
-async function ask(next: keyof typeof actions, index = 0, id = board.value) {
-  subjectId.value = id;
+async function ask(next: keyof typeof actions, index = 0) {
   action.value = next;
   selected.value = index;
-  name.value = next === "rename" ? (subject.value?.name ?? "") : "";
   await nextTick();
   dialog.value?.showModal();
-  dialog.value?.querySelector("input")?.select();
 }
 function confirm() {
-  if (naming.value && (!name.value.trim() || duplicate.value)) return;
   dialog.value?.close();
-  switch (action.value) {
-    case "add":
-      emit("addBoard", name.value);
-      break;
-    case "rename":
-      emit("renameBoard", name.value, subjectId.value);
-      break;
-    case "delete":
-      emit("deleteBoard", subjectId.value);
-      break;
-    case "remove":
-      emit("remove", selected.value);
-      break;
-    case "reset":
-      emit("reset");
-      break;
-  }
+  if (action.value === "remove") emit("remove", selected.value);
+  else emit("reset");
   nextTick(() =>
-    toolbar.value
-      ?.querySelector<HTMLButtonElement>(
-        'button[aria-pressed="true"],button[aria-label="タブを追加"]',
-      )
-      ?.focus(),
+    document.getElementById("home-title")?.focus({ preventScroll: true }),
   );
 }
-
 function inspect(widget: Widget) {
   emit("detail", widget);
 }
-function tabMenu(id: string) {
-  return [
-    { label: "名前を変更", onSelect: () => ask("rename", 0, id) },
-    { label: "削除", onSelect: () => ask("delete", 0, id) },
-  ];
-}
+const viewMenu = [
+  [
+    {
+      label: "編集",
+      icon: "i-lucide-pencil",
+      onSelect: () => emit("begin"),
+    },
+    {
+      label: "ピン留めを選ぶ",
+      icon: "i-lucide-plus",
+      onSelect: () => emit("add-widget"),
+    },
+  ],
+];
 const announcement = ref("");
 function reorder(event: KeyboardEvent, i: number) {
   const delta =
@@ -256,18 +215,6 @@ function keyResize(event: KeyboardEvent, widget: Widget, index: number) {
 }
 function menu(widget: Widget, i: number) {
   return [
-    [
-      {
-        label: "編集",
-        icon: "i-lucide-pencil",
-        onSelect: () => emit("analyze", widget),
-      },
-      {
-        label: "複製",
-        icon: "i-lucide-copy",
-        onSelect: () => emit("duplicate", i),
-      },
-    ],
     ([1, 2, 3] as const).map((width) => ({
       label: width === 3 ? "全幅" : `${width}列幅`,
       icon: widget.width === width ? "i-lucide-check" : undefined,
@@ -275,8 +222,8 @@ function menu(widget: Widget, i: number) {
     })),
     [
       {
-        label: "削除",
-        icon: "i-lucide-trash-2",
+        label: "ピン留めを解除",
+        icon: "i-lucide-pin-off",
         onSelect: () => ask("remove", i),
       },
     ],
@@ -284,98 +231,72 @@ function menu(widget: Widget, i: number) {
 }
 </script>
 <template>
-  <section v-if="rows.length" aria-label="ダッシュボード">
-    <div class="chobo-page-heading mb-5">
-      <h2 class="chobo-page-title">ダッシュボード</h2>
-      <div class="flex flex-wrap items-center gap-2">
-        <PeriodFilter v-model:range="range" :limits="limits" />
-        <template v-if="managing"
-          ><UButton
+  <section v-if="rows.length" aria-label="ホーム">
+    <ContextToolbar
+      :title="managing ? 'ホームを編集中' : 'ホーム'"
+      :compact-title="managing ? '編集中' : undefined"
+      heading-id="home-title"
+      :editing="managing"
+      primary-in-toolbar
+      :dirty="dirty"
+      :back-label="managing ? '編集をキャンセル' : undefined"
+      @back="emit('finish', true)"
+    >
+      <template #dock>
+        <UButton
+          v-if="managing"
+          icon="i-lucide-plus"
+          variant="ghost"
+          color="neutral"
+          class="hig-toolbar-command"
+          aria-label="ピン留めを選ぶ"
+          title="ピン留めを選ぶ"
+          @click="emit('add-widget')"
+          ><span class="hidden lg:inline">ピン留めを選ぶ</span></UButton
+        >
+        <PeriodFilter
+          v-else
+          v-model:range="range"
+          :limits="limits"
+          :show-label="false"
+          toolbar
+        />
+      </template>
+      <template #primary>
+        <UButton
+          v-if="managing"
+          icon="i-lucide-check"
+          class="hig-toolbar-icon hig-toolbar-primary shrink-0 justify-center p-0"
+          aria-label="完了"
+          title="完了"
+          @click="emit('finish', false)"
+        />
+        <UDropdownMenu
+          v-else
+          :modal="false"
+          :items="viewMenu"
+          :content="{ side: 'bottom', align: 'end' }"
+        >
+          <UButton
+            id="dashboard-actions"
             color="neutral"
             variant="ghost"
-            class="min-h-10"
-            @click="emit('finish', true)"
-            >キャンセル</UButton
-          ><UButton class="min-h-10" @click="emit('finish', false)"
-            >完了</UButton
-          ></template
-        >
-        <UButton
-          v-else
-          color="neutral"
-          variant="outline"
-          icon="i-lucide-pencil"
-          class="min-h-10"
-          @click="emit('begin')"
-          >ダッシュボードを編集</UButton
-        >
-      </div>
-    </div>
-    <div
-      class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-default"
-    >
-      <nav
-        ref="toolbar"
-        aria-label="ダッシュボードの切り替え"
-        class="flex flex-wrap gap-1"
-      >
-        <div
-          v-for="tab in boards"
-          :key="tab.id"
-          class="chobo-board-tab group flex min-w-0 items-center"
-          :class="board === tab.id ? 'is-active' : ''"
-        >
-          <button
-            type="button"
-            class="min-h-11 px-3 text-sm break-words hover:text-primary aria-pressed:font-semibold"
-            :aria-pressed="board === tab.id"
-            @click="board = tab.id"
-          >
-            {{ tab.name }}
-          </button>
-          <UDropdownMenu v-if="managing" :modal="false" :items="tabMenu(tab.id)"
-            ><UButton
-              icon="i-lucide-ellipsis-vertical"
-              color="neutral"
-              variant="ghost"
-              :aria-label="`${tab.name}タブのメニュー`"
-              :class="
-                board === tab.id
-                  ? ''
-                  : 'lg:opacity-40 group-hover:opacity-100 focus-visible:opacity-100'
-              "
-            /></UDropdownMenu
-          >
-        </div>
-        <UButton
-          icon="i-lucide-plus"
-          color="neutral"
-          variant="ghost"
-          v-if="managing"
-          title="タブを追加"
-          aria-label="タブを追加"
-          @click="ask('add')"
-        />
-      </nav>
-      <UButton
-        v-if="managing && active"
-        icon="i-lucide-plus"
-        class="min-h-10"
-        @click="emit('analyze')"
-        >ウィジェットを追加</UButton
-      >
-    </div>
+            icon="i-lucide-ellipsis"
+            class="hig-toolbar-icon shrink-0 justify-center p-0"
+            aria-label="ホームの操作"
+            title="ホームの操作"
+          />
+        </UDropdownMenu>
+      </template>
+    </ContextToolbar>
+    <p class="mb-3 text-xs text-muted lg:hidden">{{ rangeLabel(range) }}</p>
     <p v-if="!widgets.length" class="py-10 text-center text-muted">
-      {{
-        active
-          ? "まだ白紙のダッシュボード。気になる数字を並べてみましょう。"
-          : "まずはタブを追加して、ダッシュボードを作りましょう。"
-      }}
+      まだ何もピン留めされていません。分析を選んで、気になる数字を並べましょう。
     </p>
     <p class="sr-only" role="status">{{ announcement }}</p>
     <div
       ref="grid"
-      class="dashboard-grid grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3"
+      class="dashboard-grid grid gap-3 sm:gap-5 md:grid-cols-2 xl:grid-cols-3"
     >
       <article
         v-for="(widget, i) in widgets"
@@ -418,7 +339,7 @@ function menu(widget: Widget, i: number) {
             <UIcon name="i-lucide-grip-vertical" class="size-4" />
           </button>
           <h3
-            class="mr-auto min-w-0 text-sm font-semibold leading-5 text-highlighted break-words"
+            class="mr-auto min-w-0 text-sm font-semibold leading-5 text-muted break-words"
           >
             {{ title(widget) }}
           </h3>
@@ -439,7 +360,7 @@ function menu(widget: Widget, i: number) {
           <UDropdownMenu v-else :modal="false" :items="menu(widget, i)">
             <UButton
               :id="`edit-widget-${widget.id}`"
-              icon="i-lucide-ellipsis-vertical"
+              icon="i-lucide-ellipsis"
               color="neutral"
               variant="ghost"
               :aria-label="`${title(widget)}のメニュー`"
@@ -471,11 +392,14 @@ function menu(widget: Widget, i: number) {
         >
           <span class="resize-grip" aria-hidden="true" />
         </button>
+        <p v-if="widget.period" class="mb-2 text-xs text-muted">
+          固定期間：{{ rangeLabel(widget.period) }}
+        </p>
         <SavedQuery
           :widget="widget"
           :rows="rows"
           :options="options"
-          :range="range"
+          :range="widget.period ?? range"
         />
       </article>
       <template v-if="managing">
@@ -516,34 +440,19 @@ function menu(widget: Widget, i: number) {
     <dialog
       ref="dialog"
       aria-labelledby="dashboard-action"
-      class="m-auto w-[min(92vw,26rem)] rounded-2xl border border-default bg-default p-6 text-default shadow-xl backdrop:bg-black/40"
+      class="hig-sheet m-auto w-[min(92vw,26rem)] rounded-2xl border border-default bg-default p-6 text-default shadow-xl backdrop:bg-black/40"
     >
       <form class="space-y-5" @submit.prevent="confirm">
         <h2 id="dashboard-action" class="text-lg font-semibold">
           {{ actions[action] }}
         </h2>
-        <label v-if="naming" class="grid gap-2 text-sm"
-          >タブ名
-          <input
-            v-model="name"
-            required
-            maxlength="40"
-            class="rounded-lg border border-default bg-default p-3"
-          >
-          <span v-if="duplicate" class="text-error"
-            >そのタブ名は使われています。</span
-          >
-        </label>
-        <p v-else-if="action === 'delete'" class="break-all">
-          「{{ subject?.name }}」とウィジェット{{
-            subject?.widgets.length
-          }}件を削除しますか？
-        </p>
-        <p v-else-if="action === 'reset'">
-          すべてのタブとウィジェットを初期状態に戻しますか？
+        <p v-if="action === 'reset'">
+          ホームのピン留めと配置を初期状態に戻しますか？分析は残ります。
         </p>
         <p v-else-if="selectedWidget">
-          「{{ title(selectedWidget) }}」を削除しますか？
+          「{{
+            title(selectedWidget)
+          }}」をホームから外しますか？分析は残ります。
         </p>
         <div class="flex justify-end gap-2">
           <UButton
@@ -553,20 +462,9 @@ function menu(widget: Widget, i: number) {
             @click="dialog?.close()"
             >キャンセル</UButton
           >
-          <UButton
-            type="submit"
-            :color="naming ? 'primary' : 'error'"
-            :disabled="naming && (!name.trim() || duplicate)"
-            >{{
-              naming
-                ? action === "add"
-                  ? "追加"
-                  : "変更"
-                : action === "reset"
-                  ? "初期状態に戻す"
-                  : "削除"
-            }}</UButton
-          >
+          <UButton type="submit" color="error">{{
+            action === "reset" ? "初期状態に戻す" : "解除"
+          }}</UButton>
         </div>
       </form>
     </dialog>

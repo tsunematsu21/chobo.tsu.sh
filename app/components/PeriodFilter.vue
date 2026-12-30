@@ -5,53 +5,57 @@ const props = withDefaults(
   defineProps<{
     limits: ReturnType<typeof defaults>;
     showLabel?: boolean;
+    toolbar?: boolean;
   }>(),
   { showLabel: true },
 );
 const range = defineModel<Range>("range", { required: true });
-const dialog = ref<HTMLDialogElement>();
-const opened = ref(false);
-const headingId = useId();
-async function open() {
-  opened.value = true;
-  await nextTick();
-  dialog.value?.showModal();
-}
-function close() {
-  dialog.value?.close();
-}
+const open = ref(false);
+const popoverContent = computed(() => ({
+  align: props.toolbar ? ("end" as const) : ("start" as const),
+  collisionPadding: 8,
+  "aria-label": "期間を選ぶ",
+}));
 function apply(next: Range) {
   range.value = next;
-  close();
+  open.value = false;
 }
 </script>
 <template>
-  <div>
-    <UButton
-      block
-      class="min-h-10 justify-start"
-      color="neutral"
-      variant="outline"
-      icon="i-lucide-calendar-days"
-      aria-haspopup="dialog"
-      :aria-label="`期間 ${rangeLabel(range)}`"
-      @click="open"
-      >{{ props.showLabel ? "期間　" : "" }}{{ rangeLabel(range) }}</UButton
+  <div class="min-w-0">
+    <UPopover
+      v-model:open="open"
+      :modal="false"
+      :content="popoverContent"
+      :ui="{
+        content:
+          'w-[min(92vw,28rem)] max-h-[min(75dvh,var(--reka-popper-available-height))] overflow-y-auto p-3 sm:p-4',
+      }"
     >
-    <dialog
-      ref="dialog"
-      :aria-labelledby="headingId"
-      class="m-auto max-h-[90dvh] w-[min(92vw,28rem)] rounded-2xl border border-default bg-default p-5 text-default shadow-xl backdrop:bg-black/40"
-      @close="opened = false"
-    >
-      <PeriodPicker
-        v-if="opened"
-        :range="range"
-        :limits="limits"
-        :heading-id="headingId"
-        @apply="apply"
-        @cancel="close"
-      />
-    </dialog>
+      <UButton
+        :block="!toolbar"
+        :class="
+          toolbar
+            ? 'hig-toolbar-command hig-calendar-command'
+            : 'min-h-10 justify-start'
+        "
+        color="neutral"
+        :variant="toolbar ? 'ghost' : 'outline'"
+        icon="i-lucide-calendar"
+        :aria-label="`期間 ${rangeLabel(range)}`"
+        ><span :class="toolbar ? 'hidden lg:inline' : ''"
+          >{{ props.showLabel ? "期間　" : "" }}{{ rangeLabel(range) }}</span
+        ></UButton
+      >
+      <template #content>
+        <PeriodPicker
+          v-if="open"
+          :range="range"
+          :limits="limits"
+          @apply="apply"
+          @cancel="open = false"
+        />
+      </template>
+    </UPopover>
   </div>
 </template>

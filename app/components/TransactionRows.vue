@@ -21,11 +21,22 @@ function toggle(id: number) {
 }
 </script>
 <template>
-  <div class="divide-y divide-muted">
-    <div v-for="{ row, parts, accounts } in entries" :key="row.id">
+  <div class="hig-ledger-list">
+    <div
+      class="hig-ledger-columns hidden sm:grid gap-x-3 px-4 py-2 text-xs font-semibold text-muted"
+      aria-hidden="true"
+    >
+      <span>日付</span><span>取引先・勘定科目</span
+      ><span class="text-right">金額</span><span></span>
+    </div>
+    <div
+      v-for="{ row, parts, accounts } in entries"
+      :key="row.id"
+      class="hig-ledger-row-wrap"
+    >
       <button
         type="button"
-        class="transaction-row grid w-full items-center gap-x-3 gap-y-1 rounded-md px-2 py-3 text-left text-sm hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary"
+        class="transaction-row grid w-full items-center gap-x-3 gap-y-1 rounded-lg px-3 sm:px-4 py-3.5 text-left text-sm hover:bg-elevated focus-visible:outline-2 focus-visible:outline-primary"
         :aria-expanded="expanded.includes(row.id)"
         @click="toggle(row.id)"
       >
@@ -38,13 +49,13 @@ function toggle(id: number) {
         >
         <span class="transaction-description min-w-0 break-words">
           <span
-            class="transaction-name block font-medium text-highlighted break-words min-w-0"
+            class="transaction-name block font-semibold text-highlighted break-words min-w-0"
             >{{
               row.description
             }}</span
           >
           <span
-            class="transaction-accounts mt-0.5 block text-xs leading-relaxed text-muted break-words min-w-0"
+            class="transaction-accounts mt-1 block text-xs leading-relaxed text-muted break-words min-w-0"
             >{{
               [...accounts].map((a) => accountLabel(a)).join(" / ")
             }}</span
@@ -68,35 +79,41 @@ function toggle(id: number) {
           }}</strong>
         </span>
         <UIcon
-          :name="
-            expanded.includes(row.id)
-              ? 'i-lucide-chevron-up'
-              : 'i-lucide-chevron-down'
-          "
-          class="transaction-chevron size-4 shrink-0 text-muted"
+          name="i-lucide-chevron-right"
+          class="transaction-chevron hig-disclosure-chevron size-4 shrink-0 text-muted"
+          :class="{ 'hig-disclosure-open': expanded.includes(row.id) }"
         />
       </button>
-      <div v-if="expanded.includes(row.id)" class="pb-3">
-        <div class="ml-3 border-l border-default pl-3 text-sm">
-          <p class="text-xs text-muted">仕訳（借方＋・貸方−）</p>
-          <p
-            v-for="(posting, i) in row.postings"
-            :key="i"
-            class="flex justify-between gap-2 break-all py-1"
-          >
-            <span>{{ posting.account }}</span
-            ><span>{{ formatYen(posting.amount) }}</span>
-          </p>
+      <Transition name="hig-disclosure">
+        <div v-if="expanded.includes(row.id)" class="hig-disclosure">
+          <div class="hig-disclosure-inner">
+            <div class="pb-3">
+              <div class="mx-3 rounded-xl bg-muted px-4 py-3 text-sm">
+                <p class="text-xs text-muted">仕訳（借方＋・貸方−）</p>
+                <p
+                  v-for="(posting, i) in row.postings"
+                  :key="i"
+                  class="flex justify-between gap-2 break-all py-1"
+                >
+                  <span>{{ posting.account }}</span
+                  ><span>{{ formatYen(posting.amount) }}</span>
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
+      </Transition>
     </div>
   </div>
 </template>
 
 <style scoped>
+.hig-ledger-row-wrap + .hig-ledger-row-wrap {
+  border-top: 1px solid var(--ui-border-muted);
+}
 .transaction-row {
   grid-template-columns: minmax(0, 1fr) minmax(0, 38%) auto;
-  grid-template-areas: "date amount chevron" "name amount chevron" "accounts accounts accounts";
+  grid-template-areas: "name amount chevron" "date amount chevron" "accounts accounts accounts";
 }
 .transaction-date {
   grid-area: date;
@@ -121,7 +138,8 @@ function toggle(id: number) {
     display: block;
     grid-area: description;
   }
-  .transaction-row {
+  .transaction-row,
+  .hig-ledger-columns {
     grid-template-columns: 6rem minmax(0, 1fr) minmax(0, 30%) auto;
     grid-template-areas: "date description amount chevron";
   }

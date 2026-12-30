@@ -181,6 +181,11 @@
   }
 }
 /* Use the same capsule with more vertical reading space in landscape. */
+@media (width < 20rem) {
+  .hig-navigation-container:has(.hig-dock-action:not(:empty)) {
+    --hig-dock-inline-inset: 0.5rem;
+  }
+}
 @media (40rem <= width < 64rem) and (height < 34rem) {
   :root {
     --chobo-main-dock: 3.5rem;
@@ -366,4 +371,2224 @@ html {
 ):focus-visible {
   outline: 2px solid var(--ui-primary);
   outline-offset: 2px;
+}
+
+/* HIG-inspired web prototype: distinct navigation, restrained surfaces,
+   readable hierarchy, and familiar native radio semantics. */
+.chobo-app-header {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.035);
+}
+.chobo-global-tools .chobo-appearance-tools {
+  gap: 0.125rem;
+}
+.chobo-file-button {
+  margin-inline-start: 0.375rem;
+}
+.chobo-page-title {
+  font-size: 1.625rem;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+@media (min-width: 640px) {
+  .chobo-page-title {
+    font-size: 1.875rem;
+  }
+}
+.chobo-section-title {
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.chobo-surface {
+  border-color: var(--ui-border-muted);
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.045);
+}
+.chobo-board-toolbar {
+  align-items: end;
+}
+.chobo-page-nav::before {
+  background: color-mix(in srgb, var(--ui-primary) 10%, var(--ui-bg));
+  border: 1px solid color-mix(in srgb, var(--ui-primary) 38%, var(--ui-bg));
+}
+.chobo-page[aria-current="page"] {
+  color: var(--ui-primary);
+}
+.chobo-page[aria-current="page"]:hover {
+  background: transparent;
+}
+.chobo-page-nav .chobo-page {
+  transition: color 150ms ease;
+}
+.chobo-page-nav .chobo-page > svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+@media (width >= 64rem) {
+  .chobo-page-nav {
+    background-color: var(--ui-bg-muted);
+    border-radius: 0.75rem;
+  }
+}
+.chobo-segmented {
+  display: inline-grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--ui-border-muted);
+  border-radius: 0.625rem;
+  background: var(--ui-bg-muted);
+  vertical-align: middle;
+}
+.chobo-segment-option {
+  display: grid;
+  place-items: center;
+  min-height: 2.125rem;
+  min-width: 0;
+  border-radius: 0.425rem;
+  padding: 0.25rem 0.625rem;
+  text-align: center;
+  color: var(--ui-text-muted);
+  font-weight: 550;
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  position: relative;
+}
+.chobo-segment-option[data-selected="true"] {
+  background: var(--ui-bg);
+  color: var(--ui-text-highlighted);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.12),
+    0 0 0 1px var(--ui-border);
+  font-weight: 700;
+}
+.chobo-segment-option[data-disabled="true"] {
+  color: var(--ui-text-dimmed);
+  cursor: not-allowed;
+}
+.chobo-segment-option:where(:has(input:focus-visible)) {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: -2px;
+  z-index: 1;
+}
+:where(
+  .chobo-segment-option:not([data-disabled="true"]):not([data-selected="true"])
+):hover {
+  background-color: var(--ui-bg-elevated);
+  color: var(--ui-text-highlighted);
+}
+
+@media (pointer: coarse) {
+  .chobo-segment-option {
+    min-height: 44px;
+  }
+}
+@media (width < 26rem) {
+  .chobo-segment-option {
+    padding-inline: 0.375rem;
+    font-size: 0.75rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chobo-page-nav .chobo-page {
+    transition: none;
+  }
+}
+
+/* v24 — desktop split-view and compact tab-bar adaptations of platform patterns.
+   No faux system chrome or glass; navigation remains separate from content tools. */
+:root {
+  --hig-sidebar-width: 14rem;
+  --hig-toolbar-height: 3.75rem;
+  /* Keep the sticky header on the paper surface. Floating navigation is a
+     separate, opaque elevation; a soft shadow replaces decorative strokes. */
+  --hig-bar-bg: var(--chobo-paper);
+  --hig-bar-border: var(--ui-border-muted);
+  --hig-bar-ink: var(--ui-text-highlighted);
+  --hig-bar-control-bg: color-mix(
+    in srgb,
+    var(--hig-bar-bg),
+    var(--hig-bar-ink) 8%
+  );
+  --hig-bar-control-hover: color-mix(
+    in srgb,
+    var(--hig-bar-bg),
+    var(--hig-bar-ink) 12%
+  );
+  --hig-bar-control-pressed: color-mix(
+    in srgb,
+    var(--hig-bar-bg),
+    var(--hig-bar-ink) 16%
+  );
+  --hig-dock-bg: color-mix(in srgb, var(--ui-bg), var(--hig-bar-ink) 14%);
+  --hig-dock-selected: color-mix(
+    in srgb,
+    var(--hig-dock-bg),
+    var(--hig-bar-ink) 15%
+  );
+  --hig-dock-hover: color-mix(
+    in srgb,
+    var(--hig-dock-bg),
+    var(--hig-bar-ink) 6%
+  );
+  --hig-dock-muted-ink: color-mix(
+    in srgb,
+    var(--ui-text-muted),
+    var(--hig-bar-ink) 35%
+  );
+  --hig-bar-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+  --hig-bar-tint: color-mix(in srgb, var(--ui-primary) 8%, var(--ui-bg));
+  --hig-bar-hover: color-mix(in srgb, var(--ui-primary) 11%, var(--ui-bg));
+  --hig-bar-pressed: color-mix(in srgb, var(--ui-primary) 16%, var(--ui-bg));
+}
+:root.dark {
+  --hig-bar-shadow: 0 4px 16px rgb(0 0 0 / 0.32);
+}
+.hig-topbar {
+  background: var(--hig-bar-bg);
+  border-bottom: 1px solid transparent;
+  box-shadow: none;
+}
+.hig-topbar .text-muted {
+  color: var(--hig-bar-ink);
+}
+.hig-topbar-inner {
+  min-height: var(--hig-toolbar-height);
+}
+.hig-navigation {
+  position: fixed;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  z-index: 30;
+  padding: 4px;
+  gap: 2px;
+}
+.hig-navigation::before {
+  display: none;
+}
+.hig-nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  margin: 0;
+  min-height: 44px;
+  padding: 4px 5px;
+  border: 0;
+  border-radius: 999px;
+  white-space: nowrap;
+  font-size: 0.6875rem;
+  font-weight: 550;
+}
+.hig-nav-icon {
+  width: 1.375rem;
+  height: 1.375rem;
+}
+.hig-nav-item[aria-current="page"] {
+  background: color-mix(in srgb, var(--ui-primary) 11%, var(--ui-bg));
+  color: var(--ui-primary);
+  font-weight: 700;
+}
+
+.hig-app-icon {
+  box-shadow: 0 2px 5px rgb(0 0 0 / 0.12);
+}
+@media (width >= 64rem) {
+  .hig-loaded {
+    padding-inline-start: var(--hig-sidebar-width);
+  }
+  .hig-loaded.hig-sidebar-hidden {
+    padding-inline-start: 0;
+  }
+  .hig-navigation {
+    position: fixed;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--hig-sidebar-width);
+    height: 100dvh;
+    max-width: none;
+    padding: 24px 12px;
+    margin: 0;
+    overflow-y: auto;
+    border-radius: 0;
+    border: 0;
+    border-right: 1px solid var(--ui-border-muted);
+    background: color-mix(in srgb, var(--ui-bg) 44%, var(--chobo-paper));
+    box-shadow: none;
+  }
+  .hig-sidebar-hidden .hig-navigation {
+    display: none;
+  }
+  .hig-nav-item {
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 0.625rem 0.75rem;
+    gap: 0.625rem;
+    border-radius: 0.5rem;
+    font-size: 0.875rem;
+  }
+  .hig-nav-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .hig-nav-item[aria-current="page"] {
+    background: color-mix(in srgb, var(--ui-primary) 12%, var(--ui-bg));
+    color: var(--ui-primary);
+  }
+  .hig-topbar .chobo-global-tools {
+    gap: 0.75rem;
+  }
+  .hig-topbar .chobo-file-button {
+    order: -1;
+  }
+}
+@media (width < 64rem) {
+  .hig-navigation {
+    height: var(--chobo-main-dock);
+    background: var(--hig-bar-bg);
+    border: 1px solid var(--hig-bar-border);
+    box-shadow: var(--hig-bar-shadow);
+  }
+}
+@media (40rem <= width < 64rem) and (height < 34rem) {
+  .hig-nav-item {
+    flex-direction: row;
+    gap: 0.375rem;
+    font-size: 0.75rem;
+  }
+}
+.chobo-page-title {
+  font-size: clamp(1.875rem, 2.6vw, 2.125rem);
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  font-weight: 700;
+}
+.chobo-section-title {
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+.chobo-surface {
+  border: 0;
+  border-radius: 1.125rem;
+  background: var(--ui-bg);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.025);
+}
+.chobo-board-toolbar {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.chobo-board-toolbar nav {
+  max-width: 100%;
+  padding: 4px;
+  border-radius: 0.75rem;
+  background: var(--ui-bg-elevated);
+}
+.chobo-board-toolbar .chobo-board-tab {
+  border: 0;
+  border-radius: 0.5rem;
+}
+.chobo-board-tab.is-active {
+  background: var(--ui-bg);
+  color: var(--ui-primary);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1);
+}
+.chobo-board-tab button {
+  min-height: 2.5rem;
+}
+@media (pointer: coarse) {
+  .chobo-board-tab button {
+    min-height: 44px;
+  }
+}
+.chobo-segmented {
+  background: var(--ui-bg-elevated);
+  border: 0;
+  border-radius: 0.625rem;
+  padding: 3px;
+}
+.chobo-segment-option[data-selected="true"] {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+.chobo-segment-option[data-disabled="true"] {
+  opacity: 0.65;
+}
+.chobo-context-bar {
+  border: 0;
+  background: var(--chobo-paper);
+}
+@media (width >= 64rem) {
+  .chobo-context-bar {
+    top: var(--hig-toolbar-height);
+  }
+}
+.hig-welcome-card {
+  border-radius: 1.5rem;
+  box-shadow: 0 4px 30px rgb(0 0 0 / 0.06);
+}
+.hig-footer {
+  color: var(--ui-text-muted);
+  border-color: var(--ui-border-muted);
+}
+.hig-token {
+  border: 0;
+  background: color-mix(in srgb, var(--ui-primary) 11%, var(--ui-bg));
+  border-radius: 0.625rem;
+}
+.chobo-token-field {
+  background: var(--ui-bg-muted);
+  border-color: transparent;
+}
+.chobo-token-field:focus-within {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: -2px;
+}
+.hig-month {
+  border-radius: 9999px;
+}
+.hig-sheet-body > div,
+.hig-sheet-body > fieldset {
+  max-width: 100%;
+  width: 100%;
+  max-height: none;
+}
+.hig-bottom-sheet {
+  position: fixed;
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  transform: none;
+  translate: none;
+  width: 100%;
+  max-width: none;
+  max-height: min(88dvh, 46rem);
+  border-radius: 1.5rem 1.5rem 0 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  animation: none;
+}
+.hig-large-sheet {
+  min-height: min(64dvh, 31rem);
+}
+@media (width < 40rem) {
+  dialog.hig-sheet {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: 88dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 1.5rem 1.5rem 0 0;
+    padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hig-nav-item {
+    transition: none;
+  }
+}
+
+@media (width < 40rem) {
+  .hig-form-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    align-items: start;
+    gap: 0.5rem;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--ui-border-muted);
+  }
+  .hig-form-row [data-slot="wrapper"] {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+  .grouping-control .grouping-fields {
+    display: contents;
+  }
+  .hig-settings-sheet {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    transform: none;
+    translate: none;
+    width: 100%;
+    max-width: none;
+    max-height: 90dvh;
+    border-radius: 1.5rem 1.5rem 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: none;
+  }
+}
+
+@media (width < 40rem) {
+  .hig-form-row button[data-slot="base"] {
+    background: transparent;
+    box-shadow: none;
+    border: 0;
+    justify-content: flex-end;
+    color: var(--ui-primary);
+  }
+  .hig-form-row button[data-slot="base"]:focus-visible {
+    outline: 2px solid var(--ui-primary);
+    outline-offset: -2px;
+  }
+}
+
+/* Platform reference proportions — logical CSS px, not native AppKit/UIKit controls.
+ * Use platform-specific text roles and interaction targets instead of scaling one UI.
+ * HIG Accessibility: 28x28 (Mac), 44x44 (iOS) default control targets.
+ * Typography: 13/16 Mac body; iOS body 17/22, large title 34/41.
+ */
+:root {
+  --hig-body-size: 17px;
+  --hig-body-line: 22px;
+  --hig-secondary-size: 15px;
+  --hig-footnote-size: 13px;
+  --hig-control-height: 44px;
+  --hig-control-radius: 10px;
+  --hig-menu-radius: 14px;
+  --hig-pane-inset: 16px;
+  --hig-main-gap: 16px;
+  --hig-toolbar-height: 52px;
+  --hig-sidebar-width: 204px;
+}
+body {
+  font-size: var(--hig-body-size);
+  line-height: var(--hig-body-line);
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+.hig-control {
+  min-height: var(--hig-control-height);
+  border-radius: var(--hig-control-radius);
+  font-size: var(--hig-body-size);
+  line-height: var(--hig-body-line);
+}
+button.hig-control {
+  min-width: var(--hig-control-height);
+  padding-block: 7px;
+  font-weight: 500;
+}
+.hig-field {
+  padding-block: 7px;
+  background: var(--ui-bg-muted);
+}
+.hig-picker {
+  padding-block: 7px;
+  font-weight: 400;
+}
+.hig-control [data-slot="leadingIcon"],
+.hig-control [data-slot="trailingIcon"] {
+  width: 18px;
+  height: 18px;
+}
+.hig-toolbar-icon {
+  width: var(--hig-control-height);
+  height: var(--hig-control-height);
+  padding: 0;
+}
+.hig-toolbar-icon [data-slot="leadingIcon"] {
+  width: 20px;
+  height: 20px;
+}
+.hig-menu {
+  border-radius: var(--hig-menu-radius);
+  font-size: var(--hig-body-size);
+  line-height: var(--hig-body-line);
+}
+.hig-menu-item {
+  min-height: var(--hig-control-height);
+  font-size: var(--hig-body-size);
+  line-height: var(--hig-body-line);
+}
+.hig-menu-item::before {
+  border-radius: 7px;
+}
+.hig-dialog {
+  border-radius: 14px;
+}
+.hig-dialog-title {
+  font-size: 17px;
+  line-height: 22px;
+}
+.hig-close {
+  min-width: var(--hig-control-height);
+  min-height: var(--hig-control-height);
+  padding: 0;
+}
+.hig-dialog [data-slot="header"],
+.hig-bottom-sheet [data-slot="header"] {
+  min-height: 52px;
+  padding-block: 12px;
+}
+.hig-dialog [data-slot="close"],
+.hig-bottom-sheet [data-slot="close"] {
+  top: 4px;
+  right: 8px;
+}
+.hig-app-shell .text-base,
+.hig-dialog .text-base,
+.hig-bottom-sheet .text-base {
+  font-size: var(--hig-body-size);
+  line-height: var(--hig-body-line);
+}
+.hig-app-shell .text-sm,
+.hig-dialog .text-sm,
+.hig-bottom-sheet .text-sm {
+  font-size: var(--hig-secondary-size);
+  line-height: 20px;
+}
+.hig-app-shell .text-xs,
+.hig-dialog .text-xs,
+.hig-bottom-sheet .text-xs {
+  font-size: var(--hig-footnote-size);
+  line-height: 18px;
+}
+.hig-app-shell .chobo-page-title {
+  font-size: 34px;
+  line-height: 41px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+.hig-app-shell .chobo-section-title {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.hig-file-button {
+  font-size: 13px;
+  padding-inline: 8px;
+}
+.hig-topbar-inner {
+  min-height: 52px;
+  padding-block: 4px;
+}
+.hig-nav-item {
+  font-size: 11px;
+  line-height: 13px;
+}
+.hig-nav-icon {
+  width: 24px;
+  height: 24px;
+}
+.hig-nav-item[aria-current="page"] {
+  color: var(--ui-primary);
+  background: var(--hig-bar-tint);
+}
+.hig-nav-item[aria-current="page"]:hover {
+  background: var(--hig-bar-tint);
+}
+.hig-navigation .hig-nav-item > span:last-child {
+  max-width: 100%;
+}
+.hig-segmented,
+.chobo-segmented {
+  border-radius: 9px;
+}
+.chobo-segment-option {
+  min-height: 44px;
+  border-radius: 7px;
+  font-size: 13px;
+  line-height: 17px;
+}
+.chobo-board-toolbar nav {
+  width: fit-content;
+  background: var(--ui-bg-elevated);
+  border-radius: 9px;
+  padding: 3px;
+}
+.chobo-board-tab button {
+  font-size: 13px;
+  min-height: 44px;
+  padding-inline: 8px;
+}
+.hig-token {
+  border-radius: 8px;
+}
+.hig-token button,
+.chobo-token-field button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.hig-token .truncate {
+  max-width: min(40vw, 12rem);
+}
+.hig-amount {
+  font-size: 28px;
+  line-height: 34px;
+  letter-spacing: -0.03em;
+  font-weight: 600;
+}
+.hig-ledger-list .transaction-name {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.hig-ledger-list .transaction-amount strong {
+  font-size: 17px;
+  line-height: 22px;
+}
+.hig-ledger-list .transaction-row {
+  border-radius: 0;
+  min-height: 64px;
+  padding-block: 12px;
+}
+.hig-form-row button[data-slot="base"] {
+  min-height: 44px;
+}
+.hig-app-shell .chobo-surface {
+  border-radius: 16px;
+}
+@media (width < 64rem) {
+  :root {
+    --chobo-main-dock: 54px;
+    --chobo-dock-gap: 8px;
+  }
+  .hig-app-shell .chobo-page-heading {
+    align-items: flex-start;
+  }
+  .hig-navigation {
+    padding: 4px;
+    gap: 2px;
+  }
+  .hig-appearance-tools,
+  .chobo-appearance-tools {
+    gap: 0;
+  }
+  .hig-topbar-inner {
+    gap: 4px;
+  }
+  .hig-topbar .chobo-global-tools {
+    gap: 0;
+  }
+  .hig-topbar .chobo-file-button {
+    margin-inline-start: 0;
+    padding-inline: 7px;
+  }
+  .hig-app-shell .dashboard-widget {
+    padding: 16px;
+  }
+  .hig-app-shell .dashboard-widget header {
+    gap: 8px;
+  }
+}
+@media (width < 26rem) {
+  .chobo-segment-option {
+    padding-inline: 3px;
+    font-size: 13px;
+  }
+  .hig-app-shell .chobo-page-heading .hig-control:not(.hig-toolbar-icon) {
+    font-size: 15px;
+  }
+}
+@media (40rem <= width < 64rem) and (height < 34rem) {
+  :root {
+    --chobo-main-dock: 54px;
+  }
+}
+@media (width >= 64rem) and (pointer: fine) {
+  :root {
+    --hig-body-size: 13px;
+    --hig-body-line: 16px;
+    --hig-secondary-size: 12px;
+    --hig-footnote-size: 11px;
+    --hig-control-height: 28px;
+    --hig-control-radius: 6px;
+    --hig-menu-radius: 8px;
+    --hig-pane-inset: 20px;
+    --hig-main-gap: 12px;
+    --hig-toolbar-height: 46px;
+  }
+  .hig-control {
+    height: auto;
+    min-height: 28px;
+    padding-block: 4px;
+    font-weight: 400;
+  }
+  .hig-field {
+    height: 28px;
+    padding-block: 4px;
+  }
+  button.hig-control {
+    min-height: 28px;
+    min-width: 28px;
+    padding-block: 4px;
+    font-size: 13px;
+  }
+  .hig-form-row button[data-slot="base"] {
+    min-height: 28px;
+  }
+  .hig-control [data-slot="leadingIcon"],
+  .hig-control [data-slot="trailingIcon"] {
+    width: 14px;
+    height: 14px;
+  }
+  .hig-toolbar-icon,
+  button.hig-control.hig-toolbar-icon {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    padding: 0;
+  }
+  .hig-toolbar-icon [data-slot="leadingIcon"] {
+    width: 17px;
+    height: 17px;
+  }
+  .hig-topbar-inner {
+    min-height: 46px;
+    padding: 6px 16px;
+  }
+  .hig-window-title {
+    font-size: 13px;
+    line-height: 16px;
+  }
+  .hig-topbar .chobo-global-tools {
+    gap: 8px;
+  }
+  .hig-navigation {
+    padding: 14px 8px;
+    gap: 2px;
+    background: color-mix(in srgb, var(--ui-bg) 44%, var(--chobo-paper));
+  }
+  .hig-sidebar-brand {
+    margin-bottom: 24px;
+  }
+  .hig-sidebar-brand .hig-app-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+  }
+  .hig-sidebar-brand .hig-app-icon [aria-hidden="true"] {
+    width: 17px;
+    height: 17px;
+  }
+  .hig-sidebar-brand p:first-child {
+    font-size: 14px;
+    line-height: 18px;
+  }
+  .hig-nav-item {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 28px;
+    height: 30px;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 16px;
+    padding: 4px 9px;
+  }
+  .hig-nav-icon {
+    width: 16px;
+    height: 16px;
+  }
+  .hig-nav-item[aria-current="page"] {
+    color: var(--ui-text-highlighted);
+    background: var(--ui-bg-accented);
+  }
+  .hig-nav-item[aria-current="page"] .hig-nav-icon {
+    color: var(--ui-primary);
+  }
+  .hig-app-shell .text-sm,
+  .hig-dialog .text-sm {
+    font-size: 13px;
+    line-height: 16px;
+  }
+  .hig-app-shell .text-xs,
+  .hig-dialog .text-xs {
+    font-size: 11px;
+    line-height: 14px;
+  }
+  .hig-loaded .chobo-loaded-content {
+    padding-inline: 20px;
+    padding-top: 16px;
+  }
+  .hig-app-shell .chobo-page-title {
+    font-size: 17px;
+    line-height: 22px;
+    letter-spacing: -0.01em;
+    font-weight: 600;
+  }
+  .hig-app-shell .chobo-section-title {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .hig-dashboard-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--ui-border-muted);
+  }
+  .hig-dashboard-toolbar .chobo-page-heading {
+    order: 2;
+    margin: 0;
+    min-height: 28px;
+    justify-content: flex-end;
+  }
+  .hig-dashboard-toolbar .chobo-board-toolbar {
+    margin: 0;
+    min-width: 0;
+  }
+  .hig-standard-heading .chobo-page-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .hig-standard-heading {
+    min-height: 28px;
+    justify-content: flex-end;
+  }
+  .hig-transaction-heading {
+    position: absolute;
+    min-height: 0;
+    height: 0;
+    width: 1px;
+  }
+  .chobo-board-toolbar nav {
+    padding: 2px;
+    border-radius: 6px;
+  }
+  .chobo-board-tab button {
+    font-size: 12px;
+    line-height: 16px;
+    min-height: 28px;
+    height: 28px;
+    padding-inline: 10px;
+  }
+  .hig-app-shell .chobo-surface {
+    border-radius: 8px;
+    box-shadow: none;
+    border: 1px solid var(--ui-border-muted);
+  }
+  .hig-app-shell .dashboard-widget {
+    padding: 14px;
+  }
+  .hig-app-shell .dashboard-grid {
+    gap: 12px;
+  }
+  .hig-app-shell .dashboard-widget header {
+    margin-bottom: 6px;
+  }
+  .hig-amount {
+    font-size: 24px;
+    line-height: 29px;
+  }
+  .hig-app-shell .hig-analysis-result,
+  .hig-app-shell .chobo-analysis-settings,
+  .hig-app-shell .hig-transaction-results {
+    padding: 16px;
+    border-radius: 8px;
+  }
+  .hig-app-shell .chobo-analysis-settings {
+    border-radius: 8px;
+  }
+  .chobo-segment-option {
+    min-height: 28px;
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 16px;
+    padding-inline: 9px;
+  }
+  .chobo-segmented {
+    border-radius: 6px;
+    padding: 2px;
+    gap: 1px;
+  }
+  .chobo-segment-option[data-selected="true"] {
+    box-shadow:
+      0 1px 2px rgb(0 0 0 / 0.12),
+      0 0 0 1px var(--ui-border-muted);
+  }
+  .hig-token button,
+  .chobo-token-field button {
+    min-height: 28px;
+    min-width: 28px;
+  }
+  .hig-token {
+    border-radius: 5px;
+  }
+  .hig-menu-item {
+    min-height: 28px;
+    font-size: 13px;
+    line-height: 16px;
+  }
+  .hig-ledger-list {
+    border: 1px solid var(--ui-border-muted);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .hig-ledger-columns {
+    background: var(--ui-bg-muted);
+    min-height: 28px;
+    font-size: 11px;
+  }
+  .hig-ledger-list .transaction-row {
+    border-radius: 0;
+    min-height: 42px;
+    padding-block: 5px;
+  }
+  .hig-ledger-list .transaction-name,
+  .hig-ledger-list .transaction-amount strong {
+    font-size: 13px;
+    line-height: 16px;
+  }
+  .hig-ledger-row-wrap:nth-child(odd) {
+    background-color: color-mix(in srgb, var(--ui-bg-muted) 46%, var(--ui-bg));
+  }
+  .hig-ledger-list .transaction-accounts {
+    font-size: 11px;
+    margin-top: 1px;
+    line-height: 14px;
+  }
+}
+
+/* A switch has a smaller painted track and a larger real button target. */
+.hig-switch-row {
+  align-items: flex-start;
+}
+.hig-switch-container {
+  height: var(--hig-control-height);
+}
+button.hig-switch {
+  position: relative;
+  width: 51px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+button.hig-switch[data-state="checked"],
+button.hig-switch[data-state="unchecked"] {
+  background: transparent;
+}
+button.hig-switch::before {
+  content: "";
+  position: absolute;
+  width: 51px;
+  height: 31px;
+  border-radius: 999px;
+  top: 6.5px;
+  left: 0;
+  background: var(--ui-bg-accented);
+}
+button.hig-switch[data-state="checked"]::before {
+  background: var(--ui-success);
+}
+button.hig-switch .hig-switch-thumb {
+  width: 27px;
+  height: 27px;
+  position: absolute;
+  top: 8.5px;
+  left: 2px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.22);
+  --tw-translate-x: 0px;
+  --tw-translate-y: 0px;
+  transition: left 150ms ease;
+}
+button.hig-switch[data-state="checked"] .hig-switch-thumb {
+  left: 22px;
+}
+.hig-switch-row [data-slot="wrapper"] {
+  padding-top: 5px;
+  font-size: var(--hig-body-size);
+  line-height: var(--hig-body-line);
+}
+@media (width >= 64rem) and (pointer: fine) {
+  button.hig-switch {
+    width: 38px;
+    height: 28px;
+  }
+  button.hig-switch::before {
+    width: 38px;
+    height: 22px;
+    top: 3px;
+  }
+  button.hig-switch .hig-switch-thumb {
+    width: 18px;
+    height: 18px;
+    top: 5px;
+  }
+  button.hig-switch[data-state="checked"] .hig-switch-thumb {
+    left: 18px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button.hig-switch .hig-switch-thumb {
+    transition: none;
+  }
+}
+
+/* Contextual toolbar: leading navigation/title, center controls, trailing commands.
+ * The mobile tab bar and desktop sidebar remain top-level navigation. */
+.hig-loaded .hig-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+}
+.hig-app-toolbar {
+  align-items: center;
+  gap: 6px;
+}
+.hig-toolbar-target {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+}
+.hig-context-toolbar {
+  min-width: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: "leading center trailing";
+  align-items: center;
+  gap: 8px;
+}
+.hig-toolbar-leading {
+  grid-area: leading;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 4px;
+}
+.hig-toolbar-title {
+  min-width: 0;
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--ui-text-highlighted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hig-toolbar-center {
+  grid-area: center;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hig-toolbar-actions {
+  grid-area: trailing;
+  min-width: 0;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+}
+.hig-toolbar-actions > div {
+  min-width: 0;
+}
+.hig-toolbar-utilities {
+  display: flex;
+  align-items: center;
+}
+.hig-utility-dialog .hig-dialog-title {
+  font-size: 17px;
+}
+.hig-loaded .chobo-board-toolbar {
+  margin-top: 0;
+}
+@media (width >= 64rem) and (pointer: fine) {
+  .hig-toolbar-title {
+    font-size: 13px;
+    line-height: 16px;
+  }
+}
+@media (width < 64rem) {
+  .hig-context-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "leading trailing";
+    gap: 2px 4px;
+  }
+  .hig-context-toolbar:has(.hig-toolbar-center) {
+    grid-template-areas: "leading trailing" "center center";
+  }
+  .hig-app-toolbar:has(.hig-toolbar-center) {
+    align-items: flex-start;
+  }
+  .hig-toolbar-center {
+    justify-content: flex-start;
+  }
+  .hig-toolbar-actions button.hig-control {
+    padding-inline: 8px;
+  }
+  .hig-loaded .chobo-loaded-content {
+    padding-top: 14px;
+  }
+  .hig-toolbar-title {
+    font-size: 17px;
+    line-height: 22px;
+  }
+}
+@media (width < 26rem) {
+  .hig-toolbar-actions button.hig-control {
+    font-size: 15px;
+  }
+  .hig-toolbar-title {
+    font-size: 16px;
+  }
+}
+
+/* Independent web toolbar affordance: quiet round action surfaces, with one
+ * stronger filled confirmation. Keep body controls and menus unchanged. */
+.hig-app-toolbar :is(button.hig-toolbar-icon, button.hig-toolbar-command),
+.hig-toolbar-center > div > button[data-slot="base"] {
+  border-radius: 999px;
+  background: var(--hig-bar-control-bg);
+  box-shadow: none;
+  border: 0;
+  color: var(--hig-bar-ink);
+  min-height: var(--hig-control-height);
+  min-width: var(--hig-control-height);
+  white-space: nowrap;
+}
+.hig-app-toolbar button.hig-toolbar-icon {
+  width: var(--hig-control-height);
+  height: var(--hig-control-height);
+  padding: 0;
+}
+.hig-app-toolbar button.hig-toolbar-command,
+.hig-toolbar-center > div > button[data-slot="base"] {
+  padding-inline: 12px;
+}
+.hig-toolbar-center > div > button[data-slot="base"]:not(:active),
+.hig-app-toolbar #chobo-toolbar-filter button.hig-toolbar-command:not(:active) {
+  color: var(--hig-bar-ink);
+}
+.hig-app-toolbar button.hig-toolbar-primary {
+  color: var(--ui-text-inverted);
+  background: var(--ui-primary);
+  box-shadow: none;
+}
+.hig-app-toolbar
+  :is(button.hig-toolbar-icon, button.hig-toolbar-command):focus-visible,
+.hig-toolbar-center > div > button[data-slot="base"]:focus-visible {
+  outline: 2px solid var(--hig-bar-ink);
+  outline-offset: 2px;
+}
+.hig-app-toolbar button.hig-toolbar-primary:focus-visible {
+  outline-color: var(--hig-bar-ink);
+}
+.hig-app-toolbar
+  :is(button.hig-toolbar-icon, button.hig-toolbar-command):not(:disabled):hover,
+.hig-toolbar-center > div > button[data-slot="base"]:not(:disabled):hover {
+  background: var(--hig-bar-control-hover);
+  box-shadow: none;
+  border: 0;
+}
+.hig-app-toolbar
+  :is(button.hig-toolbar-icon, button.hig-toolbar-command):not(
+    :disabled
+  ):active,
+.hig-toolbar-center > div > button[data-slot="base"]:not(:disabled):active {
+  background: var(--hig-bar-control-pressed);
+}
+.hig-app-toolbar button.hig-toolbar-primary:not(:disabled):hover {
+  box-shadow: none;
+  background: color-mix(
+    in srgb,
+    var(--ui-primary) 90%,
+    var(--ui-text-highlighted)
+  );
+}
+.hig-app-toolbar button.hig-toolbar-primary:not(:disabled):active {
+  box-shadow: none;
+  background: color-mix(
+    in srgb,
+    var(--ui-primary) 80%,
+    var(--ui-text-highlighted)
+  );
+}
+@media (width < 26rem) {
+  .hig-app-toolbar button.hig-toolbar-command {
+    padding-inline: 10px;
+  }
+}
+
+/* Icon-only filter action is a round control, not a text command with
+ * its text hidden. Keep the desktop icon/label group centered as well. */
+#chobo-toolbar-filter {
+  display: inline-flex;
+  align-items: center;
+}
+.hig-app-toolbar #chobo-toolbar-filter button.hig-filter-command {
+  display: inline-flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+}
+@media (width < 64rem) {
+  .hig-app-toolbar #chobo-toolbar-filter button.hig-filter-command {
+    width: var(--hig-control-height);
+    height: var(--hig-control-height);
+    padding: 0;
+    gap: 0;
+  }
+}
+
+/* A dashboard picker is a value selection, not a second navigation bar.
+ * Period travels with the selected dashboard controls, never with the sticky header. */
+.hig-dashboard-controls {
+  min-inline-size: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.hig-dashboard-selection {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  gap: 6px;
+}
+.hig-dashboard-picker {
+  min-width: min(8rem, 100%);
+  max-width: min(20rem, 100%);
+}
+.hig-dashboard-picker-menu {
+  width: max-content;
+  min-width: min(
+    max(11rem, var(--reka-select-trigger-width)),
+    calc(100vw - 24px)
+  );
+  max-width: min(24rem, calc(100vw - 24px));
+}
+.hig-dashboard-picker-label {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+.hig-dashboard-controls > div {
+  max-width: 100%;
+}
+.hig-dashboard-add {
+  margin-left: auto;
+}
+@media (width < 64rem) {
+  .hig-navigation .hig-nav-item {
+    min-height: 44px;
+    justify-content: center;
+    align-items: center;
+    gap: 0;
+  }
+}
+@media (width < 26rem) {
+  .hig-dashboard-add {
+    margin-left: 0;
+  }
+}
+
+/* The leading mobile capsule combines three navigation destinations and one
+ * settings command; the trailing current-view action stays independent. */
+.hig-navigation-container {
+  position: fixed;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+}
+.hig-settings-entry {
+  transition:
+    background-color var(--hig-motion-fast) ease,
+    color var(--hig-motion-fast) ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--ui-text-highlighted);
+  background: var(--hig-bar-bg);
+  border: 1px solid var(--hig-bar-border);
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.hig-settings-entry:hover {
+  background: var(--hig-bar-hover);
+}
+.hig-settings-entry:active {
+  background: var(--hig-bar-pressed);
+}
+.hig-settings-entry:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+@media (width < 64rem) {
+  .hig-navigation-container {
+    bottom: calc(var(--chobo-dock-gap) + env(safe-area-inset-bottom, 0px));
+    --hig-dock-inline-inset: 1rem;
+    left: max(
+      var(--hig-dock-inline-inset),
+      calc(env(safe-area-inset-left, 0px) + 8px)
+    );
+    right: max(
+      var(--hig-dock-inline-inset),
+      calc(env(safe-area-inset-right, 0px) + 8px)
+    );
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .hig-navigation-group {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    width: max-content;
+    height: var(--chobo-main-dock);
+    margin: 0;
+    padding: 5px;
+    gap: 0;
+    border-radius: 999px;
+    border: 0;
+    background: var(--hig-dock-bg);
+    box-shadow: var(--hig-bar-shadow);
+    pointer-events: auto;
+  }
+  .hig-navigation-group > .hig-navigation {
+    position: relative;
+    inset: auto;
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: row;
+    width: max-content;
+    max-width: none;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    gap: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  /* A single moving capsule reflects aria-current across all four equal tabs. */
+  .hig-navigation-group > .hig-navigation::before {
+    display: block;
+    inset: 0 auto 0 0;
+    width: 25%;
+    border: 0;
+    border-radius: 999px;
+    background: var(--hig-dock-selected);
+    transform: translateX(calc(var(--page-index) * 100%));
+    transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    pointer-events: none;
+  }
+  .hig-navigation-container .hig-nav-item {
+    /* Equal capsule segments, with enough room for every icon and touch target. */
+    width: clamp(
+      44px,
+      calc(
+        (
+          100vw -
+          max(
+            var(--hig-dock-inline-inset),
+            calc(env(safe-area-inset-left, 0px) + 8px)
+          ) -
+          max(
+            var(--hig-dock-inline-inset),
+            calc(env(safe-area-inset-right, 0px) + 8px)
+          ) -
+          26px -
+          var(--hig-dock-action-space, 0px)
+        ) /
+        4
+      ),
+      60px
+    );
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    flex-shrink: 0;
+    padding: 0;
+    border-radius: 999px;
+    justify-content: center;
+    position: relative;
+    z-index: 1;
+    color: var(--hig-dock-muted-ink);
+  }
+  /* Reserve the separate creation/filter action's full touch target when
+   * it shares the dock. The navigation remains four equal capsules. */
+  .hig-navigation-container:has(.hig-dock-action:not(:empty)) {
+    --hig-dock-action-space: calc(var(--chobo-main-dock) + 8px);
+  }
+  .hig-navigation-container .hig-nav-item:focus-visible {
+    outline: 2px solid var(--hig-bar-ink);
+    outline-offset: 2px;
+  }
+  .hig-navigation-container .hig-nav-item:not([aria-current="page"]):hover {
+    background: transparent;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .hig-navigation-container .hig-nav-item:not([aria-current="page"]):hover {
+      background: var(--hig-dock-hover);
+      color: var(--hig-bar-ink);
+    }
+  }
+  .hig-navigation-container .hig-nav-item[aria-current="page"],
+  .hig-navigation-container .hig-nav-item[aria-current="page"]:hover {
+    background: transparent;
+    color: var(--hig-bar-ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hig-navigation-group > .hig-navigation::before {
+      transition: none;
+    }
+  }
+  .hig-navigation-group .hig-settings-entry {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: var(--hig-dock-muted-ink);
+    background: transparent;
+    box-shadow: none;
+  }
+  .hig-navigation-group .hig-settings-entry:focus-visible {
+    outline: 2px solid var(--hig-bar-ink);
+    outline-offset: 2px;
+  }
+  .hig-navigation-group .hig-settings-entry:hover,
+  .hig-navigation-group .hig-settings-entry[aria-expanded="true"] {
+    background: var(--hig-dock-hover);
+    color: var(--hig-bar-ink);
+  }
+  .hig-navigation-group .hig-settings-entry:active {
+    background: var(--hig-dock-selected);
+  }
+  .hig-settings-entry-label {
+    display: none;
+  }
+}
+@media (40rem <= width < 64rem) {
+  .hig-navigation-container {
+    --hig-dock-inline-inset: 2rem;
+  }
+}
+@media (width >= 64rem) {
+  .hig-navigation-container {
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: var(--hig-sidebar-width);
+    flex-direction: column;
+    align-items: stretch;
+    background: color-mix(in srgb, var(--ui-bg) 44%, var(--chobo-paper));
+    border-right: 1px solid var(--ui-border-muted);
+    padding-bottom: 12px;
+  }
+  .hig-navigation-group {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+  }
+  .hig-navigation-group > .hig-navigation {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    height: auto;
+    width: 100%;
+    border: 0;
+    background: transparent;
+  }
+  .hig-settings-entry {
+    justify-content: flex-start;
+    min-height: var(--hig-control-height);
+    margin-inline: 8px;
+    padding: 5px 9px;
+    border-radius: var(--hig-control-radius);
+    background: transparent;
+    border: 0;
+    font-size: var(--hig-body-size);
+  }
+  .hig-sidebar-hidden .hig-navigation-container {
+    top: auto;
+    bottom: 12px;
+    left: 12px;
+    width: auto;
+    padding: 0;
+    background: transparent;
+    border: 0;
+  }
+  .hig-sidebar-hidden .hig-settings-entry {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    margin: 0;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--hig-dock-bg);
+    border: 0;
+    box-shadow: var(--hig-bar-shadow);
+  }
+  .hig-sidebar-hidden .hig-settings-entry-label {
+    display: none;
+  }
+  .hig-sidebar-hidden .chobo-loaded-content {
+    padding-bottom: 60px;
+  }
+}
+.hig-setting-heading {
+  color: var(--ui-text-muted);
+  font-size: var(--hig-secondary-size);
+  font-weight: 600;
+  margin: 0 8px 6px;
+}
+.hig-setting-group {
+  background: var(--ui-bg-muted);
+  border: 1px solid var(--ui-border-muted);
+  border-radius: 12px;
+  overflow: hidden;
+}
+/* A grouped list owns the radius; its separators stay straight.
+ * Search suggestions still need their own vertical scrolling region. */
+.hig-setting-group[role="listbox"] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.hig-setting-row {
+  transition:
+    background-color var(--hig-motion-fast) ease,
+    color var(--hig-motion-fast) ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  width: 100%;
+  padding: 10px;
+  text-align: left;
+  color: var(--ui-text-highlighted);
+  font-size: var(--hig-body-size);
+  border-radius: 0;
+}
+.hig-setting-row + .hig-setting-row {
+  border-top: 1px solid var(--ui-border-muted);
+}
+.hig-setting-row:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: -2px;
+}
+.hig-setting-row:hover,
+.hig-setting-row:active {
+  background: var(--hig-bar-tint);
+}
+.hig-setting-icon {
+  color: var(--ui-primary);
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+.hig-setting-chevron {
+  width: 15px;
+  height: 15px;
+  color: var(--ui-text-muted);
+  flex-shrink: 0;
+}
+.hig-setting-value {
+  max-width: 45%;
+  min-width: 0;
+  flex-shrink: 1;
+  font-size: var(--hig-secondary-size);
+  color: var(--ui-text-muted);
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* Only the active view's primary command moves to the mobile dock. The
+ * underlying button is teleported, so menu anchors and state are not duplicated. */
+.hig-dock-action {
+  display: none;
+}
+@media (width < 64rem) {
+  .hig-dock-action:not(:empty) {
+    display: flex;
+    flex: 0 0 var(--chobo-main-dock);
+    width: var(--chobo-main-dock);
+    height: var(--chobo-main-dock);
+    align-items: center;
+    justify-content: center;
+    pointer-events: auto;
+  }
+  .hig-dock-action :is(button.hig-toolbar-icon, button.hig-toolbar-command) {
+    width: var(--chobo-main-dock);
+    height: var(--chobo-main-dock);
+    min-width: var(--chobo-main-dock);
+    min-height: var(--chobo-main-dock);
+    padding: 0;
+    border-radius: 50%;
+    justify-content: center;
+    color: var(--hig-bar-ink);
+    background: var(--hig-dock-bg);
+    box-shadow: var(--hig-bar-shadow);
+    border: 0;
+  }
+  .hig-dock-action
+    :is(button.hig-toolbar-icon, button.hig-toolbar-command)
+    [data-slot="leadingIcon"] {
+    width: 24px;
+    height: 24px;
+  }
+  .hig-dock-action button.hig-toolbar-primary {
+    color: var(--ui-text-inverted);
+    background: var(--ui-primary);
+  }
+  .hig-dock-action
+    :is(button.hig-toolbar-icon, button.hig-toolbar-command):focus-visible {
+    outline: 2px solid var(--hig-bar-ink);
+    outline-offset: 2px;
+  }
+  .hig-dock-action button.hig-toolbar-primary:focus-visible {
+    outline-color: var(--ui-text-highlighted);
+  }
+}
+
+/* Keep edit commands in the toolbar and remove unrelated destinations while
+ * a dashboard or widget draft is active. The desktop sidebar retains its
+ * existing footprint; the phone dock only hosts a useful edit action. */
+.hig-editing .hig-dock-action {
+  margin-inline-start: auto;
+}
+@media (width >= 64rem) {
+  .hig-editing-sidebar {
+    padding: 24px 12px;
+  }
+  .hig-sidebar-hidden .hig-editing-sidebar {
+    display: none;
+  }
+  .hig-editing .hig-context-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "leading trailing";
+  }
+}
+@media (width < 64rem) {
+  .hig-editing .hig-navigation-container:has(.hig-dock-action:empty) {
+    display: none;
+  }
+}
+
+/* A segment group has equally sized cells, including disabled options.
+ * If the group gets narrower than its ideal width, wrap rather than clip. */
+.chobo-segmented {
+  grid-template-columns: repeat(var(--segment-count), minmax(0, 1fr));
+  grid-auto-flow: row;
+}
+.chobo-segment-option {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (width < 64rem) {
+  .chobo-segmented {
+    min-inline-size: min(
+      100%,
+      calc(var(--segment-count) * 44px + (var(--segment-count) - 1) * 2px + 6px)
+    );
+  }
+}
+
+/* The content heading is the accessible view title. The toolbar's compact
+ * duplicate is visual only and reserves no changing layout space. */
+.hig-page-title {
+  color: var(--ui-text-highlighted);
+  font-size: 26px;
+  line-height: 1.25;
+  font-weight: 700;
+  margin-block-end: 12px;
+  overflow-wrap: anywhere;
+}
+.hig-context-toolbar {
+  position: relative;
+  min-height: var(--hig-control-height);
+}
+.hig-sticky-title {
+  position: absolute;
+  inset-inline-start: 50%;
+  inset-block-start: 50%;
+  transform: translate(-50%, -50%);
+  max-width: max(0px, calc(100% - 2 * var(--hig-title-inset, 48px)));
+  pointer-events: none;
+  visibility: hidden;
+}
+.hig-sticky-title[data-visible="true"] {
+  visibility: visible;
+}
+@media (width >= 64rem) and (pointer: fine) {
+  .hig-page-title {
+    font-size: 22px;
+  }
+}
+
+/* The same dashboard chooser moves into the mobile dock, without duplicating
+ * its selection state. Only its icon is shown; the current name stays in content. */
+.hig-dashboard-dock-picker [data-slot="trailing"] {
+  display: none;
+}
+.hig-dashboard-dock-picker :is([data-slot="value"], [data-slot="placeholder"]) {
+  display: inline-flex;
+  align-items: center;
+}
+/* The board title is now the content heading. Only the picker is shown as
+ * a command, and its teleported source does not leave an empty flex gap. */
+.hig-dashboard-selection.hidden {
+  display: none;
+}
+.hig-settings-menu {
+  width: max-content;
+  min-width: min(11rem, calc(100vw - 24px));
+  max-width: calc(100vw - 24px);
+}
+
+/* Desktop dashboard navigation is a hierarchy; phone destinations stay in
+ * the bottom capsule and non-navigation commands live in the toolbar. */
+.hig-sidebar-boards {
+  display: grid;
+  gap: 2px;
+  margin: 0 0 8px 18px;
+  min-width: 0;
+}
+.hig-sidebar-boards li {
+  min-width: 0;
+}
+.hig-sidebar-board {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--hig-control-height);
+  padding: 4px 9px;
+  text-align: left;
+  border-radius: var(--hig-control-radius);
+  color: var(--ui-text-muted);
+}
+.hig-sidebar-board:hover {
+  background: var(--hig-bar-tint);
+}
+.hig-sidebar-board[aria-current="page"] {
+  background: var(--hig-bar-tint);
+  color: var(--ui-text-highlighted);
+  font-weight: 600;
+}
+.hig-sidebar-board:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: -2px;
+}
+@media (width < 64rem) {
+  .hig-mobile-settings.hig-settings-entry {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--hig-bar-control-bg);
+    color: var(--hig-bar-ink);
+  }
+  .hig-mobile-settings.hig-settings-entry:hover,
+  .hig-mobile-settings.hig-settings-entry[aria-expanded="true"] {
+    background: var(--hig-bar-control-hover);
+  }
+  #chobo-mobile-settings:not(:empty) ~ .hig-toolbar-target .hig-sticky-title {
+    inset-inline-start: calc(50% - 24px);
+    max-width: max(0px, calc(100% - 2 * var(--hig-title-inset, 48px) - 48px));
+  }
+}
+/* Settings and board selection are separate navigation destinations. */
+.hig-settings-entry[aria-current="page"] {
+  color: var(--ui-text-highlighted);
+  font-weight: 600;
+  background: var(--hig-bar-tint);
+}
+.hig-settings-list,
+.hig-board-overview {
+  max-width: 44rem;
+}
+.hig-board-overview li + li {
+  border-top: 1px solid var(--ui-border-muted);
+}
+.hig-board-overview-row[aria-current="true"] {
+  font-weight: 600;
+}
+@media (width >= 64rem) {
+  .hig-settings-list .hig-setting-row,
+  .hig-board-overview-row {
+    min-height: 40px;
+    padding-inline: 12px;
+  }
+  .hig-toolbar-actions:has(> button + button) {
+    gap: 6px;
+  }
+}
+
+/* Scoped dashboard task. The parent remains mounted while this responsive
+ * modal owns focus, with a single internal scrolling region. */
+.hig-widget-sheet[data-slot="content"] {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: none;
+  height: calc(100dvh - max(16px, env(safe-area-inset-top)));
+  max-height: none;
+  translate: none;
+  transform: none;
+  border-radius: 18px 18px 0 0;
+  overflow: hidden;
+  background: var(--chobo-paper);
+}
+.hig-widget-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.hig-widget-sheet-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: var(--hig-control-height) minmax(0, 1fr) var(
+      --hig-control-height
+    );
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px max(12px, env(safe-area-inset-right)) 8px
+    max(12px, env(safe-area-inset-left));
+  background: var(--chobo-paper);
+  border-bottom: 1px solid var(--ui-border-muted);
+}
+.hig-widget-sheet-title {
+  font-size: var(--hig-body-size);
+  line-height: var(--hig-body-line);
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--ui-text-highlighted);
+}
+.hig-widget-sheet-button {
+  transition:
+    background-color var(--hig-motion-fast) ease,
+    color var(--hig-motion-fast) ease;
+  width: var(--hig-control-height);
+  height: var(--hig-control-height);
+  min-width: var(--hig-control-height);
+  min-height: var(--hig-control-height);
+  padding: 0;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: var(--hig-bar-control-bg);
+  color: var(--hig-bar-ink);
+}
+.hig-widget-sheet-button:hover {
+  background: var(--hig-bar-control-hover);
+}
+.hig-widget-sheet-save,
+.hig-widget-sheet-save:hover {
+  color: var(--ui-text-inverted);
+  background: var(--ui-primary);
+}
+.hig-widget-sheet-content {
+  min-width: 0;
+  padding: 16px max(16px, env(safe-area-inset-right))
+    max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+@media (width >= 64rem) {
+  .hig-widget-sheet[data-slot="content"] {
+    inset: 50% auto auto 50%;
+    width: min(calc(100vw - 48px), 70rem);
+    height: min(90dvh, 68rem);
+    translate: -50% -50%;
+    border-radius: 16px;
+  }
+  .hig-widget-sheet-toolbar {
+    min-height: 46px;
+    padding-inline: 18px;
+  }
+  .hig-widget-sheet-content {
+    padding: 20px;
+  }
+}
+
+.hig-analysis-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.hig-analysis-row + .hig-analysis-row {
+  border-top: 1px solid var(--ui-border-muted);
+}
+.hig-analysis-row-main {
+  transition:
+    background-color var(--hig-motion-fast) ease,
+    color var(--hig-motion-fast) ease;
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  min-height: 44px;
+  text-align: left;
+  color: var(--ui-text-highlighted);
+  border-radius: 0;
+}
+.hig-analysis-row-main:hover {
+  background: var(--hig-bar-tint);
+}
+.hig-analysis-row-main:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: -2px;
+}
+.hig-analysis-pin {
+  flex: 0 0 44px;
+  min-height: 44px;
+  justify-content: center;
+  padding: 0;
+  margin-inline: 4px;
+}
+@media (width >= 64rem) {
+  .hig-analysis-row-main {
+    min-height: 40px;
+  }
+  .hig-analysis-pin {
+    flex-basis: 36px;
+    min-height: 36px;
+  }
+}
+
+/* The sheet owns a draft of the transaction filters, including search tokens. */
+.hig-filter-badge {
+  position: absolute;
+  inset: -3px -3px auto auto;
+  display: grid;
+  min-width: 19px;
+  height: 19px;
+  padding-inline: 4px;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--ui-primary);
+  color: var(--ui-text-inverted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.hig-query-search {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--ui-bg-muted);
+}
+.hig-query-search:focus-within {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 1px;
+}
+.hig-query-search :is(input, button) {
+  min-height: var(--hig-control-height);
+}
+.hig-query-search input {
+  font-size: var(--hig-body-size);
+}
+@media (width >= 64rem) {
+  .hig-filter-sheet[data-slot="content"] {
+    width: min(calc(100vw - 48px), 38rem);
+    height: auto;
+    max-height: min(85dvh, 52rem);
+  }
+}
+@media (width < 64rem) {
+  .hig-dock-action .hig-calendar-command {
+    gap: 0;
+  }
+}
+
+@media (width < 64rem) {
+  .hig-query-search :is(button, [data-slot="base"]) {
+    min-width: var(--hig-control-height);
+  }
+}
+
+/* Directional, brief motion keeps an overlay connected to its launch action.
+ * No spring/bounce, no change to the application's layout or query state. */
+:root {
+  --hig-motion-in: 220ms;
+  --hig-motion-out: 170ms;
+  --hig-motion-fast: 140ms;
+  --hig-motion-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+@keyframes hig-sheet-slide-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes hig-sheet-slide-out {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes hig-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes hig-dialog-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+@keyframes hig-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes hig-overlay-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hig-motion-sheet[data-slot="content"][data-state="open"] {
+    animation: hig-dialog-in var(--hig-motion-in) var(--hig-motion-ease) both;
+  }
+  .hig-motion-sheet[data-slot="content"][data-state="closed"] {
+    animation: hig-dialog-out var(--hig-motion-out) ease-in both;
+    pointer-events: none;
+  }
+  @media (width < 64rem) {
+    .hig-widget-sheet.hig-motion-sheet[data-state="open"] {
+      animation-name: hig-sheet-slide-in;
+    }
+    .hig-widget-sheet.hig-motion-sheet[data-state="closed"] {
+      animation-name: hig-sheet-slide-out;
+    }
+  }
+  @media (width < 40rem) {
+    .hig-settings-sheet.hig-motion-sheet[data-state="open"] {
+      animation-name: hig-sheet-slide-in;
+    }
+    .hig-settings-sheet.hig-motion-sheet[data-state="closed"] {
+      animation-name: hig-sheet-slide-out;
+    }
+  }
+  .hig-sheet-overlay[data-state="open"] {
+    animation: hig-overlay-in var(--hig-motion-in) ease-out both;
+  }
+  .hig-sheet-overlay[data-state="closed"] {
+    animation: hig-overlay-out var(--hig-motion-out) ease-in both;
+    pointer-events: none;
+  }
+}
+.hig-disclosure {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+.hig-disclosure-inner {
+  min-height: 0;
+  min-width: 0;
+}
+.hig-disclosure-enter-active,
+.hig-disclosure-leave-active {
+  overflow: hidden;
+  transition:
+    grid-template-rows var(--hig-motion-fast) var(--hig-motion-ease),
+    opacity var(--hig-motion-fast) ease;
+}
+.hig-disclosure-enter-active > .hig-disclosure-inner,
+.hig-disclosure-leave-active > .hig-disclosure-inner {
+  overflow: hidden;
+}
+.hig-disclosure-enter-from,
+.hig-disclosure-leave-to {
+  grid-template-rows: minmax(0, 0fr);
+  opacity: 0;
+}
+.hig-disclosure-chevron {
+  transition: transform var(--hig-motion-fast) var(--hig-motion-ease);
+}
+.hig-disclosure-open {
+  transform: rotate(90deg);
+}
+.hig-navigation-container .hig-nav-item,
+.hig-app-toolbar :is(button.hig-toolbar-icon, button.hig-toolbar-command),
+.hig-dock-action :is(button.hig-toolbar-icon, button.hig-toolbar-command) {
+  transition:
+    background-color var(--hig-motion-fast) ease,
+    color var(--hig-motion-fast) ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --hig-motion-fast: 0ms;
+  }
+}
+
+/* Native same-document view transitions progressively enhance page navigation.
+ * Capture the fixed chrome separately so only the changing page cross-fades. */
+@media (prefers-reduced-motion: no-preference) {
+  .hig-navigation-container {
+    view-transition-name: chobo-navigation;
+  }
+  .hig-app-toolbar {
+    view-transition-name: chobo-toolbar;
+  }
+  ::view-transition {
+    pointer-events: none;
+  }
+  ::view-transition-group(root),
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 160ms;
+    animation-timing-function: var(--hig-motion-ease);
+  }
+  ::view-transition-group(chobo-navigation),
+  ::view-transition-group(chobo-toolbar),
+  ::view-transition-new(chobo-navigation),
+  ::view-transition-new(chobo-toolbar) {
+    animation: none;
+  }
+  ::view-transition-old(chobo-navigation),
+  ::view-transition-old(chobo-toolbar) {
+    display: none;
+  }
 }
