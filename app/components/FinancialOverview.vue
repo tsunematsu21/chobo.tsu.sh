@@ -94,11 +94,7 @@ function inspect(id: number, key?: string, month?: string) {
 
 <template>
   <div class="space-y-4">
-    <ContextToolbar
-      title="ホーム"
-      heading-id="home-title"
-      :active="active"
-    > </ContextToolbar>
+    <ContextToolbar title="ホーム" heading-id="home-title" :active="active" />
     <div class="flex flex-wrap items-center justify-between gap-2">
       <SegmentedControl
         v-model="periodMode"

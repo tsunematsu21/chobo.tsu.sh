@@ -11,7 +11,21 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ select: [month: string, series: Series] }>();
 const keys = ["positive", "negative", "net"] as const;
-const width = computed(() => Math.max(560, props.points.length * 54 + 64));
+const container = ref<HTMLElement>();
+const available = ref(0);
+let observer: ResizeObserver | undefined;
+onMounted(() => {
+  if (!container.value) return;
+  available.value = container.value.clientWidth;
+  observer = new ResizeObserver(([entry]) => {
+    if (entry?.contentRect.width) available.value = entry.contentRect.width;
+  });
+  observer.observe(container.value);
+});
+onBeforeUnmount(() => observer?.disconnect());
+const width = computed(() =>
+  Math.max(300, available.value, props.points.length * 54 + 64),
+);
 const height = 220;
 const left = 56,
   right = 12,
@@ -53,7 +67,7 @@ const lineKeys = computed<Series[]>(() =>
   props.mode === "balance" ? [...keys] : [],
 );
 const barKeys = computed<Series[]>(() =>
-  props.mode === "change" ? [...keys] : props.mode === "flow" ? [...keys] : [],
+  props.mode === "balance" ? [] : [...keys],
 );
 const barWidth = computed(() => Math.min(18, xStep.value / 4.5));
 const barX = (index: number, series: number) =>
@@ -83,7 +97,7 @@ const pointLabel = (point: OverviewPoint, key: Series) =>
 </script>
 
 <template>
-  <div>
+  <div ref="container">
     <div
       class="flex flex-wrap justify-end gap-3 text-xs text-muted"
       aria-hidden="true"
@@ -103,8 +117,8 @@ const pointLabel = (point: OverviewPoint, key: Series) =>
       <!-- biome-ignore lint/a11y/useSemanticElements: SVG graph contains keyboard-operable data marks. -->
       <svg
         :viewBox="`0 0 ${width} ${height}`"
-        class="block w-full max-h-[19rem]"
-        :style="{ minWidth: `${Math.max(300, points.length * 35)}px` }"
+        class="block h-auto w-full"
+        :style="{ minWidth: `${width}px` }"
         role="group"
         :aria-label="label"
       >
