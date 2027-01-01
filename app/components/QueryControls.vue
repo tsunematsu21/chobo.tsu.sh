@@ -10,6 +10,8 @@ defineProps<{
 }>();
 const query = defineModel<Scope>({ required: true });
 
+const primaryFields = ["accounts", "merchants"] as const;
+const extraFields = ["minMax", "terms", "sources", "unclassified"] as const;
 const flow = computed(() => isFlow(query.value.method));
 
 const extra = computed(
@@ -20,6 +22,14 @@ const extra = computed(
     query.value.max !== undefined ||
     query.value.unclassified,
 );
+const signDescription = computed(() =>
+  query.value.reverse ? "貸方が正、借方が負" : "仕訳どおり借方が正、貸方が負",
+);
+const aggregationDescription = computed(() =>
+  query.value.method === "running"
+    ? "期間開始前も含め、各月末まで合計します。"
+    : "対象期間の仕訳を合計します。",
+);
 const choices = Object.entries(methods).map(([value, label]) => ({
   value,
   label,
@@ -28,7 +38,7 @@ const choices = Object.entries(methods).map(([value, label]) => ({
 <template>
   <div class="space-y-4 min-w-0">
     <QueryFilterField
-      v-for="field in ['accounts', 'merchants'] as const"
+      v-for="field in primaryFields"
       :key="field"
       v-model="query"
       :field="field"
@@ -44,12 +54,7 @@ const choices = Object.entries(methods).map(([value, label]) => ({
       </summary>
       <div class="mt-3 space-y-3">
         <QueryFilterField
-          v-for="field in [
-            'minMax',
-            'terms',
-            'sources',
-            'unclassified',
-          ] as const"
+          v-for="field in extraFields"
           :key="field"
           v-model="query"
           :field="field"
@@ -76,15 +81,7 @@ const choices = Object.entries(methods).map(([value, label]) => ({
       <template v-else>
         <UCheckbox v-model="query.reverse" label="符号を反転" />
         <p class="text-xs text-muted">
-          {{
-            query.reverse
-              ? "貸方が正、借方が負"
-              : "仕訳どおり借方が正、貸方が負"
-          }}。{{
-            query.method === "running"
-              ? "期間開始前も含め、各月末まで合計します。"
-              : "対象期間の仕訳を合計します。"
-          }}
+          {{ signDescription + "。" + aggregationDescription }}
         </p>
       </template>
     </div>

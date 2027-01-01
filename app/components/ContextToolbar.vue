@@ -3,6 +3,7 @@ const props = withDefaults(
   defineProps<{
     title: string;
     compactTitle?: string;
+    subtitle?: string;
     headingId?: string;
     backLabel?: string;
     cancel?: boolean;
@@ -61,15 +62,10 @@ function observeTitle() {
   }
   scheduleTitle();
 }
-const discardDialog = ref<HTMLDialogElement>();
-const discardTitle = useId();
-const discardDescription = useId();
+const discardDialog = ref<{ showModal(): void; close(): void }>();
 function requestBack() {
   if (props.editing && props.dirty) {
     discardDialog.value?.showModal();
-    discardDialog.value
-      ?.querySelector<HTMLButtonElement>("[data-continue-edit]")
-      ?.focus();
     return;
   }
   emit("back");
@@ -121,25 +117,23 @@ watch(
       :style="{ '--hig-title-inset': `${titleInset}px` }"
     >
       <div ref="leading" class="hig-toolbar-leading">
-        <UButton
+        <DesignButton
           v-if="backLabel"
+          appearance="round"
           :icon="editing || cancel ? 'i-lucide-x' : 'i-lucide-chevron-left'"
-          color="neutral"
-          variant="ghost"
-          class="hig-toolbar-icon shrink-0 justify-center p-0"
           :aria-label="backLabel"
           :title="backLabel"
           @click="requestBack"
         />
       </div>
-      <span
+      <div
         class="hig-toolbar-title hig-sticky-title"
         :data-visible="stickyTitle"
         aria-hidden="true"
-        >{{
-          title
-        }}</span
       >
+        <span class="ds-compact-title">{{ compactTitle ?? title }}</span>
+        <span v-if="subtitle" class="ds-compact-subtitle">{{ subtitle }}</span>
+      </div>
       <div v-if="$slots.center" class="hig-toolbar-center">
         <slot name="center" />
       </div>
@@ -168,30 +162,13 @@ watch(
       </div>
     </div>
   </Teleport>
-  <dialog
+  <DesignConfirmDialog
     v-if="editing"
     ref="discardDialog"
-    :aria-labelledby="discardTitle"
-    :aria-describedby="discardDescription"
-    class="hig-sheet m-auto w-[min(92vw,26rem)] rounded-2xl border border-default bg-default p-6 text-default shadow-xl backdrop:bg-black/40"
-  >
-    <div class="space-y-4">
-      <h2 :id="discardTitle" class="text-lg font-semibold">
-        変更を破棄しますか？
-      </h2>
-      <p :id="discardDescription" class="text-sm text-muted">
-        保存していない変更は失われます。
-      </p>
-      <div class="flex flex-wrap justify-end gap-2">
-        <UButton
-          data-continue-edit
-          color="neutral"
-          variant="outline"
-          @click="discardDialog?.close()"
-          >編集を続ける</UButton
-        >
-        <UButton color="error" @click="confirmDiscard">変更を破棄</UButton>
-      </div>
-    </div>
-  </dialog>
+    title="変更を破棄しますか？"
+    description="保存していない変更は失われます。"
+    cancel-label="編集を続ける"
+    confirm-label="変更を破棄"
+    @confirm="confirmDiscard"
+  />
 </template>

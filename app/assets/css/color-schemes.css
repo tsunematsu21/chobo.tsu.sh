@@ -1,12 +1,92 @@
+/* Palette primitives shared by the actual themes and their swatches. */
+:root {
+  --palette-ai-paper-light: #f5f1e9;
+  --palette-ai-accent-light: #36566d;
+  --palette-sumi-paper-light: #efeeeb;
+  --palette-sumi-ink-light: #242424;
+  --palette-forest-paper-light: #eee9d9;
+  --palette-forest-accent-light: #285d42;
+  --palette-kanagawa-surface-light: #f2ecbc;
+  --palette-kanagawa-accent-dark: #8ba4b0;
+  --palette-tokyo-night-paper-dark: #1a1b26;
+  --palette-tokyo-night-accent-dark: #7aa2f7;
+}
+
+/* Chobo — quiet indigo, warm paper, tea-green income and muted vermilion spending. */
+:root,
+.light,
+.ds-scheme-preview {
+  --chobo-paper: var(--palette-ai-paper-light);
+  --chobo-income: #528478;
+  --chobo-expense: #b66f59;
+  --chobo-favorable: #366b5d;
+  --chobo-unfavorable: #a05037;
+  --ui-primary: var(--palette-ai-accent-light);
+  --ui-success: #366b5d;
+  --ui-error: #a34d3e;
+  --ui-warning: #895d27;
+  --ui-info: var(--palette-ai-accent-light);
+  --ui-text: #253239;
+  --ui-text-highlighted: #253239;
+  --ui-text-toned: #4b5759;
+  --ui-text-muted: #5f6968;
+  --ui-text-dimmed: #727c79;
+  --ui-text-inverted: #fbf9f4;
+  --ui-bg: #fffdf9;
+  --ui-bg-muted: #efebe1;
+  --ui-bg-elevated: #ebe6dc;
+  --ui-bg-accented: #e3ddd0;
+  --ui-bg-inverted: #253239;
+  --ui-border: #d8d2c7;
+  --ui-border-muted: #e2ddd1;
+  --ui-border-accented: #b9b5ab;
+  --ui-border-inverted: #253239;
+  --ui-chart-1: var(--chobo-income);
+  --ui-chart-2: var(--chobo-expense);
+}
+
+.dark,
+:root.dark .ds-scheme-preview {
+  --chobo-paper: #202a30;
+  --chobo-income: #7fae9f;
+  --chobo-expense: #d69b83;
+  --chobo-favorable: #96c9b4;
+  --chobo-unfavorable: #e2ac92;
+  --ui-primary: #abc6d5;
+  --ui-success: #96c9b4;
+  --ui-error: #e8aa93;
+  --ui-warning: #e3c186;
+  --ui-info: #abc6d5;
+  --ui-text: #e2e6e0;
+  --ui-text-highlighted: #f7f4ed;
+  --ui-text-toned: #c2cdc8;
+  --ui-text-muted: #a8b4b2;
+  --ui-text-dimmed: #9aa5a2;
+  --ui-text-inverted: #202a30;
+  --ui-bg: #28343a;
+  --ui-bg-muted: #263137;
+  --ui-bg-elevated: #303e44;
+  --ui-bg-accented: #3b4a50;
+  --ui-bg-inverted: #f7f4ed;
+  --ui-border: #405158;
+  --ui-border-muted: #38484f;
+  --ui-border-accented: #586a70;
+  --ui-border-inverted: #f7f4ed;
+  --ui-chart-1: var(--chobo-income);
+  --ui-chart-2: var(--chobo-expense);
+}
+
 /* Retain the indigo palette, adjusting only the series below 3:1 on the card. */
 :root:not([data-chobo-scheme]),
-:root[data-chobo-scheme="ai"] {
+:root[data-chobo-scheme="ai"],
+.ds-scheme-preview[data-preview-scheme="ai"] {
   --chobo-series-4: #af8231;
   --chobo-series-12: #b2826d;
   --chobo-series-14: #ac883c;
 }
 :root.dark:not([data-chobo-scheme]),
-:root.dark[data-chobo-scheme="ai"] {
+:root.dark[data-chobo-scheme="ai"],
+:root.dark .ds-scheme-preview[data-preview-scheme="ai"] {
   --chobo-series-1: #568a7d;
   --chobo-series-3: #5884a8;
   --chobo-series-4: #bf933e;
@@ -44,10 +124,11 @@
   --chobo-series-mix: 38%;
 }
 
-:root[data-chobo-scheme="sumi"] {
-  --chobo-paper: #efeeeb;
+:root[data-chobo-scheme="sumi"],
+.ds-scheme-preview[data-preview-scheme="sumi"] {
+  --chobo-paper: var(--palette-sumi-paper-light);
   --ui-bg: #faf9f7;
-  --ui-text: #242424;
+  --ui-text: var(--palette-sumi-ink-light);
   --ui-text-muted: #555555;
   --ui-primary: #414141;
   --ui-warning: #84551e;
@@ -57,9 +138,10 @@
   --chobo-unfavorable: #963b30;
   --chobo-series-5: #746582;
 }
-:root.dark[data-chobo-scheme="sumi"] {
+:root.dark[data-chobo-scheme="sumi"],
+:root.dark .ds-scheme-preview[data-preview-scheme="sumi"] {
   --chobo-paper: #181818;
-  --ui-bg: #242424;
+  --ui-bg: var(--palette-sumi-ink-light);
   --ui-text: #f2f2f2;
   --ui-text-muted: #bdbdbd;
   --ui-primary: #d4d4d4;
@@ -71,12 +153,13 @@
   --chobo-series-5: #baabcc;
 }
 
-:root[data-chobo-scheme="forest"] {
-  --chobo-paper: #eee9d9;
+:root[data-chobo-scheme="forest"],
+.ds-scheme-preview[data-preview-scheme="forest"] {
+  --chobo-paper: var(--palette-forest-paper-light);
   --ui-bg: #fcf9ef;
   --ui-text: #243b30;
   --ui-text-muted: #536458;
-  --ui-primary: #285d42;
+  --ui-primary: var(--palette-forest-accent-light);
   --ui-warning: #84581f;
   --chobo-income: #44805a;
   --chobo-expense: #b3593c;
@@ -84,7 +167,8 @@
   --chobo-unfavorable: #963c28;
   --chobo-series-5: #77658b;
 }
-:root.dark[data-chobo-scheme="forest"] {
+:root.dark[data-chobo-scheme="forest"],
+:root.dark .ds-scheme-preview[data-preview-scheme="forest"] {
   --chobo-paper: #12271e;
   --ui-bg: #1c3429;
   --ui-text: #f5efdc;
@@ -98,9 +182,10 @@
   --chobo-series-5: #bda7d2;
 }
 
-:root[data-chobo-scheme="kanagawa"] {
+:root[data-chobo-scheme="kanagawa"],
+.ds-scheme-preview[data-preview-scheme="kanagawa"] {
   --chobo-paper: #e5ddb0;
-  --ui-bg: #f2ecbc;
+  --ui-bg: var(--palette-kanagawa-surface-light);
   --ui-text: #43436c;
   --ui-text-muted: #545464;
   --ui-primary: #3c5887;
@@ -111,12 +196,13 @@
   --chobo-unfavorable: #a42c40;
   --chobo-series-5: #624c83;
 }
-:root.dark[data-chobo-scheme="kanagawa"] {
+:root.dark[data-chobo-scheme="kanagawa"],
+:root.dark .ds-scheme-preview[data-preview-scheme="kanagawa"] {
   --chobo-paper: #181616;
   --ui-bg: #1d1c19;
   --ui-text: #c5c9c5;
   --ui-text-muted: #a6a69c;
-  --ui-primary: #8ba4b0;
+  --ui-primary: var(--palette-kanagawa-accent-dark);
   --ui-warning: #c4b28a;
   --chobo-income: #87a987;
   --chobo-expense: #c4746e;
@@ -125,7 +211,8 @@
   --chobo-series-5: #a292a3;
 }
 
-:root[data-chobo-scheme="tokyo-night"] {
+:root[data-chobo-scheme="tokyo-night"],
+.ds-scheme-preview[data-preview-scheme="tokyo-night"] {
   --chobo-paper: #e1e2e7;
   --ui-bg: #f4f5fb;
   --ui-text: #303958;
@@ -138,12 +225,13 @@
   --chobo-unfavorable: #a41f49;
   --chobo-series-5: #7542bb;
 }
-:root.dark[data-chobo-scheme="tokyo-night"] {
-  --chobo-paper: #1a1b26;
+:root.dark[data-chobo-scheme="tokyo-night"],
+:root.dark .ds-scheme-preview[data-preview-scheme="tokyo-night"] {
+  --chobo-paper: var(--palette-tokyo-night-paper-dark);
   --ui-bg: #24283b;
   --ui-text: #c0caf5;
   --ui-text-muted: #a9b1d6;
-  --ui-primary: #7aa2f7;
+  --ui-primary: var(--palette-tokyo-night-accent-dark);
   --ui-warning: #e0af68;
   --chobo-income: #9ece6a;
   --chobo-expense: #f7768e;
@@ -160,22 +248,22 @@
   background: linear-gradient(90deg, var(--paper) 50%, var(--accent) 50%);
 }
 [data-chobo-swatch="ai"] {
-  --paper: #f5f1e9;
-  --accent: #36566d;
+  --paper: var(--palette-ai-paper-light);
+  --accent: var(--palette-ai-accent-light);
 }
 [data-chobo-swatch="sumi"] {
-  --paper: #efeeeb;
-  --accent: #242424;
+  --paper: var(--palette-sumi-paper-light);
+  --accent: var(--palette-sumi-ink-light);
 }
 [data-chobo-swatch="forest"] {
-  --paper: #eee9d9;
-  --accent: #285d42;
+  --paper: var(--palette-forest-paper-light);
+  --accent: var(--palette-forest-accent-light);
 }
 [data-chobo-swatch="kanagawa"] {
-  --paper: #f2ecbc;
-  --accent: #8ba4b0;
+  --paper: var(--palette-kanagawa-surface-light);
+  --accent: var(--palette-kanagawa-accent-dark);
 }
 [data-chobo-swatch="tokyo-night"] {
-  --paper: #1a1b26;
-  --accent: #7aa2f7;
+  --paper: var(--palette-tokyo-night-paper-dark);
+  --accent: var(--palette-tokyo-night-accent-dark);
 }

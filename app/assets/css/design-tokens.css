@@ -1,0 +1,261 @@
+/* Chobo design tokens. Palette values live in color-schemes.css; all visible components reference these semantic roles. */
+:root {
+  /* Foundations: typography, icons, focus, layout and motion. */
+  --font-family:
+    system-ui, -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+  --font-2xs: 0.6875rem;
+  --font-xs: 0.75rem;
+  --font-sm: 0.8125rem;
+  --font-body: 0.875rem;
+  --font-input-mobile: 1rem;
+  --font-heading: 1.0625rem;
+  --font-brand: 1.375rem;
+  --font-report-total: 1.5rem;
+  --font-start-brand: 1.75rem;
+  --font-metric: clamp(1.0625rem, 2vw, 1.5625rem);
+  --font-start-title: clamp(1.5rem, 4vw, 1.875rem);
+  --font-chart-xs: 0.5625rem;
+  --font-chart-sm: 0.625rem;
+  --icon-xs: 13px;
+  --icon-small: 15px;
+  --icon-inline: 16px;
+  --icon-size: 20px;
+  --icon-large: 24px;
+  --icon-start: 30px;
+  --line-body: 1.5;
+  --focus-width: var(--space-2);
+  --focus-offset: var(--space-2);
+  --shadow-small: 0 1px 3px #0002;
+  --overlay: #0007;
+  --text-warning: var(--ui-warning);
+  --text-positive: var(--chobo-favorable);
+  --text-negative: color-mix(
+    in srgb,
+    var(--chobo-unfavorable),
+    var(--text-primary) 20%
+  );
+  --chart-positive: var(--income);
+  --chart-negative: var(--expense);
+  --chart-net: var(--accent);
+  --chart-neutral: var(--pie-tone-3);
+  --chart-grid: var(--border-color);
+  --chart-zero: var(--text-secondary);
+  --chart-line-width: 2.4px;
+  --chart-hover-outline: 1.5px;
+  --chart-dash-positive: 6 3;
+  --chart-dash-negative: 2 3;
+  --active-feedback: color-mix(in srgb, var(--accent) 16%, var(--surface-bg));
+  --press-opacity: 0.85;
+  --chart-point-radius: 3.5px;
+  --chart-point-target: 10px;
+  --chart-corner: var(--space-2);
+  --chart-flow-hover-outline: 0.7px;
+  --chart-label-dot: 10px;
+  --motion-fast: 180ms;
+  --motion-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --header-mobile-height: 58px;
+  --dock-height: 50px;
+  --dock-target: 44px;
+  --dock-tab-max: 60px;
+  --dock-reserved: 118px;
+  --dock-action-size: 48px;
+  --period-max-width: 520px;
+  --content-max-width: 1440px;
+  --start-max-width: 720px;
+  --dialog-width: 540px;
+  --dialog-max-height: 850px;
+  --dialog-radius: 20px;
+  --confirm-width: 420px;
+  --table-date-width: 126px;
+  --table-amount-width: 140px;
+  --table-action-width: 48px;
+  --table-account-width: 29%;
+  --switch-width: 42px;
+  --switch-height: 26px;
+  --switch-thumb: var(--icon-size);
+  --switch-travel: calc(
+    var(--switch-width) -
+    var(--switch-thumb) -
+    var(--switch-inset) *
+    2
+  );
+  --switch-thumb-color: var(--text-on-neutral-emphasis);
+  --role-swatch-min: 135px;
+  --icon-segment: 18px;
+  --icon-upload: 36px;
+  --metric-min-width: 70px;
+  --donut-swatch-size: 12px;
+  --donut-max-width: 136px;
+  --donut-mobile-width: 150px;
+  --balance-height: 170px;
+  --rank-track-height: var(--space-6);
+  --breakdown-width: 360px;
+  --breakdown-trend-width: 560px;
+  --selection-max-height: 16rem;
+  --period-dialog-width: 28rem;
+  --switch-inset: var(--space-3);
+  --switch-motion: 150ms;
+  --toolbar-title-inset: var(--space-48);
+  --palette-swatch-chip: 15px;
+  --swatch-width: 36px;
+  --swatch-height: 28px;
+  --space-1: 1px;
+  --space-2: 2px;
+  --space-3: 3px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-28: 28px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-48: 48px;
+  --space-64: 64px;
+  --space-80: 80px;
+  --space-96: 96px;
+  --space-112: 112px;
+  --page-padding-inline: var(--space-16);
+  --panel-padding-inline: var(--space-16);
+  --panel-padding-block: var(--space-12);
+  --card-padding: var(--space-16);
+  --section-gap: var(--space-24);
+  --layout-gap: var(--space-12);
+  --control-gap: var(--space-8);
+  --segment-inset: var(--space-3);
+  --radius: 16px;
+  --radius-panel: 12px;
+  --radius-control: 10px;
+  --radius-sm: 6px;
+  --radius-circle: 999px;
+  --large-title-size: 2.125rem;
+  --large-subtitle-size: 0.9375rem;
+  --large-title-gap: var(--space-4);
+  --compact-title-size: 1.0625rem;
+  --compact-subtitle-size: 0.8125rem;
+  --compact-title-gap: var(--space-2);
+  --control-size: 44px;
+  --control-compact: 44px;
+  --control-visual: 36px;
+  --control-font: 1rem;
+  --control-row: 44px;
+  --control-padding-block: var(--space-6);
+  --desktop-header-height: 52px;
+  --sidebar-width: 220px;
+  --sidebar-rail: 64px;
+  --page-bg: var(--chobo-paper);
+  --surface-bg: var(--ui-bg);
+  --text-primary: var(--ui-text-highlighted);
+  --text-secondary: var(--ui-text-muted);
+  --accent: var(--ui-primary);
+  --income: var(--chobo-income);
+  --expense: var(--chobo-expense);
+  --surface-subtle: color-mix(
+    in srgb,
+    var(--surface-bg),
+    var(--text-primary) 6%
+  );
+  /* A surface and an interaction state are different roles. Layer-relative
+     overlay works on both page and card; filled controls retain their fill. */
+  --hover-overlay: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  --pressed-overlay: color-mix(in srgb, var(--text-primary) 12%, transparent);
+  --surface-hover: color-mix(
+    in srgb,
+    var(--surface-bg),
+    var(--text-primary) 6%
+  );
+  --page-hover: color-mix(in srgb, var(--page-bg), var(--text-primary) 6%);
+  --text-accent: color-mix(in srgb, var(--accent), var(--text-primary) 36%);
+  --neutral-emphasis: color-mix(
+    in srgb,
+    var(--surface-bg),
+    var(--text-primary) 65%
+  );
+  --text-on-neutral-emphasis: var(--text-on-accent);
+  --surface-selected: color-mix(
+    in srgb,
+    var(--surface-bg),
+    var(--text-primary) 12%
+  );
+  --border-color: color-mix(
+    in srgb,
+    var(--surface-bg),
+    var(--text-primary) 12%
+  );
+  --nav-surface: var(--surface-bg);
+  --surface-selected-hover: color-mix(
+    in srgb,
+    var(--surface-selected),
+    var(--text-primary) 6%
+  );
+  --control-selected: color-mix(
+    in srgb,
+    var(--page-bg),
+    var(--text-primary) 12%
+  );
+  --control-selected-hover: color-mix(
+    in srgb,
+    var(--control-selected),
+    var(--text-primary) 6%
+  );
+  --nav-selected: var(--control-selected);
+  --control-surface: color-mix(in srgb, var(--page-bg), var(--text-primary) 6%);
+  --control-hover: color-mix(
+    in srgb,
+    var(--control-surface),
+    var(--text-primary) 6%
+  );
+  --control-pressed: color-mix(
+    in srgb,
+    var(--control-surface),
+    var(--text-primary) 12%
+  );
+  --segment-track: var(--control-surface);
+  --accent-hover: color-mix(in srgb, var(--accent), var(--text-primary) 12%);
+  --accent-pressed: color-mix(in srgb, var(--accent), var(--text-primary) 20%);
+  --segment-active: var(--surface-bg);
+  --segment-active-text: var(--text-primary);
+  --text-on-accent: var(--surface-bg);
+  --nav-shadow: 0 3px 14px
+    color-mix(in srgb, var(--text-primary) 14%, transparent);
+  --pie-tone-0: var(--expense);
+  --pie-tone-1: var(--accent);
+  --pie-tone-2: var(--income);
+  --pie-tone-3: color-mix(in srgb, #b49a68 70%, var(--text-primary));
+  --pie-tone-4: color-mix(in srgb, #9a86b8 70%, var(--text-primary));
+}
+:root.dark {
+  --control-surface: var(--surface-subtle);
+  --segment-active: color-mix(in srgb, var(--accent) 77%, var(--page-bg));
+  --segment-active-text: var(--page-bg);
+  --text-on-accent: var(--page-bg);
+  --nav-shadow: 0 4px 16px #0005;
+}
+:root:not(.dark)[data-chobo-scheme="ai"],
+:root:not(.dark):not([data-chobo-scheme]) {
+  /* Indigo light: use the existing warm-paper palette for neutral surfaces,
+     rather than tinting ivory with the cool foreground ink. */
+  --surface-subtle: var(--ui-bg-muted);
+  --surface-hover: var(--surface-subtle);
+  --page-hover: var(--ui-bg-elevated);
+  --surface-selected: var(--ui-bg-accented);
+  --control-selected: var(--surface-selected);
+  --control-surface: var(--ui-bg-muted);
+}
+@media (min-width: 1024px) {
+  :root {
+    --page-padding-inline: var(--space-28);
+  }
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  :root {
+    --control-size: 36px;
+    --control-compact: 32px;
+    --control-visual: 32px;
+    --control-font: 0.875rem;
+    --control-row: 40px;
+    --control-padding-block: var(--space-4);
+  }
+}

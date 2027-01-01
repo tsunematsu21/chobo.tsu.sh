@@ -2,167 +2,115 @@
 import {
   type defaults,
   type Range,
-  singleMonth,
+  rangeLabel,
   validRange,
-  yearRange,
 } from "../utils/period";
-import { uiCopy } from "../utils/ui-copy";
 
 const props = defineProps<{
   limits: ReturnType<typeof defaults>;
   range: Range;
   headingId?: string;
+  embedded?: boolean;
 }>();
-const emit = defineEmits<{ apply: [range: Range]; cancel: [] }>();
-
+const emit = defineEmits<{
+  apply: [range: Range];
+  cancel: [];
+  change: [range: Range];
+}>();
+const today = new Date().getFullYear();
+const extract = (value: string) => Number(value.slice(0, 4)) || today;
+const year = ref(extract(props.range.end || props.limits.latest));
+const minYear = computed(() =>
+  Math.min(today, extract(props.limits.all.start), extract(props.range.start)),
+);
+const maxYear = computed(() =>
+  Math.max(today, extract(props.limits.all.end), extract(props.range.end)),
+);
 const draft = ref<Range>({ ...props.range });
-const picker = ref<"start" | "end" | null>(null);
-const startTrigger = ref<HTMLButtonElement>();
-const endTrigger = ref<HTMLButtonElement>();
-const min = computed(() => `${props.limits.all.start.slice(0, 4)}-01`);
-const max = computed(() => props.limits.range.end);
-const years = computed(() =>
-  Array.from(
-    {
-      length: Number(max.value.slice(0, 4)) - Number(min.value.slice(0, 4)) + 1,
-    },
-    (_, i) => String(Number(max.value.slice(0, 4)) - i).padStart(4, "0"),
-  ),
-);
+const picking = ref(false);
+watch(draft, (value) => {
+  if (props.embedded) emit("change", { ...value });
+});
 const months = computed(() =>
-  years.value.flatMap((year) =>
-    Array.from(
-      { length: 12 },
-      (_, i) => `${year}-${String(12 - i).padStart(2, "0")}`,
-    ),
+  Array.from(
+    { length: 12 },
+    (_, index) => `${year.value}-${String(index + 1).padStart(2, "0")}`,
   ),
 );
-const selectableMonths = computed(() =>
-  months.value.filter(
-    (month) =>
-      month >= min.value &&
-      month <= max.value &&
-      (picker.value === "start"
-        ? month <= draft.value.end
-        : month >= draft.value.start),
-  ),
-);
-const valid = computed(
-  () =>
-    validRange(draft.value) &&
-    draft.value.start >= min.value &&
-    draft.value.end <= max.value,
-);
-function setDraft(next: Range) {
-  draft.value = next;
-  picker.value = null;
+function pick(month: string) {
+  if (!picking.value) {
+    draft.value = { start: month, end: month };
+    picking.value = true;
+    return;
+  }
+  draft.value = {
+    start: month < draft.value.start ? month : draft.value.start,
+    end: month > draft.value.start ? month : draft.value.start,
+  };
+  picking.value = false;
 }
-function chooseMonth(month: string) {
-  const field = picker.value;
-  if (!field || !selectableMonths.value.includes(month)) return;
-  draft.value = { ...draft.value, [field]: month, all: false };
-  picker.value = null;
-  void nextTick(() =>
-    (field === "start" ? startTrigger.value : endTrigger.value)?.focus(),
-  );
+function all() {
+  draft.value = { ...props.limits.all };
+  picking.value = false;
 }
-function togglePicker(field: "start" | "end") {
-  picker.value = picker.value === field ? null : field;
-}
+const selected = (month: string) =>
+  !draft.value.all && draft.value.start <= month && month <= draft.value.end;
 function apply() {
-  if (!valid.value) return;
-  emit("apply", { ...draft.value });
+  if (validRange(draft.value)) emit("apply", { ...draft.value });
 }
 </script>
 <template>
-  <form class="grid gap-4 text-sm" @submit.prevent="apply">
-    <h2 :id="headingId" class="text-lg font-semibold">期間を選ぶ</h2>
-    <div class="flex flex-wrap gap-2">
-      <UButton type="button" variant="soft" @click="setDraft({ ...limits.all })"
-        >全期間</UButton
-      >
-      <UButton
+  <div class="ds-period-picker" :class="{ 'ds-period-embedded': embedded }">
+    <DesignPanelHeader
+      v-if="!embedded"
+      title="期間を指定"
+      :heading-id="headingId"
+      apply
+      :disabled="!validRange(draft)"
+      @close="emit('cancel')"
+      @apply="apply"
+    />
+    <div class="ds-month-heading">
+      <DesignButton
+        appearance="round"
+        icon="i-lucide-chevron-left"
+        aria-label="前年"
+        :disabled="year <= minYear"
+        @click="year--"
+      />
+      <strong>{{ year }}年</strong>
+      <DesignButton
+        appearance="round"
+        icon="i-lucide-chevron-right"
+        aria-label="翌年"
+        :disabled="year >= maxYear"
+        @click="year++"
+      />
+    </div>
+    <div class="ds-month-grid">
+      <button
+        v-for="(month, i) in months"
+        :key="month"
         type="button"
-        variant="soft"
-        @click="setDraft(singleMonth(limits.latest))"
-        >最新月</UButton
+        class="ds-month-cell"
+        :class="{
+          'ds-month-edge':
+            selected(month) && (month === draft.start || month === draft.end),
+          'ds-month-range':
+            selected(month) && month !== draft.start && month !== draft.end,
+          'ds-month-left': selected(month) && i % 3 > 0 && month > draft.start,
+          'ds-month-right': selected(month) && i % 3 < 2 && month < draft.end,
+        }"
+        :aria-label="`${year}年${i + 1}月`"
+        :aria-pressed="selected(month)"
+        @click="pick(month)"
       >
-      <USelect
-        v-if="years.length > 1"
-        aria-label="年を選択"
-        placeholder="年を選択"
-        :items="years.map((year) => ({ label: `${year}年`, value: year }))"
-        :model-value="
-          draft.start.endsWith('-01') &&
-          draft.end === `${draft.start.slice(0, 4)}-12` &&
-          !draft.all
-            ? draft.start.slice(0, 4)
-            : undefined
-        "
-        :content="{ position: 'popper', align: 'start' }"
-        @update:model-value="setDraft(yearRange($event))"
-      />
+        {{ i + 1 }}月
+      </button>
     </div>
-    <div class="grid grid-cols-2 gap-3">
-      <div class="grid gap-1">
-        <span class="text-xs text-muted">開始月</span>
-        <button
-          ref="startTrigger"
-          type="button"
-          :aria-label="`開始月 ${draft.start}`"
-          :aria-expanded="picker === 'start'"
-          class="flex min-h-11 items-center justify-between rounded-lg border border-default px-3 text-left tabular-nums hover:bg-elevated"
-          :class="picker === 'start' && 'border-primary text-primary'"
-          @click="togglePicker('start')"
-        >
-          {{ draft.start }}<UIcon name="i-lucide-calendar" class="size-4" />
-        </button>
-      </div>
-      <div class="grid gap-1">
-        <span class="text-xs text-muted">終了月</span>
-        <button
-          ref="endTrigger"
-          type="button"
-          :aria-label="`終了月 ${draft.end}`"
-          :aria-expanded="picker === 'end'"
-          class="flex min-h-11 items-center justify-between rounded-lg border border-default px-3 text-left tabular-nums hover:bg-elevated"
-          :class="picker === 'end' && 'border-primary text-primary'"
-          @click="togglePicker('end')"
-        >
-          {{ draft.end }}<UIcon name="i-lucide-calendar" class="size-4" />
-        </button>
-      </div>
-    </div>
-    <div v-if="picker" class="rounded-lg border border-default bg-muted/30 p-3">
-      <p class="mb-2 text-xs font-medium text-muted">
-        {{ picker === "start" ? "開始月" : "終了月" }}を選択
-      </p>
-      <MonthGrid
-        :key="picker"
-        :value="draft[picker]"
-        :months="selectableMonths"
-        :label="picker === 'start' ? '開始月を選択' : '終了月を選択'"
-        @select="chooseMonth"
-      />
-    </div>
-    <p v-if="!valid" role="alert" class="text-error">
-      開始月と終了月を確認してください。
+    <p class="ds-note ds-period-summary" aria-live="polite">
+      {{ picking ? "終了月を選択 · " + draft.start : rangeLabel(draft) }}
     </p>
-    <div
-      class="sticky bottom-0 z-10 flex justify-end gap-2 border-t border-default bg-default pt-3"
-    >
-      <UButton
-        type="button"
-        size="lg"
-        variant="ghost"
-        @click="emit('cancel')"
-        >{{
-          uiCopy.cancel
-        }}</UButton
-      >
-      <UButton type="submit" size="lg" :disabled="!valid">{{
-        uiCopy.apply
-      }}</UButton>
-    </div>
-  </form>
+    <DesignButton :aria-pressed="!!draft.all" @click="all">全期間</DesignButton>
+  </div>
 </template>

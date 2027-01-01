@@ -5,7 +5,9 @@ import { uiCopy } from "../utils/ui-copy";
 
 const props = defineProps<{ paths: Set<string> }>();
 const query = ref("");
-const search = useTemplateRef("search");
+const search = useTemplateRef<{ focus(options?: FocusOptions): void }>(
+  "search",
+);
 const drafts = reactive(new Map<string, string>());
 const composing = ref(false);
 
@@ -26,9 +28,7 @@ async function finish(path: string, event: Event, value?: string) {
     if (aliases.saved) persistAliases();
   }
   await nextTick();
-  const input = form?.isConnected
-    ? form.querySelector("input")
-    : search.value?.inputRef;
+  const input = form?.isConnected ? form.querySelector("input") : search.value;
   input?.focus({ preventScroll: true });
 }
 
@@ -52,8 +52,9 @@ const matches = computed(() => {
       ),
     );
 });
+const resetDialog = ref<{ showModal(): void; close(): void }>();
 function reset() {
-  if (!window.confirm("表示名と保存設定をすべてリセットしますか？")) return;
+  resetDialog.value?.close();
   resetAliases();
   drafts.clear();
   query.value = "";
@@ -61,39 +62,41 @@ function reset() {
 </script>
 
 <template>
-  <div class="space-y-3">
-    <USwitch
-      color="success"
-      v-model="aliases.enabled"
-      label="表示名を使う"
-      description="オフにすると元の科目パスを表示します。"
-      @update:model-value="aliases.saved && persistAliases()"
-    />
-    <USwitch
-      color="success"
-      :model-value="aliases.saved"
-      label="このブラウザに保存"
-      description="変更した表示名・科目パス・表示設定を保存します。オフにすると削除します。個人名や口座情報の保存にはご注意ください。"
-      @update:model-value="persistAliases"
-    />
-    <p v-if="aliases.error" role="alert" class="text-error text-sm">
-      {{ aliases.error }}
-    </p>
-    <div class="flex gap-2">
-      <UInput
+  <div class="ds-analysis">
+    <div class="ds-group">
+      <DesignSwitch
+        v-model="aliases.enabled"
+        label="表示名を使う"
+        description="オフにすると元の科目パスを表示します。"
+        @update:model-value="aliases.saved && persistAliases()"
+      />
+      <DesignSwitch
+        :model-value="aliases.saved"
+        label="このブラウザに保存"
+        description="変更した表示名・科目パス・表示設定を保存します。個人名や口座情報の保存にはご注意ください。"
+        @update:model-value="persistAliases"
+      />
+    </div>
+    <p v-if="aliases.error" role="alert" class="ds-note">{{ aliases.error }}</p>
+    <div class="ds-search-row">
+      <DesignSearchField
         ref="search"
         v-model="query"
-        icon="i-lucide-search"
-        aria-label="勘定科目を検索"
+        label="勘定科目を検索"
         placeholder="勘定科目名・表示名で検索"
-        class="min-w-0 flex-1"
-        size="lg"
       />
-      <UButton color="error" variant="ghost" @click="reset"
-        >すべてリセット</UButton
+      <DesignButton appearance="danger" @click="resetDialog?.showModal()"
+        >すべてリセット</DesignButton
       >
     </div>
-    <p v-if="!matches.length" class="text-sm text-muted">
+    <DesignConfirmDialog
+      ref="resetDialog"
+      title="表示名をリセットしますか？"
+      description="保存済みの表示名と保存設定を削除します。"
+      confirm-label="リセット"
+      @confirm="reset"
+    />
+    <p v-if="!matches.length" class="ds-note">
       {{
         query
           ? "条件に合う勘定科目はありません。"
@@ -103,46 +106,38 @@ function reset() {
     <form
       v-for="path in matches"
       :key="path"
-      class="space-y-1 text-sm"
+      class="ds-panel"
       @reset.prevent="finish(path, $event)"
       @compositionstart="composing = true"
       @compositionend="composing = false"
       @keydown.esc="cancelOnEscape(path, $event)"
       @submit.prevent="!composing && finish(path, $event, drafts.get(path))"
     >
-      <p class="break-all text-muted">
-        {{ path }}
-        <span v-if="!paths.has(path)" class="text-xs">（未読み込み）</span>
+      <p class="ds-note">
+        {{ path }}<span v-if="!paths.has(path)">（未読み込み）</span>
       </p>
-      <UInput
-        :model-value="drafts.get(path) ?? editableName(path)"
-        :aria-label="`${path} の表示名`"
-        placeholder="元の勘定科目名"
-        class="w-full"
-        size="lg"
-        :ui="{ base: 'min-h-11 pe-12', trailing: 'pe-0' }"
-        @focus="focusName"
-        @update:model-value="drafts.set(path, $event)"
-      >
-        <template #trailing>
-          <UButton
-            v-if="aliases.names.has(path) && !drafts.has(path)"
-            type="button"
-            icon="i-lucide-rotate-ccw"
-            class="size-11 justify-center p-0"
-            color="neutral"
-            variant="ghost"
-            :aria-label="`${path} の表示名をリセット`"
-            title="表示名をリセット"
-            @click="finish(path, $event, '')"
-          />
-        </template>
-      </UInput>
-      <div v-if="drafts.has(path)" class="flex justify-end gap-2">
-        <UButton type="reset" size="lg" variant="ghost">{{
-          uiCopy.cancel
-        }}</UButton>
-        <UButton type="submit" size="lg">{{ uiCopy.apply }}</UButton>
+      <div class="ds-search-row">
+        <input
+          class="ds-input"
+          :value="drafts.get(path) ?? editableName(path)"
+          :aria-label="`${path} の表示名`"
+          placeholder="元の勘定科目名"
+          @focus="focusName"
+          @input="drafts.set(path, ($event.target as HTMLInputElement).value)"
+        >
+        <DesignButton
+          v-if="aliases.names.has(path) && !drafts.has(path)"
+          appearance="round"
+          icon="i-lucide-rotate-ccw"
+          :aria-label="`${path} の表示名をリセット`"
+          @click="finish(path, $event, '')"
+        />
+      </div>
+      <div v-if="drafts.has(path)" class="ds-example-row">
+        <DesignButton type="reset">{{ uiCopy.cancel }}</DesignButton
+        ><DesignButton type="submit" appearance="primary">{{
+          uiCopy.apply
+        }}</DesignButton>
       </div>
     </form>
   </div>
