@@ -4,6 +4,7 @@ import {
   reportContributions,
   reportEvidence,
   reportGroups,
+  reportMonthPoints,
   reportTotal,
 } from "../app/utils/basic-report";
 import { demoLedger } from "../app/utils/demo";
@@ -56,6 +57,54 @@ describe("basic report exploration", () => {
         ),
       ),
     ).toBe(o.balanceChange[0]?.net);
+  });
+  it("includes every contributing month in cumulative BS charts and preserves the total", () => {
+    const range = singleMonth("2026-02");
+    const items = filterContributions(
+      reportContributions(rows, "bs", range),
+      "net",
+      [],
+    );
+    const groups = reportGroups(items, "month");
+    const points = reportMonthPoints(groups, range);
+    expect(points.map(({ month, net }) => [month, net])).toEqual([
+      ["2025-12", 720000],
+      ["2026-01", 176100],
+      ["2026-02", 186000],
+    ]);
+    expect(points.reduce((sum, { net }) => sum + (net ?? 0), 0)).toBe(
+      reportTotal(items),
+    );
+  });
+  it("leaves period-only breakdowns in the selected range for PL, CF and BS change", () => {
+    const range = singleMonth("2026-02");
+    for (const kind of ["pl", "cf", "bs"] as const) {
+      const items = filterContributions(
+        reportContributions(rows, kind, range, kind === "bs"),
+        "net",
+        [],
+      );
+      const groups = reportGroups(items, "month");
+      expect(reportMonthPoints(groups, range)).toEqual([
+        {
+          month: range.start,
+          positive: null,
+          negative: null,
+          net: reportTotal(items),
+        },
+      ]);
+    }
+  });
+  it("leaves missing months null and retains an actual zero", () => {
+    expect(
+      reportMonthPoints(
+        [
+          { key: "2025-12", label: "12月", amount: 1, count: 1 },
+          { key: "2026-02", label: "2月", amount: 0, count: 2 },
+        ],
+        singleMonth("2026-02"),
+      ).map(({ net }) => net),
+    ).toEqual([1, null, 0]);
   });
   it("keeps only matching category, merchant and month postings", () => {
     const items = reportContributions(rows, "pl", period);
