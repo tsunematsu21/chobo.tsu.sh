@@ -3,7 +3,6 @@ import { ja } from "@nuxt/ui/locale";
 import {
   type Analysis,
   type AnalysisCategory,
-  type PinnedWidget,
   useAnalysisLibrary,
 } from "./composables/useAnalysisLibrary";
 import { useColorScheme } from "./composables/useColorScheme";
@@ -161,6 +160,7 @@ const pageIndex = computed(() =>
 const range = ref<Range>(defaults([]).all);
 const original = shallowRef<Analysis>();
 const drillKey = ref<Drill>();
+const overviewPeriod = shallowRef<Range>();
 const libraryCategory = ref<AnalysisCategory>();
 const pinPickerOpen = ref(false);
 const createOpen = ref(false);
@@ -170,9 +170,6 @@ let dashboardScroll = 0;
 const {
   analyses,
   pinnedIds,
-  widgets,
-  resetCurrent,
-  remove,
   reset: resetDashboard,
   find,
   create,
@@ -180,13 +177,8 @@ const {
   removeAnalysis,
   togglePin,
   setPins,
-  move,
   managing,
-  dirty,
-  begin,
   finish,
-  resize,
-  place,
 } = useAnalysisLibrary();
 const editingContext = computed(
   () => managing.value || (analysisMounted.value && analysisEditing.value),
@@ -197,6 +189,7 @@ const copySeed = shallowRef<DetailViewState>();
 const analysisEditing = computed(() => analysisMode.value !== "detail");
 const analysisPeriod = computed(
   () =>
+    overviewPeriod.value ??
     original.value?.period ??
     (analysisEditing.value ? defaults(rows.value).all : range.value),
 );
@@ -222,18 +215,6 @@ function focusAnalysisPage(scroll = 0) {
   });
 }
 const beforeEdit = shallowRef<Range>();
-const dashboardDirty = computed(
-  () =>
-    dirty.value ||
-    (!!beforeEdit.value && !sameRange(range.value, beforeEdit.value)),
-);
-function beginDashboard() {
-  beforeEdit.value = { ...range.value };
-  begin();
-  void nextTick(() =>
-    document.getElementById("home-title")?.focus({ preventScroll: true }),
-  );
-}
 function finishDashboard(cancel: boolean) {
   if (cancel && beforeEdit.value) range.value = beforeEdit.value;
   finish(cancel);
@@ -403,10 +384,7 @@ function selectPage(next: View) {
   }
   navigate(next);
 }
-function inspect(widget: PinnedWidget, key?: Drill) {
-  openAnalysis(widget.id, key);
-}
-function openAnalysis(id: number, key?: Drill) {
+function openAnalysis(id: number, key?: Drill, period?: Range) {
   if (
     analysisMounted.value ||
     pinPickerOpen.value ||
@@ -425,6 +403,7 @@ function openAnalysis(id: number, key?: Drill) {
   detailBeforeEdit.value = undefined;
   copySeed.value = undefined;
   original.value = item;
+  overviewPeriod.value = period;
   drillKey.value = key;
   analysisMode.value = "detail";
   returnWidget = id;
@@ -443,6 +422,7 @@ function resetAnalysisState() {
   detailBeforeEdit.value = undefined;
   copySeed.value = undefined;
   drillKey.value = undefined;
+  overviewPeriod.value = undefined;
   sheetTransactions.value = undefined;
 }
 function closeAnalysis() {
@@ -538,18 +518,8 @@ function deleteAnalysis() {
   )
     closeAnalysis();
 }
-let pickerScroll = 0;
+const pickerScroll = 0;
 let pickerTrigger: HTMLElement | undefined;
-function openPinPicker() {
-  if (analysisMounted.value || pinPickerOpen.value || createOpen.value) return;
-  pickerScroll = window.scrollY;
-  pickerTrigger =
-    document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : undefined;
-  pinSheetRevision.value++;
-  pinPickerOpen.value = true;
-}
 function closePinPicker() {
   pinPickerOpen.value = false;
 }
@@ -1183,25 +1153,15 @@ function navigate(next: View) {
               </section>
             </div>
           </section>
-          <HomeDashboard
-            v-if="view === 'home'"
+          <FinancialOverview
+            v-show="view === 'home'"
+            :active="view === 'home'"
             v-model:range="range"
             :rows="rows"
-            :managing="managing"
-            :dirty="dashboardDirty"
-            @add-widget="openPinPicker"
-            @begin="beginDashboard"
-            @finish="finishDashboard"
-            @resize="resize"
-            @place="place"
-            @detail="(widget) => transitionPage(() => inspect(widget))"
-            @reset="
-              resetCurrent();
-              range = defaults(rows).all;
+            @inspect="
+              (id, key, period) =>
+                transitionPage(() => openAnalysis(id, key, period))
             "
-            :widgets="widgets"
-            @remove="remove"
-            @move="move"
           />
           <AnalysisLibrary
             v-if="view === 'analysis' && !analysisMounted"

@@ -65,6 +65,8 @@ const catalog: { category: AnalysisCategory; definition: Definition }[] = [
   { category: "cash", definition: movement("outflow") },
   { category: "cash", definition: preset("cash") },
   { category: "transactions", definition: preset("all", "none", "number") },
+  { category: "income", definition: preset("income", "category", "bar") },
+  { category: "income", definition: preset("income", "merchant", "bar") },
 ];
 function builtins(): Analysis[] {
   return catalog.map(({ category, definition }, i) => ({

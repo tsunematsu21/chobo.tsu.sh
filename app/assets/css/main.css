@@ -2592,3 +2592,51 @@ button.hig-switch[data-state="checked"] .hig-switch-thumb {
     display: none;
   }
 }
+
+/* Financial overview shares the existing surface and semantic chart tokens. */
+.overview-section {
+  min-width: 0;
+  padding: 1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--ui-border-muted);
+  background: var(--ui-bg);
+}
+.overview-panel {
+  min-width: 0;
+  padding: 0.875rem;
+  border: 1px solid var(--ui-border-muted);
+  border-radius: 0.75rem;
+  background: var(--ui-bg);
+}
+.overview-metric {
+  min-width: 0;
+  display: block;
+  text-align: left;
+  padding: 0.75rem;
+  border: 1px solid var(--ui-border-muted);
+  border-radius: 0.75rem;
+  background: var(--ui-bg);
+  cursor: pointer;
+}
+.overview-metric:hover {
+  background: color-mix(in srgb, var(--ui-text) 5%, var(--ui-bg));
+}
+.overview-metric:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 2px;
+}
+.overview-donut {
+  max-width: 9rem;
+  margin-inline: auto;
+  margin-bottom: 0.75rem;
+}
+@media (max-width: 480px) {
+  .overview-section,
+  .overview-panel {
+    padding: 0.75rem;
+  }
+  .overview-metric {
+    padding: 0.5rem;
+    font-size: 0.875rem;
+  }
+}
