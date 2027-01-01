@@ -6,26 +6,42 @@ type Series = "positive" | "negative" | "net";
 const props = defineProps<{
   points: OverviewPoint[];
   labels: [string, string, string];
-  mode: "balance" | "flow" | "change";
+  mode: "balance" | "flow" | "change" | "single-line" | "single-bar";
   label: string;
 }>();
 const emit = defineEmits<{ select: [month: string, series: Series] }>();
 const keys = ["positive", "negative", "net"] as const;
 const container = ref<HTMLElement>();
 const available = ref(0);
+const touchLayout = ref(false);
+const touchTarget = ref(44);
+let pointerQuery: MediaQueryList | undefined;
+function updatePointer() {
+  if (!container.value || !pointerQuery) return;
+  touchLayout.value = !pointerQuery.matches;
+  const target = Number.parseFloat(
+    getComputedStyle(container.value).getPropertyValue("--control-size"),
+  );
+  if (Number.isFinite(target)) touchTarget.value = target;
+}
 let observer: ResizeObserver | undefined;
 onMounted(() => {
   if (!container.value) return;
+  pointerQuery = window.matchMedia(
+    "(min-width: 1024px) and (hover: hover) and (pointer: fine)",
+  );
+  updatePointer();
+  pointerQuery.addEventListener("change", updatePointer);
   available.value = container.value.clientWidth;
   observer = new ResizeObserver(([entry]) => {
     if (entry?.contentRect.width) available.value = entry.contentRect.width;
   });
   observer.observe(container.value);
 });
-onBeforeUnmount(() => observer?.disconnect());
-const width = computed(() =>
-  Math.max(300, available.value, props.points.length * 54 + 64),
-);
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  pointerQuery?.removeEventListener("change", updatePointer);
+});
 const height = 220;
 const left = 56,
   right = 12,
@@ -58,22 +74,62 @@ const y = (value: number) =>
     (bottom - top);
 const color = (key: Series) =>
   key === "positive"
-    ? "var(--chobo-income)"
+    ? "var(--chart-positive)"
     : key === "negative"
-      ? "var(--chobo-expense)"
-      : "var(--ui-primary)";
+      ? "var(--chart-negative)"
+      : "var(--chart-net)";
 const seriesLabel = (key: Series) => props.labels[keys.indexOf(key)];
 const lineKeys = computed<Series[]>(() =>
-  props.mode === "balance" ? [...keys] : [],
+  props.mode === "balance"
+    ? [...keys]
+    : props.mode === "single-line"
+      ? ["net"]
+      : [],
 );
 const barKeys = computed<Series[]>(() =>
-  props.mode === "balance" ? [] : [...keys],
+  props.mode === "balance" || props.mode === "single-line"
+    ? []
+    : props.mode === "single-bar"
+      ? ["net"]
+      : [...keys],
 );
-const barWidth = computed(() => Math.min(18, xStep.value / 4.5));
-const barX = (index: number, series: number) =>
+const monthWidth = computed(() =>
+  touchLayout.value && barKeys.value.length
+    ? Math.max(54, touchTarget.value * barKeys.value.length + 12)
+    : 54,
+);
+const width = computed(() =>
+  Math.max(
+    300,
+    available.value,
+    props.points.length * monthWidth.value + left + right,
+  ),
+);
+const barWidth = computed(() =>
+  touchLayout.value
+    ? Math.min(32, touchTarget.value * 0.72)
+    : props.mode === "single-bar"
+      ? Math.min(28, xStep.value * 0.56)
+      : Math.min(18, xStep.value / 4.5),
+);
+const barCenter = (index: number, series: number) =>
   x(index) +
-  (series - (barKeys.value.length - 1) / 2) * (barWidth.value + 2) -
-  barWidth.value / 2;
+  (series - (barKeys.value.length - 1) / 2) *
+    (touchLayout.value ? touchTarget.value : barWidth.value + 2);
+const barX = (index: number, series: number) =>
+  barCenter(index, series) - barWidth.value / 2;
+const barHeight = (value: number) => Math.max(1, Math.abs(y(value) - y(0)));
+const barTop = (value: number) => Math.min(y(value), y(0));
+const hitHeight = (value: number) =>
+  Math.max(touchTarget.value, barHeight(value));
+const hitTop = (value: number) =>
+  Math.max(
+    top,
+    Math.min(
+      bottom - hitHeight(value),
+      barTop(value) + (barHeight(value) - hitHeight(value)) / 2,
+    ),
+  );
 function path(key: Series) {
   let previous = false;
   return props.points
@@ -90,145 +146,160 @@ function path(key: Series) {
     .join(" ");
 }
 function select(month: string, key: Series) {
-  if (props.mode !== "change") emit("select", month, key);
+  emit("select", month, key);
 }
 const pointLabel = (point: OverviewPoint, key: Series) =>
   `${point.month} ${seriesLabel(key)} ${formatYen(point[key] ?? 0)}`;
 </script>
 
 <template>
-  <div ref="container">
-    <div
-      class="flex flex-wrap justify-end gap-3 text-xs text-muted"
-      aria-hidden="true"
-    >
-      <span v-for="key in keys" :key="key" class="flex items-center gap-1">
+  <div ref="container" class="ds-chart-root">
+    <div class="ds-chart-legend" aria-hidden="true">
+      <span
+        v-for="key in keys.filter((key) => seriesLabel(key))"
+        :key="key"
+        class="ds-chart-legend-item"
+      >
         <i
-          class="size-2.5 rounded-sm"
+          class="ds-chart-legend-dot"
           :style="{ backgroundColor: color(key) }"
         />
         {{ seriesLabel(key) }}
       </span>
     </div>
-    <p v-if="!values.length" class="py-8 text-center text-sm text-muted">
+    <p v-if="!values.length" class="ds-empty">
       この期間に比較できる記録はありません。
     </p>
-    <div v-else class="overflow-x-auto">
-      <!-- biome-ignore lint/a11y/useSemanticElements: SVG graph contains keyboard-operable data marks. -->
+    <div v-else class="ds-trend-frame">
       <svg
-        :viewBox="`0 0 ${width} ${height}`"
-        class="block h-auto w-full"
-        :style="{ minWidth: `${width}px` }"
-        role="group"
-        :aria-label="label"
+        :viewBox="`0 0 ${left} ${height}`"
+        :width="left"
+        :height="height"
+        class="ds-trend-axis"
+        aria-hidden="true"
       >
-        <g v-for="tick in scale.ticks" :key="tick" aria-hidden="true">
-          <line
-            :x1="left"
-            :x2="width - right"
-            :y1="y(tick)"
-            :y2="y(tick)"
-            :stroke="
-              tick === 0 ? 'var(--ui-text-muted)' : 'var(--ui-border-muted)'
-            "
-          />
-          <text
-            :x="left - 6"
-            :y="y(tick) + 4"
-            text-anchor="end"
-            font-size="10"
-            fill="var(--ui-text-muted)"
-          >
-            {{ compactYen(tick) }}
-          </text>
-        </g>
-        <template v-for="(point, i) in points" :key="point.month">
-          <template v-for="(key, j) in barKeys" :key="key">
-            <rect
-              v-if="point[key] !== null && mode === 'change'"
-              :x="barX(i, j)"
-              :y="Math.min(y(point[key] ?? 0), y(0))"
-              :width="barWidth"
-              :height="Math.max(1, Math.abs(y(point[key] ?? 0) - y(0)))"
-              :fill="color(key)"
-              rx="2"
-              :aria-label="pointLabel(point, key)"
-            >
-              <title>{{ pointLabel(point, key) }}</title>
-            </rect>
-            <!-- biome-ignore lint/a11y/useSemanticElements: Interactive SVG bar cannot contain a native HTML button. -->
-            <rect
-              v-else-if="point[key] !== null"
-              :x="barX(i, j)"
-              :y="Math.min(y(point[key] ?? 0), y(0))"
-              :width="barWidth"
-              :height="Math.max(1, Math.abs(y(point[key] ?? 0) - y(0)))"
-              :fill="color(key)"
-              rx="2"
-              class="overview-mark"
-              role="button"
-              tabindex="0"
-              :aria-label="pointLabel(point, key)"
-              @click="select(point.month, key)"
-              @keydown.enter.prevent="select(point.month, key)"
-              @keydown.space.prevent="select(point.month, key)"
-            >
-              <title>{{ pointLabel(point, key) }}</title>
-            </rect>
-          </template>
-          <text
-            :x="x(i)"
-            :y="height - 11"
-            text-anchor="middle"
-            font-size="10"
-            fill="var(--ui-text-muted)"
-          >
-            {{ point.month.slice(2).replace("-", "/") }}
-          </text>
-        </template>
-        <template v-for="key in lineKeys" :key="key">
-          <path
-            :d="path(key)"
-            fill="none"
-            :stroke="color(key)"
-            stroke-width="2.4"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          />
-          <template v-for="(point, i) in points" :key="point.month">
-            <!-- biome-ignore lint/a11y/useSemanticElements: Interactive SVG point cannot contain a native HTML button. -->
-            <g
-              v-if="point[key] !== null"
-              role="button"
-              tabindex="0"
-              class="overview-mark"
-              :aria-label="pointLabel(point, key)"
-              @click="select(point.month, key)"
-              @keydown.enter.prevent="select(point.month, key)"
-              @keydown.space.prevent="select(point.month, key)"
-            >
-              <title>{{ pointLabel(point, key) }}</title>
-              <circle
-                :cx="x(i)"
-                :cy="y(point[key] ?? 0)"
-                r="3.5"
-                :fill="color(key)"
-              />
-              <circle
-                :cx="x(i)"
-                :cy="y(point[key] ?? 0)"
-                r="10"
-                fill="transparent"
-              />
-            </g>
-          </template>
-        </template>
+        <text
+          v-for="tick in scale.ticks"
+          :key="tick"
+          :x="left - 6"
+          :y="y(tick) + 4"
+          text-anchor="end"
+          class="ds-chart-axis-label"
+        >
+          {{ compactYen(tick) }}
+        </text>
       </svg>
+      <div class="ds-chart-scroll">
+        <!-- biome-ignore lint/a11y/useSemanticElements: SVG graph contains keyboard-operable data marks. -->
+        <svg
+          :viewBox="`${left} 0 ${width - left} ${height}`"
+          class="block h-auto"
+          :style="{ width: `${width - left}px`, minWidth: `${width - left}px` }"
+          role="group"
+          :aria-label="label"
+        >
+          <g v-for="tick in scale.ticks" :key="tick" aria-hidden="true">
+            <line
+              :x1="left"
+              :x2="width - right"
+              :y1="y(tick)"
+              :y2="y(tick)"
+              :stroke="tick === 0 ? 'var(--chart-zero)' : 'var(--chart-grid)'"
+            />
+          </g>
+          <template v-for="(point, i) in points" :key="point.month">
+            <template v-for="(key, j) in barKeys" :key="key">
+              <!-- biome-ignore lint/a11y/useSemanticElements: Interactive SVG bar cannot contain a native HTML button. -->
+              <g
+                v-if="point[key] !== null"
+                class="overview-mark"
+                role="button"
+                tabindex="0"
+                :aria-label="pointLabel(point, key)"
+                @click="select(point.month, key)"
+                @keydown.enter.prevent="select(point.month, key)"
+                @keydown.space.prevent="select(point.month, key)"
+              >
+                <title>{{ pointLabel(point, key) }}</title>
+                <rect
+                  :x="barX(i, j)"
+                  :y="barTop(point[key] ?? 0)"
+                  :width="barWidth"
+                  :height="barHeight(point[key] ?? 0)"
+                  :fill="color(key)"
+                  class="ds-chart-bar"
+                />
+                <rect
+                  v-if="touchLayout"
+                  :x="barCenter(i, j) - touchTarget / 2"
+                  :y="hitTop(point[key] ?? 0)"
+                  :width="touchTarget"
+                  :height="hitHeight(point[key] ?? 0)"
+                  fill="transparent"
+                  class="ds-chart-bar-target"
+                />
+              </g>
+            </template>
+            <text
+              :x="x(i)"
+              :y="height - 11"
+              text-anchor="middle"
+              class="ds-chart-axis-label"
+            >
+              {{ point.month.slice(2).replace("-", "/") }}
+            </text>
+          </template>
+          <template v-for="key in lineKeys" :key="key">
+            <path
+              :d="path(key)"
+              fill="none"
+              :stroke="color(key)"
+              class="ds-chart-line"
+              :data-series="key"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            />
+            <template v-for="(point, i) in points" :key="point.month">
+              <!-- biome-ignore lint/a11y/useSemanticElements: Interactive SVG point cannot contain a native HTML button. -->
+              <g
+                v-if="point[key] !== null"
+                role="button"
+                tabindex="0"
+                class="overview-mark"
+                :aria-label="pointLabel(point, key)"
+                @click="select(point.month, key)"
+                @keydown.enter.prevent="select(point.month, key)"
+                @keydown.space.prevent="select(point.month, key)"
+              >
+                <title>{{ pointLabel(point, key) }}</title>
+                <circle
+                  :cx="x(i)"
+                  :cy="y(point[key] ?? 0)"
+                  class="ds-chart-point"
+                  :fill="color(key)"
+                />
+                <circle
+                  :cx="x(i)"
+                  :cy="y(point[key] ?? 0)"
+                  class="ds-chart-point-target"
+                  fill="transparent"
+                />
+              </g>
+            </template>
+          </template>
+        </svg>
+      </div>
     </div>
     <p
+      v-if="available > 0 && width > available + 1 && values.length"
+      class="ds-chart-caption"
+    >
+      横にスクロールして他の月を表示できます。
+    </p>
+    <p
       v-if="points.some((p) => p.net === null) && values.length"
-      class="mt-1 text-xs text-muted"
+      class="ds-chart-caption"
     >
       記録・比較元がない月は空欄です。
     </p>
@@ -239,9 +310,12 @@ const pointLabel = (point: OverviewPoint, key: Series) =>
 .overview-mark[role="button"] {
   cursor: pointer;
 }
-.overview-mark[role="button"]:is(:hover, :focus-visible) {
-  stroke: var(--ui-text-highlighted);
-  stroke-width: 1.5;
-  outline: none;
+.overview-mark[role="button"]:is(:hover, :focus-visible)
+  > :is(.ds-chart-bar, .ds-chart-point) {
+  stroke: var(--text-primary);
+  stroke-width: var(--chart-hover-outline);
+}
+.ds-chart-bar-target {
+  stroke: none;
 }
 </style>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AnalysisLink } from "../utils/analysis-link";
+import type { ReportEvidence } from "../utils/basic-report";
 import { paths, preset, type Scope, sourceLine } from "../utils/explore";
 import type { Transaction } from "../utils/ledger";
 import { defaults, type Range, rangeLabel } from "../utils/period";
@@ -10,6 +11,12 @@ const props = defineProps<{
   rows: Transaction[];
   period: Range;
   linked?: AnalysisLink;
+  reportLink?: {
+    period: Range;
+    label: string;
+    filters: string;
+    entries: ReportEvidence[];
+  };
   canReturn: boolean;
   embedded?: boolean;
 }>();
@@ -50,7 +57,18 @@ const result = computed(() =>
     options.value,
   ),
 );
-const detail = computed(() => result.value.details(props.linked?.drill));
+const detail = computed(
+  () => props.reportLink?.entries ?? result.value.details(props.linked?.drill),
+);
+const linkSummary = computed(() =>
+  props.reportLink
+    ? {
+        period: props.reportLink.period,
+        label: props.reportLink.label,
+        selectedLabel: props.reportLink.filters,
+      }
+    : props.linked,
+);
 const pageSizes = [25, 50, 100] as const;
 const pageSize = ref<(typeof pageSizes)[number]>(50);
 const page = ref(1);
@@ -83,6 +101,7 @@ watch(detail, () => {
     scrollResults();
 });
 const showDebit = computed(() => {
+  if (props.reportLink) return false;
   const c = props.linked?.definition;
   return (
     !c ||
@@ -94,7 +113,7 @@ const showDebit = computed(() => {
 });
 const invalid = computed(
   () =>
-    !props.linked &&
+    !linkSummary.value &&
     scope.value.min !== undefined &&
     scope.value.max !== undefined &&
     scope.value.min > scope.value.max,
@@ -117,13 +136,13 @@ function restoreFilterFocus(event: Event) {
       v-if="!embedded"
       title="取引一覧"
       heading-id="transactions-title"
-      :primary-in-toolbar="!!linked"
+      :primary-in-toolbar="!!linkSummary"
       :back-label="canReturn ? '分析に戻る' : undefined"
       @back="emit('back')"
     >
       <template #primary>
         <UButton
-          v-if="linked"
+          v-if="linkSummary"
           variant="ghost"
           color="neutral"
           icon="i-lucide-x"
@@ -191,18 +210,18 @@ function restoreFilterFocus(event: Event) {
       </template>
     </UModal>
     <section
-      v-if="linked"
+      v-if="linkSummary"
       aria-label="分析の絞り込み"
       class="chobo-surface flex flex-wrap items-center justify-between gap-3 p-4"
     >
       <div class="min-w-0 space-y-1">
         <p class="text-xs text-muted">
-          分析の絞り込み · {{ rangeLabel(linked.period) }}
+          分析の絞り込み · {{ rangeLabel(linkSummary.period) }}
         </p>
         <p class="font-medium break-words">
-          {{ linked.label
-          }}<span v-if="linked.selectedLabel">
-            / {{ linked.selectedLabel }}</span
+          {{ linkSummary.label
+          }}<span v-if="linkSummary.selectedLabel">
+            / {{ linkSummary.selectedLabel }}</span
           >
         </p>
       </div>
@@ -241,11 +260,13 @@ function restoreFilterFocus(event: Event) {
         金額の下限を上限以下にしてください。
       </p>
       <template v-else>
-        <p v-if="!linked" class="text-xs text-muted">
+        <p v-if="!linkSummary" class="text-xs text-muted">
           {{ rangeLabel(period) }}
         </p>
-        <p v-if="linked" class="text-xs text-muted">
-          {{ result.evidence(linked.drill) }}
+        <p v-if="linkSummary" class="text-xs text-muted">
+          {{
+            reportLink ? "選択した内訳の金額" : result.evidence(linked?.drill)
+          }}
         </p>
         <p
           v-if="

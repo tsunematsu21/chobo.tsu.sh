@@ -12,6 +12,21 @@ const props = defineProps<{
   mixed: number;
   mixedCount: number;
 }>();
+const emit = defineEmits<{
+  inspect: [metric: "positive" | "negative", key?: string, label?: string];
+}>();
+function interactive(node: FlowBand) {
+  return node.tone === "in" || node.tone === "out";
+}
+function select(node: FlowBand) {
+  if (interactive(node))
+    emit(
+      "inspect",
+      node.tone === "in" ? "positive" : "negative",
+      node.key === "other" ? undefined : node.key,
+      node.label,
+    );
+}
 const wide = ref(true);
 onMounted(() => {
   const mq = window.matchMedia("(min-width: 850px)");
@@ -77,10 +92,10 @@ const geometry = computed(() => {
 });
 const color = (tone: FlowBand["tone"]) =>
   ({
-    in: "var(--chobo-income)",
-    out: "var(--chobo-expense)",
-    balance: "var(--ui-primary)",
-    mixed: "var(--ui-warning)",
+    in: "var(--chart-positive)",
+    out: "var(--chart-negative)",
+    balance: "var(--chart-net)",
+    mixed: "var(--chart-neutral)",
   })[tone];
 function shortLabel(label: string) {
   const chars = Array.from(label),
@@ -89,50 +104,49 @@ function shortLabel(label: string) {
 }
 </script>
 <template>
-  <section class="overview-panel">
-    <h4 class="text-sm font-semibold">お金の流れ</h4>
-    <div
-      class="mt-3 grid grid-cols-2 gap-3 text-center text-xs text-muted sm:grid-cols-4"
-    >
+  <section class="ds-panel">
+    <h4 class="ds-panel-title">お金の流れ</h4>
+    <div class="ds-flow-legend">
       <div>
-        期首残高<strong class="block text-sm text-default tabular-nums">{{
+        期首残高<strong class="block ds-text-sm ds-text tabular-nums">{{
           formatYen(opening)
         }}</strong>
       </div>
       <div v-if="adjustment">
         開始残高登録・調整<strong
-          class="block text-sm text-default tabular-nums"
+          class="block ds-text-sm ds-text tabular-nums"
           >{{
             formatYen(adjustment)
           }}</strong
         >
       </div>
       <div v-if="mixed">
-        混合取引の増減<strong class="block text-sm text-default tabular-nums">{{
+        混合取引の増減<strong class="block ds-text-sm ds-text tabular-nums">{{
           formatYen(mixed)
         }}</strong>
       </div>
       <div>
-        入金<strong class="block text-sm text-default tabular-nums">{{
+        入金<strong class="block ds-text-sm ds-text tabular-nums">{{
           formatYen(inflow)
         }}</strong>
       </div>
       <div>
-        出金<strong class="block text-sm text-default tabular-nums">{{
+        出金<strong class="block ds-text-sm ds-text tabular-nums">{{
           formatYen(outflow)
         }}</strong>
       </div>
       <div>
-        期末残高<strong class="block text-sm text-default tabular-nums">{{
+        期末残高<strong class="block ds-text-sm ds-text tabular-nums">{{
           formatYen(ending)
         }}</strong>
       </div>
     </div>
+    <!-- biome-ignore lint/a11y/useSemanticElements: SVG chart contains focusable flow nodes. -->
     <svg
       v-if="geometry"
       :viewBox="`0 0 ${width} ${geometry.height}`"
-      class="mt-2 block h-auto w-full"
-      role="img"
+      class="ds-flow-chart block h-auto w-full"
+      role="group"
       aria-label="期首・入金から現預金を経由し出金・期末残高へ流れる図"
     >
       <title>お金の流れ</title>
@@ -140,8 +154,7 @@ function shortLabel(label: string) {
         :x="geometry.x / 2"
         y="13"
         text-anchor="middle"
-        font-size="9"
-        fill="var(--ui-text-muted)"
+        class="ds-flow-axis-label"
       >
         期首・入金
       </text>
@@ -149,8 +162,7 @@ function shortLabel(label: string) {
         :x="geometry.mid"
         y="13"
         text-anchor="middle"
-        font-size="9"
-        fill="var(--ui-text-muted)"
+        class="ds-flow-axis-label"
       >
         現預金
       </text>
@@ -158,8 +170,7 @@ function shortLabel(label: string) {
         :x="geometry.right + geometry.x / 2"
         y="13"
         text-anchor="middle"
-        font-size="9"
-        fill="var(--ui-text-muted)"
+        class="ds-flow-axis-label"
       >
         出金・期末
       </text>
@@ -170,7 +181,6 @@ function shortLabel(label: string) {
         fill="none"
         :stroke="color(node.tone)"
         :stroke-width="node.size"
-        opacity=".7"
       />
       <rect
         :x="geometry.mid - 5"
@@ -178,16 +188,35 @@ function shortLabel(label: string) {
         width="10"
         :height="geometry.midHeight"
         rx="2"
-        fill="var(--ui-text-muted)"
+        fill="var(--text-secondary)"
       />
-      <g v-for="(node, i) in geometry.nodes" :key="`node-${i}`">
+      <!-- biome-ignore lint/a11y/noStaticElementInteractions: Only inbound and outbound nodes act as interactive buttons. -->
+      <g
+        v-for="(node, i) in geometry.nodes"
+        :key="`node-${i}`"
+        :role="interactive(node) ? 'button' : undefined"
+        :tabindex="interactive(node) ? 0 : undefined"
+        :aria-label="`${node.label} ${formatYen(node.amount)}`"
+        :class="{ 'ds-flow-node': interactive(node) }"
+        @click="select(node)"
+        @keydown.enter.prevent="select(node)"
+        @keydown.space.prevent="select(node)"
+      >
+        <rect
+          v-if="interactive(node)"
+          :x="node.anchor === 'end' ? 0 : geometry.right"
+          :y="node.y - 12"
+          :width="geometry.x"
+          height="24"
+          rx="3"
+          fill="transparent"
+        />
         <title>{{ node.label }} {{ formatYen(node.amount) }}</title>
         <text
           :x="node.x"
           :y="node.y - 2"
           :text-anchor="node.anchor"
-          font-size="10"
-          fill="var(--ui-text)"
+          class="ds-flow-label"
         >
           {{ shortLabel(node.label) }}
         </text>
@@ -195,22 +224,24 @@ function shortLabel(label: string) {
           :x="node.x"
           :y="node.y + 10"
           :text-anchor="node.anchor"
-          font-size="9"
-          fill="var(--ui-text-muted)"
+          class="ds-flow-axis-label"
         >
           {{ formatYen(node.amount) }}
         </text>
       </g>
     </svg>
-    <p v-else class="py-8 text-center text-sm text-muted">
+    <p v-else class="ds-empty">
       表示できる流れがないか、残高・入出金を正しく図にできません。
     </p>
-    <p v-if="mixedCount" class="mt-2 text-xs text-muted">
+    <p v-if="geometry" class="ds-note">
+      入金元・出金先を選ぶと、その内訳を表示します。
+    </p>
+    <p v-if="mixedCount" class="ds-note">
       期首残高を含む混合取引が{{
         mixedCount
       }}件あります。推測で配賦せず、増減がある場合は独立した帯で表示します。
     </p>
-    <p class="mt-2 text-xs text-muted">
+    <p class="ds-note">
       対象は現金・預金。対象口座間の同一取引内の振替と、開始残高登録・混合調整は通常の入出金に含めません。
     </p>
   </section>

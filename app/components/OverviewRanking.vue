@@ -7,53 +7,50 @@ const emit = defineEmits<{ inspect: [key?: string] }>();
 </script>
 
 <template>
-  <section class="overview-panel min-w-0">
-    <div class="flex items-center justify-between gap-2">
-      <h4 class="text-sm font-semibold">{{ label }} 上位5件</h4>
-      <UButton
-        size="sm"
-        variant="ghost"
+  <section class="ds-panel">
+    <div class="ds-report-heading">
+      <h4 class="ds-panel-title">{{ label }} 上位5件</h4>
+      <DesignButton
+        appearance="more"
         trailing-icon="i-lucide-chevron-right"
         @click="emit('inspect')"
-        >すべて見る</UButton
+        >すべて見る</DesignButton
       >
     </div>
-    <ul v-if="entries.length" class="mt-2 divide-y divide-muted">
+    <ul v-if="entries.length" class="ds-ranking">
       <li v-for="(entry, index) in entries.slice(0, 5)" :key="entry.key">
         <button
           type="button"
-          class="overview-rank-row flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-muted"
+          class="ds-rank-row"
           @click="emit('inspect', entry.key)"
         >
-          <span class="w-4 shrink-0 text-xs text-muted">{{ index + 1 }}</span>
-          <span class="min-w-0 flex-1">
-            <span class="block wrap-anywhere text-sm">{{ entry.label }}</span>
-            <span
-              class="mt-1 block h-1.5 overflow-hidden rounded-full bg-elevated"
-            >
+          <span class="ds-rank-number">{{ index + 1 }}</span>
+          <span class="ds-rank-label">
+            <span class="block wrap-anywhere ds-text-sm">{{
+              entry.label
+            }}</span>
+            <span class="ds-rank-track">
               <span
-                class="block h-full rounded-full bg-primary"
+                class="ds-rank-fill"
                 :style="{
                   width: `${(Math.abs(entry.amount) / Math.max(1, ...entries.slice(0, 5).map((row) => Math.abs(row.amount)))) * 100}%`,
                   backgroundColor:
-                    entry.amount < 0 ? 'var(--chobo-expense)' : undefined,
+                    entry.amount < 0 ? 'var(--chart-negative)' : undefined,
                 }"
               />
             </span>
           </span>
-          <strong class="shrink-0 text-sm tabular-nums">{{
+          <strong class="shrink-0 ds-text-sm tabular-nums">{{
             formatYen(entry.amount)
           }}</strong>
           <UIcon
             name="i-lucide-chevron-right"
-            class="size-4 shrink-0 text-muted"
+            class="ds-icon ds-filter-chevron ds-muted"
             aria-hidden="true"
           />
         </button>
       </li>
     </ul>
-    <p v-else class="py-5 text-center text-sm text-muted">
-      対象の明細はありません。
-    </p>
+    <p v-else class="ds-empty">対象の明細はありません。</p>
   </section>
 </template>

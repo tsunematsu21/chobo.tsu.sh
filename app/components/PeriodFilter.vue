@@ -6,6 +6,7 @@ const props = withDefaults(
     limits: ReturnType<typeof defaults>;
     showLabel?: boolean;
     toolbar?: boolean;
+    iconOnly?: boolean;
   }>(),
   { showLabel: true },
 );
@@ -28,24 +29,25 @@ function apply(next: Range) {
       :modal="false"
       :content="popoverContent"
       :ui="{
-        content:
-          'w-[min(92vw,28rem)] max-h-[min(75dvh,var(--reka-popper-available-height))] overflow-y-auto p-3 sm:p-4',
+        content: 'ds-period-popover',
       }"
     >
-      <UButton
-        :block="!toolbar"
-        :class="
-          toolbar
-            ? 'hig-toolbar-command hig-calendar-command'
-            : 'min-h-10 justify-start'
-        "
-        color="neutral"
-        :variant="toolbar ? 'ghost' : 'outline'"
+      <DesignButton
+        v-if="iconOnly"
+        appearance="calendar"
         icon="i-lucide-calendar"
+        aria-label="期間を指定"
+        :title="rangeLabel(range)"
+      />
+      <DesignButton
+        v-else
+        class="ds-period-trigger"
+        icon="i-lucide-calendar"
+        trailing-icon="i-lucide-chevron-right"
         :aria-label="`期間 ${rangeLabel(range)}`"
-        ><span :class="toolbar ? 'hidden lg:inline' : ''"
-          >{{ props.showLabel ? "期間　" : "" }}{{ rangeLabel(range) }}</span
-        ></UButton
+        >{{ props.showLabel ? "期間　" : "" }}{{
+          rangeLabel(range)
+        }}</DesignButton
       >
       <template #content>
         <PeriodPicker

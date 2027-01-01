@@ -1,8 +1,13 @@
 <script setup lang="ts">
+import type {
+  Filter,
+  Metric,
+  ReportKind,
+  ReportSelection,
+} from "../utils/basic-report";
 import { sameRange } from "../utils/edit-state";
-import type { Drill } from "../utils/explore";
 import { financialOverview } from "../utils/financial-overview";
-import { formatYen, type Transaction } from "../utils/ledger";
+import type { Transaction } from "../utils/ledger";
 import {
   defaults,
   type Range,
@@ -12,10 +17,14 @@ import {
   yearRange,
 } from "../utils/period";
 
-const props = defineProps<{ rows: Transaction[]; active: boolean }>();
+const props = defineProps<{
+  rows: Transaction[];
+  active: boolean;
+  dataLabel: string;
+}>();
 const range = defineModel<Range>("range", { required: true });
 const emit = defineEmits<{
-  inspect: [id: number, drill?: Drill, period?: Range];
+  inspect: [selection: ReportSelection];
 }>();
 const limits = computed(() => defaults(props.rows));
 const overview = computed(() => financialOverview(props.rows, range.value));
@@ -23,11 +32,6 @@ const balanceMode = ref<"balance" | "change">("balance");
 const balanceOptions = [
   { value: "balance" as const, label: "残高" },
   { value: "change" as const, label: "月別増減" },
-];
-const profitKind = ref<"expense" | "income">("expense");
-const profitOptions = [
-  { value: "expense" as const, label: "支出" },
-  { value: "income" as const, label: "収入" },
 ];
 const now = new Date();
 const current = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -49,54 +53,113 @@ const periodMode = computed({
     if (choice) range.value = { ...choice.range };
   },
 });
-const snapshot = computed(() =>
-  range.value.all ? "最新の記録時点" : `${range.value.end} 月末`,
-);
-const bsIds = { positive: 12, negative: 13, net: 2 };
-const plIds = { positive: 20, negative: 4, net: 1 };
-const cfIds = { positive: 16, negative: 17, net: 3 };
+const snapshot = computed(() => {
+  const basis = range.value.all
+    ? "最新の記録時点"
+    : `${range.value.end} 月末時点`;
+  const latest = props.rows
+    .filter((row) => row.date.slice(0, 7) <= range.value.end)
+    .at(-1)?.date;
+  return `${basis} · ${latest ? `最終記録 ${latest}` : "記録なし"}`;
+});
 const bsMetrics = computed(() => [
-  { label: "純資産", value: overview.value.balance.net, id: 2 },
-  { label: "資産", value: overview.value.balance.assets, id: 12 },
-  { label: "負債", value: overview.value.balance.liabilities, id: 13 },
+  {
+    label: "純資産",
+    value: overview.value.balance.net,
+    metric: "net" as const,
+  },
+  {
+    label: "資産",
+    value: overview.value.balance.assets,
+    metric: "positive" as const,
+  },
+  {
+    label: "負債",
+    value: overview.value.balance.liabilities,
+    metric: "negative" as const,
+  },
 ]);
 const plMetrics = computed(() => [
-  { label: "差引収支", value: overview.value.profit.net, id: 1 },
-  { label: "収入", value: overview.value.profit.income, id: 20 },
-  { label: "支出", value: overview.value.profit.expense, id: 4 },
+  {
+    label: "差引収支",
+    value: overview.value.profit.net,
+    metric: "net" as const,
+  },
+  {
+    label: "収入",
+    value: overview.value.profit.income,
+    metric: "positive" as const,
+  },
+  {
+    label: "支出",
+    value: overview.value.profit.expense,
+    metric: "negative" as const,
+  },
 ]);
 const cfMetrics = computed(() => [
-  { label: "現預金の入出金差", value: overview.value.cash.net, id: 3 },
-  { label: "入金", value: overview.value.cash.inflow, id: 16 },
-  { label: "出金", value: overview.value.cash.outflow, id: 17 },
+  {
+    label: "現預金の入出金差",
+    value: overview.value.cash.net,
+    metric: "net" as const,
+  },
+  {
+    label: "入金",
+    value: overview.value.cash.inflow,
+    metric: "positive" as const,
+  },
+  {
+    label: "出金",
+    value: overview.value.cash.outflow,
+    metric: "negative" as const,
+  },
 ]);
-const profitCategories = computed(() =>
-  profitKind.value === "income"
-    ? overview.value.incomeCategories
-    : overview.value.expenseCategories,
-);
-const profitMerchants = computed(() =>
-  profitKind.value === "income"
-    ? overview.value.incomeMerchants
-    : overview.value.expenseMerchants,
-);
-const categoryId = computed(() => (profitKind.value === "income" ? 20 : 4));
-const merchantId = computed(() => (profitKind.value === "income" ? 21 : 9));
-function inspect(id: number, key?: string, month?: string) {
-  emit(
-    "inspect",
-    id,
-    key === undefined ? undefined : { key },
-    month ? singleMonth(month) : undefined,
-  );
+function inspect(
+  kind: ReportKind,
+  metric: Metric,
+  key?: string,
+  axis?: Filter["axis"],
+  label?: string,
+  month?: string,
+) {
+  const filters: Filter[] = [];
+  if (key !== undefined && axis)
+    filters.push({ axis, key, label: label ?? key });
+  if (month && kind !== "bs")
+    filters.push({
+      axis: "month",
+      key: month,
+      label: `${month.replace("-", "年")}月`,
+    });
+  emit("inspect", {
+    kind,
+    metric,
+    period: month && kind === "bs" ? singleMonth(month) : { ...range.value },
+    filters,
+    delta: kind === "bs" && !!month && balanceMode.value === "change",
+  });
 }
+function captureState() {
+  return balanceMode.value;
+}
+function restoreState(state: "balance" | "change") {
+  balanceMode.value = state;
+}
+defineExpose({ captureState, restoreState });
 </script>
 
 <template>
-  <div class="space-y-4">
-    <ContextToolbar title="ホーム" heading-id="home-title" :active="active" />
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <SegmentedControl
+  <div class="ds-home">
+    <ContextToolbar
+      title="ホーム"
+      heading-id="home-title"
+      :active="active"
+      :subtitle="rangeLabel(range)"
+    />
+    <div class="ds-report-heading ds-journal-banner">
+      <span class="ds-basis">{{ dataLabel }}</span>
+    </div>
+    <div class="ds-home-period">
+      <DesignSegments
         v-model="periodMode"
         label="表示期間"
         :options="choices"
@@ -105,60 +168,76 @@ function inspect(id: number, key?: string, month?: string) {
         v-model:range="range"
         :limits="limits"
         :show-label="false"
+        icon-only
       />
+      <p v-if="periodMode === 'custom'" class="ds-selected-period">
+        {{ rangeLabel(range) }}
+      </p>
     </div>
-    <section class="overview-section space-y-3" aria-labelledby="overview-bs">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+    <section class="ds-report-section" aria-labelledby="overview-bs">
+      <div class="ds-report-heading">
         <div>
-          <h2 id="overview-bs" class="text-lg font-semibold">
-            資産・負債の概要
-          </h2>
-          <p class="text-xs text-muted">{{ snapshot }}</p>
+          <h2 id="overview-bs" class="ds-section-title">資産・負債の概要</h2>
+          <p class="ds-basis">{{ snapshot }}</p>
         </div>
-        <UButton
-          variant="ghost"
-          trailing-icon="i-lucide-chevron-right"
-          @click="inspect(2)"
-          >分析を見る</UButton
-        >
+        <DesignButton
+          appearance="round"
+          icon="i-lucide-chevron-right"
+          aria-label="資産・負債の分析を表示"
+          @click="inspect('bs', 'net')"
+        />
       </div>
-      <div class="grid grid-cols-3 gap-2">
-        <button
+      <div class="ds-metrics">
+        <OverviewMetric
           v-for="metric in bsMetrics"
-          :key="metric.id"
-          type="button"
-          class="overview-metric"
-          @click="inspect(metric.id)"
-        >
-          <span class="block text-xs text-muted">{{ metric.label }}</span
-          ><strong class="block tabular-nums wrap-anywhere">{{
-            formatYen(metric.value)
-          }}</strong>
-        </button>
+          :key="metric.metric"
+          :label="metric.label"
+          :value="metric.value"
+          @click="inspect('bs', metric.metric)"
+        />
       </div>
-      <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div class="ds-bs-grid">
         <OverviewBalance
           :assets="overview.balance.assets"
           :liabilities="overview.balance.liabilities"
           :net="overview.balance.net"
-          @inspect="(key) => inspect(bsIds[key])"
+          @inspect="(key) => inspect('bs', key)"
         />
         <OverviewComposition
           label="資産の内訳"
           :entries="overview.assets"
-          @inspect="inspect(12)"
+          @inspect="
+            (key) =>
+              inspect(
+                'bs',
+                'positive',
+                key,
+                'account',
+                overview.assets.find((row) => row.key === key)?.label,
+              )
+          "
         />
         <OverviewComposition
           label="負債の内訳"
           :entries="overview.liabilities"
-          @inspect="inspect(13)"
+          @inspect="
+            (key) =>
+              inspect(
+                'bs',
+                'negative',
+                key,
+                'account',
+                overview.liabilities.find((row) => row.key === key)?.label,
+              )
+          "
         />
       </div>
-      <section class="overview-panel">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h3 class="text-sm font-semibold">資産・負債・純資産の推移</h3>
-          <SegmentedControl
+      <section class="ds-panel">
+        <div class="ds-report-heading">
+          <h3 class="ds-panel-title">資産・負債・純資産の推移</h3>
+          <DesignSegments
             v-model="balanceMode"
+            class="ds-trend-mode"
             label="残高・月別増減"
             :options="balanceOptions"
           />
@@ -172,93 +251,101 @@ function inspect(id: number, key?: string, month?: string) {
           :mode="balanceMode"
           :labels="['資産', '負債', '純資産']"
           label="資産・負債・純資産の推移"
-          @select="(month, key) => inspect(bsIds[key], undefined, month)"
+          @select="
+            (month, key) =>
+              inspect('bs', key, undefined, undefined, undefined, month)
+          "
         />
       </section>
     </section>
-    <section class="overview-section space-y-3" aria-labelledby="overview-pl">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+    <section class="ds-report-section" aria-labelledby="overview-pl">
+      <div class="ds-report-heading">
         <div>
-          <h2 id="overview-pl" class="text-lg font-semibold">収支の概要</h2>
-          <p class="text-xs text-muted">{{ rangeLabel(range) }}の合計</p>
+          <h2 id="overview-pl" class="ds-section-title">収支の概要</h2>
+          <p class="ds-basis">{{ rangeLabel(range) }}の合計</p>
         </div>
-        <UButton
-          variant="ghost"
-          trailing-icon="i-lucide-chevron-right"
-          @click="inspect(6)"
-          >分析を見る</UButton
-        >
+        <DesignButton
+          appearance="round"
+          icon="i-lucide-chevron-right"
+          aria-label="収支の分析を表示"
+          @click="inspect('pl', 'net')"
+        />
       </div>
-      <div class="grid grid-cols-3 gap-2">
-        <button
+      <div class="ds-metrics">
+        <OverviewMetric
           v-for="metric in plMetrics"
-          :key="metric.id"
-          type="button"
-          class="overview-metric"
-          @click="inspect(metric.id)"
-        >
-          <span class="block text-xs text-muted">{{ metric.label }}</span
-          ><strong class="block tabular-nums wrap-anywhere">{{
-            formatYen(metric.value)
-          }}</strong>
-        </button>
+          :key="metric.metric"
+          :label="metric.label"
+          :value="metric.value"
+          @click="inspect('pl', metric.metric)"
+        />
       </div>
-      <section class="overview-panel">
-        <h3 class="text-sm font-semibold">収入・支出の推移</h3>
+      <section class="ds-panel">
+        <h3 class="ds-panel-title">収入・支出の推移</h3>
         <OverviewTrend
           :points="overview.profitTrend"
           mode="flow"
           :labels="['収入', '支出', '差引収支']"
           label="収入・支出の推移"
-          @select="(month, key) => inspect(plIds[key], undefined, month)"
+          @select="
+            (month, key) =>
+              inspect('pl', key, undefined, undefined, undefined, month)
+          "
         />
       </section>
-      <SegmentedControl
-        v-model="profitKind"
-        label="収入・支出の内訳"
-        :options="profitOptions"
-      />
-      <div class="grid gap-3 md:grid-cols-2">
-        <OverviewComposition
-          :label="profitKind === 'income' ? '科目別収入' : '科目別支出'"
-          :entries="profitCategories"
-          @inspect="inspect(categoryId)"
+      <div class="ds-pl-grid">
+        <OverviewRanking
+          label="科目別支出"
+          :entries="overview.expenseCategories"
+          @inspect="
+            (key) =>
+              inspect(
+                'pl',
+                'negative',
+                key,
+                'category',
+                overview.expenseCategories.find((row) => row.key === key)
+                  ?.label,
+              )
+          "
         />
         <OverviewRanking
-          :label="profitKind === 'income' ? '取引先別収入' : '取引先別支出'"
-          :entries="profitMerchants"
-          @inspect="(key) => inspect(merchantId, key)"
+          label="取引先別支出"
+          :entries="overview.expenseMerchants"
+          @inspect="
+            (key) =>
+              inspect(
+                'pl',
+                'negative',
+                key,
+                'merchant',
+                overview.expenseMerchants.find((row) => row.key === key)?.label,
+              )
+          "
         />
       </div>
     </section>
-    <section class="overview-section space-y-3" aria-labelledby="overview-cf">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+    <section class="ds-report-section" aria-labelledby="overview-cf">
+      <div class="ds-report-heading">
         <div>
-          <h2 id="overview-cf" class="text-lg font-semibold">
-            お金の流れの概要
-          </h2>
-          <p class="text-xs text-muted">{{ rangeLabel(range) }}の合計</p>
+          <h2 id="overview-cf" class="ds-section-title">お金の流れの概要</h2>
+          <p class="ds-basis">{{ rangeLabel(range) }}の合計</p>
         </div>
-        <UButton
-          variant="ghost"
-          trailing-icon="i-lucide-chevron-right"
-          @click="inspect(3)"
-          >分析を見る</UButton
-        >
+        <DesignButton
+          appearance="round"
+          icon="i-lucide-chevron-right"
+          aria-label="お金の流れの分析を表示"
+          @click="inspect('cf', 'net')"
+        />
       </div>
-      <div class="grid grid-cols-3 gap-2">
-        <button
+      <div class="ds-metrics">
+        <OverviewMetric
           v-for="metric in cfMetrics"
-          :key="metric.id"
-          type="button"
-          class="overview-metric"
-          @click="inspect(metric.id)"
-        >
-          <span class="block text-xs text-muted">{{ metric.label }}</span
-          ><strong class="block tabular-nums wrap-anywhere">{{
-            formatYen(metric.value)
-          }}</strong>
-        </button>
+          :key="metric.metric"
+          :label="metric.label"
+          :value="metric.value"
+          @click="inspect('cf', metric.metric)"
+        />
       </div>
       <OverviewCashFlow
         :diagram="overview.cashDiagram"
@@ -269,15 +356,21 @@ function inspect(id: number, key?: string, month?: string) {
         :adjustment="overview.cash.opening.amount"
         :mixed="overview.cash.mixedChange"
         :mixed-count="overview.cash.mixed.ids.length"
+        @inspect="
+          (metric, key, label) => inspect('cf', metric, key, 'account', label)
+        "
       />
-      <section class="overview-panel">
-        <h3 class="text-sm font-semibold">入金・出金の推移</h3>
+      <section class="ds-panel">
+        <h3 class="ds-panel-title">入金・出金の推移</h3>
         <OverviewTrend
           :points="overview.cashTrend"
           mode="flow"
           :labels="['入金', '出金', '入出金差']"
           label="入金・出金の推移"
-          @select="(month, key) => inspect(cfIds[key], undefined, month)"
+          @select="
+            (month, key) =>
+              inspect('cf', key, undefined, undefined, undefined, month)
+          "
         />
       </section>
     </section>

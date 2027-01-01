@@ -22,85 +22,43 @@ const bars = computed(() =>
 </script>
 
 <template>
-  <section class="overview-panel">
-    <h4 class="mb-3 text-sm font-semibold">資産・負債のバランス</h4>
-    <div v-if="valid" class="grid grid-cols-2 gap-2">
-      <div
-        v-for="(column, i) in bars"
-        :key="i"
-        class="flex h-44 min-w-0 flex-col overflow-hidden rounded-md"
-      >
+  <section class="ds-panel">
+    <h4 class="ds-panel-title">資産・負債のバランス</h4>
+    <div v-if="valid" class="ds-balance-diagram">
+      <div v-for="(column, i) in bars" :key="i" class="ds-balance-side">
         <button
           v-for="bar in column"
           :key="bar.key"
           type="button"
-          class="overview-balance-bar flex min-h-0 flex-col items-center justify-center"
+          class="ds-balance-bar"
           :data-series="bar.key"
           :style="{ height: `${(bar.amount / assets) * 100}%` }"
           :aria-label="`${bar.label} ${formatYen(bar.amount)}の分析を見る`"
           @click="emit('inspect', bar.key)"
         >
-          <template v-if="bar.amount / assets >= 0.26">
-            <span class="text-xs">{{ bar.label }}</span>
-            <strong class="max-w-full break-all text-sm tabular-nums">{{
+          <template v-if="bar.amount / assets >= 0.23">
+            <span class="ds-text-xs">{{ bar.label }}</span>
+            <strong class="max-w-full break-all ds-text-sm tabular-nums">{{
               formatYen(bar.amount)
             }}</strong>
           </template>
         </button>
       </div>
     </div>
-    <p v-else class="py-8 text-center text-sm text-muted">
+    <p v-else class="ds-empty">
       負の残高または資産0円のため、構成図は表示しません。
     </p>
-    <div
-      class="mt-3 flex flex-wrap justify-between gap-2 text-xs text-muted tabular-nums"
-    >
+    <div class="ds-balance-legend">
       <span
         >資産
-        <strong class="text-default">{{ formatYen(assets) }}</strong></span
+        <strong class="ds-text">{{ formatYen(assets) }}</strong></span
       >
       <span
         >負債
-        <strong class="text-default">{{ formatYen(liabilities) }}</strong></span
+        <strong class="ds-text">{{ formatYen(liabilities) }}</strong></span
       >
-      <span
-        >純資産 <strong class="text-default">{{ formatYen(net) }}</strong></span
-      >
+      <span>純資産 <strong class="ds-text">{{ formatYen(net) }}</strong></span>
     </div>
-    <p class="mt-2 text-xs text-muted">資産 − 負債 ＝ 純資産</p>
+    <p class="ds-note">資産 − 負債 ＝ 純資産</p>
   </section>
 </template>
-
-<style scoped>
-.overview-balance-bar[data-series="positive"] {
-  --balance-series: var(--chobo-income);
-}
-.overview-balance-bar[data-series="negative"] {
-  --balance-series: var(--chobo-expense);
-}
-.overview-balance-bar[data-series="net"] {
-  --balance-series: var(--ui-primary);
-}
-.overview-balance-bar {
-  --balance-fill: color-mix(in srgb, var(--balance-series) 70%, var(--ui-text));
-  background-color: var(--balance-fill);
-  color: var(--ui-text-inverted);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .overview-balance-bar:hover {
-    background-color: color-mix(
-      in srgb,
-      var(--balance-fill),
-      var(--ui-text) 6%
-    );
-  }
-}
-.overview-balance-bar:focus-visible {
-  outline: 2px solid var(--ui-text-inverted);
-  outline-offset: -2px;
-}
-:global(.dark) .overview-balance-bar {
-  --balance-fill: var(--balance-series);
-}
-</style>
