@@ -458,7 +458,7 @@ body {
 }
 .ds-balance-bar:focus-visible {
   outline: var(--focus-width) solid var(--text-on-accent);
-  outline-offset: -2px;
+  outline-offset: calc(-1 * var(--focus-width));
 }
 @media (hover: hover) and (pointer: fine) {
   .ds-balance-bar:hover {
@@ -915,11 +915,10 @@ body {
   color: var(--text-secondary);
   line-height: 1.6;
 }
-.ds-start-card {
+.ds-start-section {
   display: grid;
-  gap: var(--space-16);
-  padding: var(--space-24);
-  border: var(--space-1) solid var(--border-color);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--layout-gap);
 }
 .ds-start-drop {
   display: grid;
@@ -927,7 +926,7 @@ body {
   text-align: center;
   padding: var(--space-24) var(--space-16);
   gap: var(--space-8);
-  border: 1px dashed var(--border-color);
+  border: var(--space-1) dashed var(--border-color);
   border-radius: var(--radius-panel);
   background: var(--surface-bg);
 }
@@ -974,9 +973,7 @@ body {
   display: flex;
   align-items: flex-start;
   gap: var(--control-gap);
-  padding: var(--space-12);
-  background: var(--surface-subtle);
-  border-radius: var(--radius-control);
+  padding-block: var(--space-8);
 }
 .ds-start-privacy-icon {
   display: grid;
@@ -1016,9 +1013,6 @@ body {
 @media (max-width: 650px) {
   .ds-main.ds-start-main {
     justify-content: flex-start;
-  }
-  .ds-start-card {
-    padding: var(--space-16);
   }
   .ds-start-content {
     gap: var(--space-20);
@@ -1388,7 +1382,7 @@ body {
 }
 .ds-tx-table-row:has(button:focus-visible) {
   outline: var(--focus-width) solid var(--accent);
-  outline-offset: -2px;
+  outline-offset: calc(-1 * var(--focus-width));
 }
 .ds-tx-table th:nth-child(4),
 .ds-tx-table .ds-tx-amount {
