@@ -41,11 +41,13 @@ const ratios = computed(() => (valid.value ? shares(visible.value) : null));
       >
     </div>
     <template v-if="visible.length">
+      <span class="sr-only">合計 {{ formatYen(total) }}</span>
       <CompositionDonut
         v-if="gradient"
         :gradient="gradient"
-        :label="label"
+        label="合計"
         :total="total"
+        compact
         class="overview-donut mt-2"
       />
       <p v-else class="my-3 text-xs text-muted">
