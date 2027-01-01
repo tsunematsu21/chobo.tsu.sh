@@ -233,7 +233,7 @@ defineExpose({ captureState, restoreState });
         @click="chooseMetric(kind)"
       />
     </div>
-    <section class="ds-card ds-report-card" aria-label="選択期間の全体">
+    <section class="ds-report-section" aria-label="選択期間の全体">
       <h3 class="ds-section-title">選択期間の全体</h3>
       <DesignSegments
         v-model="graph"

@@ -26,7 +26,7 @@ function drop(event: DragEvent) {
       <h1>帳簿を、見やすく。</h1>
       <p>hledgerの帳簿から、資産・収支・お金の流れをひと目で。</p>
     </div>
-    <section class="ds-card ds-start-card" aria-label="帳簿を読み込む">
+    <section class="ds-start-section" aria-label="帳簿を読み込む">
       <!-- biome-ignore lint/a11y/noStaticElementInteractions: drag and drop is an optional complement to the keyboard-accessible file selection button. -->
       <div
         class="ds-start-drop"
