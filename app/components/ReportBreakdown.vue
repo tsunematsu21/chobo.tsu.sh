@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import type { Axis, ReportGroup } from "../utils/basic-report";
-import type { OverviewPoint } from "../utils/financial-overview";
+import {
+  type Axis,
+  type ReportGroup,
+  reportMonthPoints,
+} from "../utils/basic-report";
 import { formatYen } from "../utils/ledger";
-import { monthKeys, type Range } from "../utils/period";
+import type { Range } from "../utils/period";
 
 const props = defineProps<{
   groups: ReportGroup[];
@@ -49,15 +52,12 @@ const modes = computed<{ value: Mode; label: string; disabled?: boolean }[]>(
 const max = computed(() =>
   Math.max(1, ...props.groups.map((row) => Math.abs(row.amount))),
 );
-const timePoints = computed<OverviewPoint[]>(() => {
-  const byMonth = new Map(props.groups.map((row) => [row.key, row.amount]));
-  return monthKeys(props.range).map((month) => ({
-    month,
-    positive: null,
-    negative: null,
-    net: byMonth.get(month) ?? null,
-  }));
-});
+const timePoints = computed(() => reportMonthPoints(props.groups, props.range));
+const hasPriorMonths = computed(
+  () =>
+    props.axis === "month" &&
+    props.groups.some((row) => row.key < props.range.start),
+);
 </script>
 <template>
   <div class="ds-breakdown">
@@ -69,6 +69,9 @@ const timePoints = computed<OverviewPoint[]>(() => {
         :options="modes"
       />
     </div>
+    <p v-if="hasPriorMonths" class="ds-note">
+      期末残高の内訳として、選択期間より前の月も表示しています。
+    </p>
     <p v-if="!groups.length" class="ds-note">対象の取引がありません。</p>
     <template v-else>
       <OverviewComposition

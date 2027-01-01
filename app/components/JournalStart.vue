@@ -26,7 +26,7 @@ function drop(event: DragEvent) {
       <h1>ひらけ、帳簿。</h1>
       <p>hledgerの帳簿を可視化。</p>
     </div>
-    <section class="ds-card ds-start-card" aria-label="帳簿を読み込む">
+    <section class="ds-start-section" aria-label="帳簿を読み込む">
       <div class="ds-start-step">
         <h2 class="ds-section-title">1. hledgerでJSONを書き出す</h2>
         <code>hledger -f main.journal print -O json &gt; ledger.json</code>

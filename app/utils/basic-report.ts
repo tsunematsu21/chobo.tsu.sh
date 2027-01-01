@@ -6,7 +6,7 @@ import {
   isIncome,
   type Transaction,
 } from "./ledger";
-import { type Range, within } from "./period";
+import { monthKeys, type Range, within } from "./period";
 import { cashFlow, defaultCash } from "./statements";
 
 export const basicReports = [
@@ -183,6 +183,21 @@ export function reportGroups(items: Contribution[], axis: Axis): ReportGroup[] {
         : Math.abs(b.amount) - Math.abs(a.amount) || a.key.localeCompare(b.key),
     )
     .map(({ ids: _, ...entry }) => entry);
+}
+/** A balance breakdown includes contributions before the visible period.
+ * Use the same months as the evidence list, retaining gaps as null. */
+export function reportMonthPoints(groups: ReportGroup[], range: Range) {
+  const byMonth = new Map(groups.map((row) => [row.key, row.amount]));
+  let start = range.start;
+  for (const row of groups) {
+    if (row.key < start) start = row.key;
+  }
+  return monthKeys({ ...range, start }).map((month) => ({
+    month,
+    positive: null,
+    negative: null,
+    net: byMonth.get(month) ?? null,
+  }));
 }
 export const reportTotal = (items: Contribution[]) =>
   items.reduce((sum, item) => sum + item.amount, 0);
