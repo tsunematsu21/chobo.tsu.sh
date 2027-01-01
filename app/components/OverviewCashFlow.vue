@@ -231,18 +231,16 @@ function shortLabel(label: string) {
       </g>
     </svg>
     <p v-else class="ds-empty">
-      表示できる流れがないか、残高・入出金を正しく図にできません。
+      対象の流れがないか、図にできない残高・入出金です。
     </p>
-    <p v-if="geometry" class="ds-note">
-      入金元・出金先を選ぶと、その内訳を表示します。
-    </p>
+    <p v-if="geometry" class="ds-note">入金元・出金先を選択して内訳へ</p>
     <p v-if="mixedCount" class="ds-note">
       期首残高を含む混合取引が{{
         mixedCount
-      }}件あります。推測で配賦せず、増減がある場合は独立した帯で表示します。
+      }}件。配賦せず、増減は別の帯で表示します。
     </p>
     <p class="ds-note">
-      対象は現金・預金。対象口座間の同一取引内の振替と、開始残高登録・混合調整は通常の入出金に含めません。
+      現金・預金が対象。同一取引内の対象口座間振替、開始残高・混合調整は入出金に含めません。
     </p>
   </section>
 </template>

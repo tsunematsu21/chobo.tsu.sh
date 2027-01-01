@@ -74,7 +74,7 @@ const arcs = computed(() => {
           </text>
         </svg>
         <p v-if="!valid" class="ds-note">
-          負の金額、または合計が0円のため金額のみ表示しています。
+          負の金額または合計0円のため、金額のみ表示。
         </p>
         <span class="sr-only">合計 {{ formatYen(total) }}</span>
         <ul class="ds-donut-legend">
@@ -103,6 +103,6 @@ const arcs = computed(() => {
         </ul>
       </div>
     </template>
-    <p v-else class="ds-note">対象の明細がありません。</p>
+    <p v-else class="ds-note">明細なし</p>
   </section>
 </template>

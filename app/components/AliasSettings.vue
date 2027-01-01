@@ -67,13 +67,13 @@ function reset() {
       <DesignSwitch
         v-model="aliases.enabled"
         label="表示名を使う"
-        description="オフにすると元の科目パスを表示します。"
+        description="オフで元の科目パスを表示。"
         @update:model-value="aliases.saved && persistAliases()"
       />
       <DesignSwitch
         :model-value="aliases.saved"
         label="このブラウザに保存"
-        description="変更した表示名・科目パス・表示設定を保存します。個人名や口座情報の保存にはご注意ください。"
+        description="表示名・科目パス・設定を保存。個人情報の保存にご注意ください。"
         @update:model-value="persistAliases"
       />
     </div>
@@ -92,16 +92,12 @@ function reset() {
     <DesignConfirmDialog
       ref="resetDialog"
       title="表示名をリセットしますか？"
-      description="保存済みの表示名と保存設定を削除します。"
+      description="保存した表示名と設定を削除します。"
       confirm-label="リセット"
       @confirm="reset"
     />
     <p v-if="!matches.length" class="ds-note">
-      {{
-        query
-          ? "条件に合う勘定科目はありません。"
-          : "帳簿を読み込むと勘定科目が表示されます。"
-      }}
+      {{ query ? "該当する勘定科目なし" : "帳簿を読み込んでください。" }}
     </p>
     <form
       v-for="path in matches"

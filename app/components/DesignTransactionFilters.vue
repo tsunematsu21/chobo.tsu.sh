@@ -269,7 +269,7 @@ function reset() {
             </DesignRow>
           </div>
         </section>
-        <p v-if="!choices.length" class="ds-note">一致する項目がありません。</p>
+        <p v-if="!choices.length" class="ds-note">該当なし</p>
       </template>
       <PeriodPicker
         v-else-if="page === 'period'"
@@ -303,7 +303,7 @@ function reset() {
             ></label
           >
           <p v-if="invalid" role="alert" class="ds-note">
-            0以上の整数で、下限を上限以下にしてください。
+            0以上の整数で、下限は上限以下にしてください。
           </p>
         </div>
         <DesignButton

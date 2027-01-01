@@ -17,7 +17,7 @@ export const basicReports = [
     net: "純資産",
     positive: "資産",
     negative: "負債",
-    description: "期間末までの資産と負債",
+    description: "期間末の残高",
   },
   {
     kind: "pl",
@@ -26,7 +26,7 @@ export const basicReports = [
     net: "差引収支",
     positive: "収入",
     negative: "支出",
-    description: "期間中の収入と支出",
+    description: "期間中の収支",
   },
   {
     kind: "cf",

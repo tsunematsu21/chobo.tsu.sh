@@ -51,6 +51,6 @@ const emit = defineEmits<{ inspect: [key?: string] }>();
         </button>
       </li>
     </ul>
-    <p v-else class="ds-empty">対象の明細はありません。</p>
+    <p v-else class="ds-empty">明細なし</p>
   </section>
 </template>
