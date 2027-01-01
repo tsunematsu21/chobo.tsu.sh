@@ -939,28 +939,16 @@ body {
   height: var(--icon-upload);
   color: var(--accent);
 }
-.ds-start-drop > strong {
-  font-size: var(--font-input-mobile);
-}
 .ds-start-drop .ds-button {
   min-height: var(--dock-target);
   padding: var(--space-8) var(--space-24);
 }
-.ds-start-help {
-  font-size: var(--font-sm);
-  color: var(--text-secondary);
+.ds-start-step {
+  display: grid;
+  min-width: 0;
+  gap: var(--control-gap);
 }
-.ds-start-help summary {
-  cursor: pointer;
-  min-height: var(--control-size);
-  padding-block: var(--space-8);
-  font-weight: 600;
-}
-.ds-start-help p {
-  margin-block: var(--space-8);
-  line-height: 1.5;
-}
-.ds-start-help code {
+.ds-start-step code {
   display: block;
   padding: var(--space-12);
   border-radius: var(--radius-sm);

@@ -4,7 +4,7 @@ export default defineNuxtConfig({
   experimental: { appManifest: false },
   app: {
     head: {
-      title: "chobo | 帳簿を、見やすく。",
+      title: "chobo | ひらけ、帳簿。",
       htmlAttrs: { lang: "ja" },
       meta: [
         {

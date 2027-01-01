@@ -29,7 +29,7 @@ function selectable(j: Journal) {
 <template>
   <div v-if="journals.length" class="ds-stack-dense text-left ds-text-xs">
     <p v-if="journals.length > 1 && !loading" class="ds-note">
-      連結するファイルを選びます。追加分は表示中の帳簿に連結します。
+      連結するファイルを選択。追加分は表示中の帳簿に連結します。
     </p>
     <ul aria-label="ファイル一覧" class="ds-group">
       <li v-for="j in journals" :key="j.id" class="ds-file-row">

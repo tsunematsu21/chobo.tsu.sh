@@ -167,9 +167,7 @@ const pointLabel = (point: OverviewPoint, key: Series) =>
         {{ seriesLabel(key) }}
       </span>
     </div>
-    <p v-if="!values.length" class="ds-empty">
-      この期間に比較できる記録はありません。
-    </p>
+    <p v-if="!values.length" class="ds-empty">比較できる記録なし</p>
     <div v-else class="ds-trend-frame">
       <svg
         :viewBox="`0 0 ${left} ${height}`"

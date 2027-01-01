@@ -468,7 +468,6 @@ function navigate(next: View) {
       <DesignModal
         v-model:open="settingsOpen"
         :title="settingsTitle"
-        description="設定の確認と変更"
         :transition="false"
         :content="{ onCloseAutoFocus: returnSettingsFocus }"
       >
@@ -484,7 +483,7 @@ function navigate(next: View) {
             <DesignConfirmDialog
               ref="closeLedgerDialog"
               title="帳簿を閉じますか？"
-              description="読み込んだ帳簿と表示中の分析条件を消去します。元の帳簿ファイルは変更しません。"
+              description="表示データ・分析条件を消去します。元のファイルは変更しません。"
               confirm-label="帳簿を閉じる"
               @confirm="clear"
             />
@@ -501,7 +500,7 @@ function navigate(next: View) {
                   </div>
                 </div>
                 <p v-if="skipped" role="status" class="ds-notice ds-text-sm">
-                  同じファイル{{ skipped }}件をスキップしました。
+                  重複ファイル{{ skipped }}件をスキップ
                 </p>
                 <JournalList
                   :journals="journals"
@@ -515,7 +514,6 @@ function navigate(next: View) {
                   v-if="chosen.length >= 2"
                   class="ds-stack-dense ds-notice ds-text-xs"
                 >
-                  <p>選んだファイルの取引をまとめて集計します。</p>
                   <JoinNotice v-model="confirmed" :notices="notices" />
                   <DesignButton
                     appearance="primary"
@@ -526,11 +524,11 @@ function navigate(next: View) {
                   <p v-if="warning" role="alert" class="ds-danger">
                     {{
                       warning
-                    }} 表示はそのままです。単独表示するか、hledgerで統合してください。
+                    }} 表示は変更していません。単独表示またはhledgerで統合してください。
                   </p>
                 </div>
                 <p class="ds-note">
-                  帳簿をすべて閉じると、読み込んだデータが消えます。
+                  帳簿をすべて閉じると表示データを消去します。
                 </p>
                 <div class="ds-actions ds-divider-top">
                   <DesignButton
@@ -723,7 +721,7 @@ function navigate(next: View) {
             @clear="reportLink = undefined"
           />
           <footer v-if="loaded && view !== 'settings'" class="ds-footer">
-            円建ての取引のみ集計します。再読み込みするかサイトを離れると、帳簿は消えます。
+            円建てのみ集計。再読み込み・サイト離脱で表示データを消去。
           </footer>
         </div>
       </main>

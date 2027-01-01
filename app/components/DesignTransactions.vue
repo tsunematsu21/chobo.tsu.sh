@@ -190,11 +190,11 @@ defineExpose({ captureState, restoreState });
       {{ detail.length.toLocaleString("ja-JP") }}件
     </p>
     <DesignTransactionRows :entries="detail" :show-debit="!reportLink" />
-    <p v-if="!detail.length" class="ds-note">条件に合う取引はありません。</p>
+    <p v-if="!detail.length" class="ds-note">該当する取引なし</p>
     <DesignModal
       v-model:open="filterOpen"
       title="絞り込み"
-      description="取引の条件を選択"
+      description="条件を選択"
     >
       <template #content
         ><DesignTransactionFilters

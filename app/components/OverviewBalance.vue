@@ -46,7 +46,7 @@ const bars = computed(() =>
       </div>
     </div>
     <p v-else class="ds-empty">
-      負の残高または資産0円のため、構成図は表示しません。
+      負の残高または資産0円のため、図を表示できません。
     </p>
     <div class="ds-balance-legend">
       <span

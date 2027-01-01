@@ -96,6 +96,6 @@ defineExpose({ captureState, restoreState });
         />
       </DesignRow>
     </div>
-    <p v-else class="ds-note">該当する設定がありません。</p>
+    <p v-else class="ds-note">該当なし</p>
   </div>
 </template>
