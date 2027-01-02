@@ -13,13 +13,21 @@ const props = defineProps<{
   mixedCount: number;
 }>();
 const emit = defineEmits<{
-  inspect: [metric: "positive" | "negative", key?: string, label?: string];
+  inspect: [
+    metric: "positive" | "negative" | "net",
+    key?: string,
+    label?: string,
+  ];
 }>();
 function interactive(node: FlowBand) {
   return node.tone === "in" || node.tone === "out";
 }
-function select(node: FlowBand) {
-  if (interactive(node))
+function select(node?: FlowBand) {
+  if (!node) {
+    emit("inspect", "net");
+    return;
+  }
+  if (interactive(node) && node.key !== "other")
     emit(
       "inspect",
       node.tone === "in" ? "positive" : "negative",
@@ -90,6 +98,19 @@ const geometry = computed(() => {
   }
   return { nodes, height, mid, midTop, midHeight: total * scale, x, right };
 });
+const inspection = useChartInspection();
+const { selected, active } = inspection;
+const selectedNode = computed(() =>
+  selected.value === undefined
+    ? undefined
+    : geometry.value?.nodes[Number(selected.value)],
+);
+const activeNode = computed(() =>
+  active.value === undefined
+    ? undefined
+    : geometry.value?.nodes[Number(active.value)],
+);
+watch(() => props.diagram, inspection.clear);
 const color = (tone: FlowBand["tone"]) =>
   ({
     in: "var(--chart-positive)",
@@ -105,7 +126,23 @@ function shortLabel(label: string) {
 </script>
 <template>
   <section class="ds-panel">
-    <h4 class="ds-panel-title">お金の流れ</h4>
+    <div class="ds-report-heading">
+      <h4 class="ds-panel-title">お金の流れ</h4>
+      <DesignButton
+        appearance="more"
+        trailing-icon="i-lucide-chevron-right"
+        :disabled="
+          !!selected &&
+          (!selectedNode ||
+            !interactive(selectedNode) ||
+            selectedNode.key === 'other')
+        "
+        @click="select(selectedNode)"
+        >{{
+          selected ? "内訳を見る" : "すべて見る"
+        }}</DesignButton
+      >
+    </div>
     <div class="ds-flow-legend">
       <div>
         期首残高<strong class="block ds-text-sm ds-text tabular-nums">{{
@@ -174,6 +211,7 @@ function shortLabel(label: string) {
       >
         出金・期末
       </text>
+      <!-- biome-ignore lint/a11y/noStaticElementInteractions: Keyboard accessible node labels mirror flow bands. -->
       <path
         v-for="(node, i) in geometry.nodes"
         :key="`band-${i}`"
@@ -181,6 +219,19 @@ function shortLabel(label: string) {
         fill="none"
         :stroke="color(node.tone)"
         :stroke-width="node.size"
+        class="ds-flow-band"
+        :class="{
+          'is-pinned': selected === String(i),
+          'is-pin-dimmed': selected !== undefined && selected !== String(i),
+          'is-preview': active === String(i),
+          'is-preview-dimmed':
+            selected === undefined &&
+            active !== undefined &&
+            active !== String(i),
+        }"
+        @click="inspection.toggle(String(i))"
+        @pointerenter="inspection.preview(String(i), $event)"
+        @pointerleave="inspection.leave(String(i))"
       />
       <rect
         :x="geometry.mid - 5"
@@ -190,20 +241,29 @@ function shortLabel(label: string) {
         rx="2"
         fill="var(--text-secondary)"
       />
-      <!-- biome-ignore lint/a11y/noStaticElementInteractions: Only inbound and outbound nodes act as interactive buttons. -->
+      <!-- biome-ignore lint/a11y/useSemanticElements: SVG node labels cannot contain native HTML buttons. -->
       <g
         v-for="(node, i) in geometry.nodes"
         :key="`node-${i}`"
-        :role="interactive(node) ? 'button' : undefined"
-        :tabindex="interactive(node) ? 0 : undefined"
+        role="button"
+        tabindex="0"
         :aria-label="`${node.label} ${formatYen(node.amount)}`"
-        :class="{ 'ds-flow-node': interactive(node) }"
-        @click="select(node)"
-        @keydown.enter.prevent="select(node)"
-        @keydown.space.prevent="select(node)"
+        class="ds-flow-node"
+        :aria-pressed="selected === String(i)"
+        :class="{
+          'is-pinned': selected === String(i),
+          'is-pin-dimmed': selected !== undefined && selected !== String(i),
+          'is-preview': active === String(i),
+        }"
+        @pointerenter="inspection.preview(String(i), $event)"
+        @pointerleave="inspection.leave(String(i))"
+        @focus="inspection.focus(String(i))"
+        @blur="inspection.blur(String(i))"
+        @click="inspection.toggle(String(i))"
+        @keydown.enter.prevent="inspection.toggle(String(i))"
+        @keydown.space.prevent="inspection.toggle(String(i))"
       >
         <rect
-          v-if="interactive(node)"
           :x="node.anchor === 'end' ? 0 : geometry.right"
           :y="node.y - 12"
           :width="geometry.x"
@@ -211,7 +271,6 @@ function shortLabel(label: string) {
           rx="3"
           fill="transparent"
         />
-        <title>{{ node.label }} {{ formatYen(node.amount) }}</title>
         <text
           :x="node.x"
           :y="node.y - 2"
@@ -233,7 +292,13 @@ function shortLabel(label: string) {
     <p v-else class="ds-empty">
       対象の流れがないか、図にできない残高・入出金です。
     </p>
-    <p v-if="geometry" class="ds-note">入金元・出金先を選択して内訳へ</p>
+    <p
+      v-if="activeNode && shortLabel(activeNode.label) !== activeNode.label"
+      class="ds-note"
+      aria-live="polite"
+    >
+      {{ activeNode.label }}
+    </p>
     <p v-if="mixedCount" class="ds-note">
       期首残高を含む混合取引が{{
         mixedCount

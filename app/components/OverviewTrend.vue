@@ -8,8 +8,11 @@ const props = defineProps<{
   labels: [string, string, string];
   mode: "balance" | "flow" | "change" | "single-line" | "single-bar";
   label: string;
+  apply?: boolean;
 }>();
-const emit = defineEmits<{ select: [month: string, series: Series] }>();
+const emit = defineEmits<{
+  select: [month: string | undefined, series: Series];
+}>();
 const keys = ["positive", "negative", "net"] as const;
 const container = ref<HTMLElement>();
 const available = ref(0);
@@ -145,19 +148,56 @@ function path(key: Series) {
     })
     .join(" ");
 }
+const inspection = useChartInspection();
+const { selected, active } = inspection;
+const id = (month: string, key: Series) => `${month}:${key}`;
+const activeMonth = computed(() => active.value?.split(":")[0]);
+const monthIndex = computed(() =>
+  props.points.findIndex((p) => p.month === activeMonth.value),
+);
+const activePoint = computed(() => props.points[monthIndex.value]);
+const chartKeys = computed(() => [...barKeys.value, ...lineKeys.value]);
+const selectedMonth = computed(() => selected.value?.split(":")[0]);
 function select(month: string, key: Series) {
-  emit("select", month, key);
+  inspection.toggle(id(month, key));
 }
+function drill() {
+  const [month, key] = selected.value?.split(":") ?? [];
+  emit("select", month, (key as Series | undefined) ?? "net");
+}
+function selectSeries(key: Series) {
+  if (selectedMonth.value) selected.value = id(selectedMonth.value, key);
+}
+watch(() => [props.points, props.mode], inspection.clear);
 const pointLabel = (point: OverviewPoint, key: Series) =>
-  `${point.month} ${seriesLabel(key)} ${formatYen(point[key] ?? 0)}`;
+  `${point.month} ${seriesLabel(key)} ${point[key] === null ? "記録なし" : formatYen(point[key])}`;
 </script>
 
 <template>
   <div ref="container" class="ds-chart-root">
-    <div class="ds-chart-legend" aria-hidden="true">
-      <span
-        v-for="key in keys.filter((key) => seriesLabel(key))"
+    <div class="ds-report-heading">
+      <h4 class="ds-panel-title">{{ label }}</h4>
+      <DesignButton
+        appearance="more"
+        trailing-icon="i-lucide-chevron-right"
+        :disabled="apply && !selected"
+        @click="drill"
+        >{{
+          apply ? "条件を適用" : selected ? "内訳を見る" : "すべて見る"
+        }}</DesignButton
+      >
+    </div>
+    <div class="ds-chart-legend ds-trend-detail" aria-live="polite">
+      <strong v-if="activeMonth">{{
+        activeMonth.replace("-", "年") + "月"
+      }}</strong>
+      <button
+        v-for="key in chartKeys"
         :key="key"
+        type="button"
+        :disabled="!selectedMonth"
+        :aria-pressed="selected?.endsWith(':' + key)"
+        @click="selectSeries(key)"
         class="ds-chart-legend-item"
       >
         <i
@@ -165,7 +205,10 @@ const pointLabel = (point: OverviewPoint, key: Series) =>
           :style="{ backgroundColor: color(key) }"
         />
         {{ seriesLabel(key) }}
-      </span>
+        <strong v-if="activePoint">{{
+          activePoint[key] === null ? "記録なし" : formatYen(activePoint[key])
+        }}</strong>
+      </button>
     </div>
     <p v-if="!values.length" class="ds-empty">比較できる記録なし</p>
     <div v-else class="ds-trend-frame">
@@ -205,6 +248,29 @@ const pointLabel = (point: OverviewPoint, key: Series) =>
               :stroke="tick === 0 ? 'var(--chart-zero)' : 'var(--chart-grid)'"
             />
           </g>
+          <!-- biome-ignore lint/a11y/noStaticElementInteractions: Keyboard accessible series and month targets mirror SVG pointer interactions. -->
+          <rect
+            v-for="(point, i) in points"
+            :key="'month-' + point.month"
+            :x="x(i) - xStep / 2"
+            :y="top"
+            :width="xStep"
+            :height="bottom - top"
+            fill="transparent"
+            @pointerenter="inspection.preview(id(point.month, 'net'), $event)"
+            @pointerleave="inspection.leave(id(point.month, 'net'))"
+            @click="select(point.month, 'net')"
+          />
+          <line
+            v-if="monthIndex >= 0"
+            :x1="x(monthIndex)"
+            :x2="x(monthIndex)"
+            :y1="top"
+            :y2="bottom"
+            stroke="var(--text-secondary)"
+            stroke-dasharray="4 3"
+            pointer-events="none"
+          />
           <template v-for="(point, i) in points" :key="point.month">
             <template v-for="(key, j) in barKeys" :key="key">
               <!-- biome-ignore lint/a11y/useSemanticElements: Interactive SVG bar cannot contain a native HTML button. -->
@@ -214,11 +280,20 @@ const pointLabel = (point: OverviewPoint, key: Series) =>
                 role="button"
                 tabindex="0"
                 :aria-label="pointLabel(point, key)"
+                :aria-pressed="selected === id(point.month, key)"
+                :class="{
+                  'is-inspected':
+                    active === id(point.month, key) ||
+                    selected === id(point.month, key),
+                }"
+                @pointerenter="inspection.preview(id(point.month, key), $event)"
+                @pointerleave="inspection.leave(id(point.month, key))"
+                @focus="inspection.focus(id(point.month, key))"
+                @blur="inspection.blur(id(point.month, key))"
                 @click="select(point.month, key)"
                 @keydown.enter.prevent="select(point.month, key)"
                 @keydown.space.prevent="select(point.month, key)"
               >
-                <title>{{ pointLabel(point, key) }}</title>
                 <rect
                   :x="barX(i, j)"
                   :y="barTop(point[key] ?? 0)"
@@ -238,6 +313,28 @@ const pointLabel = (point: OverviewPoint, key: Series) =>
                 />
               </g>
             </template>
+            <!-- biome-ignore lint/a11y/useSemanticElements: SVG month targets cannot contain native HTML buttons. -->
+            <g
+              v-if="chartKeys.every((key) => point[key] === null)"
+              role="button"
+              tabindex="0"
+              :aria-label="point.month + ' 記録なし'"
+              :aria-pressed="selected === id(point.month, 'net')"
+              @keydown.enter.prevent="select(point.month, 'net')"
+              @keydown.space.prevent="select(point.month, 'net')"
+              @click="select(point.month, 'net')"
+              @focus="inspection.focus(id(point.month, 'net'))"
+              @blur="inspection.blur(id(point.month, 'net'))"
+            >
+              <rect
+                :x="x(i) - xStep / 2"
+                :y="top"
+                :width="xStep"
+                :height="bottom - top"
+                fill="transparent"
+                pointer-events="none"
+              />
+            </g>
             <text
               :x="x(i)"
               :y="height - 11"
@@ -266,11 +363,20 @@ const pointLabel = (point: OverviewPoint, key: Series) =>
                 tabindex="0"
                 class="overview-mark"
                 :aria-label="pointLabel(point, key)"
+                :aria-pressed="selected === id(point.month, key)"
+                :class="{
+                  'is-inspected':
+                    active === id(point.month, key) ||
+                    selected === id(point.month, key),
+                }"
+                @pointerenter="inspection.preview(id(point.month, key), $event)"
+                @pointerleave="inspection.leave(id(point.month, key))"
+                @focus="inspection.focus(id(point.month, key))"
+                @blur="inspection.blur(id(point.month, key))"
                 @click="select(point.month, key)"
                 @keydown.enter.prevent="select(point.month, key)"
                 @keydown.space.prevent="select(point.month, key)"
               >
-                <title>{{ pointLabel(point, key) }}</title>
                 <circle
                   :cx="x(i)"
                   :cy="y(point[key] ?? 0)"
@@ -308,7 +414,7 @@ const pointLabel = (point: OverviewPoint, key: Series) =>
 .overview-mark[role="button"] {
   cursor: pointer;
 }
-.overview-mark[role="button"]:is(:hover, :focus-visible)
+.overview-mark[role="button"]:is(:hover, :focus-visible, .is-inspected)
   > :is(.ds-chart-bar, .ds-chart-point) {
   stroke: var(--text-primary);
   stroke-width: var(--chart-hover-outline);

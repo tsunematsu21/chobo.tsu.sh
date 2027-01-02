@@ -85,7 +85,8 @@
   --icon-upload: 36px;
   --metric-min-width: 70px;
   --donut-swatch-size: 12px;
-  --donut-max-width: 136px;
+  --donut-max-width: 184px;
+  --donut-detail-max-width: 320px;
   --donut-mobile-width: 150px;
   --balance-height: 170px;
   --rank-track-height: var(--space-6);

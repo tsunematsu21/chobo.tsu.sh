@@ -2006,3 +2006,168 @@ html:has(.ds-app-shell[data-loaded="true"]) {
   overflow-wrap: anywhere;
   line-height: var(--line-body);
 }
+
+/* Chart inspection is a separate region so no value panel can cover the plotted data. */
+.ds-trend-detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-12);
+  min-height: var(--control-size);
+  font-size: var(--font-xs);
+  padding-block: var(--space-4);
+}
+.ds-trend-detail > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-variant-numeric: tabular-nums;
+  min-height: var(--control-compact);
+  padding-inline: var(--space-8);
+  padding-block: var(--space-4);
+  border-radius: var(--radius-sm);
+}
+.ds-chart-legend-item[aria-pressed="true"],
+.ds-donut-row[aria-pressed="true"],
+.ds-rank-row[aria-pressed="true"] {
+  outline: var(--focus-width) solid var(--accent);
+  outline-offset: calc(-1 * var(--focus-width));
+  border-radius: var(--radius-sm);
+}
+.ds-donut-figure {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 1;
+  max-width: var(--donut-max-width);
+  width: 100%;
+  justify-self: center;
+}
+.ds-donut-center {
+  position: absolute;
+  inset: 23%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  text-align: center;
+  pointer-events: none;
+  font-size: var(--font-xs);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.ds-donut-center strong {
+  /* Fit the exact monetary amount to the hole without splitting digits. */
+  font-size: min(var(--font-sm), calc(80cqw / var(--donut-amount-length, 10)));
+  white-space: nowrap;
+  overflow-wrap: normal;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.ds-donut-arc,
+.ds-flow-band {
+  cursor: pointer;
+}
+.ds-donut-arc.is-pin-dimmed {
+  opacity: 0.28;
+}
+.ds-donut-arc.is-pin-dimmed.is-preview {
+  opacity: 0.8;
+}
+.ds-donut-arc.is-pinned {
+  filter: drop-shadow(0 0 1px var(--text-primary));
+}
+.ds-donut-row.is-inspected {
+  background: var(--surface-hover);
+}
+.ds-donut-aggregate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+}
+.ds-donut-children {
+  list-style: none;
+  margin: var(--space-4) 0 var(--space-4) var(--space-12);
+  padding-inline-start: var(--space-8);
+  border-inline-start: var(--space-1) solid var(--border-color);
+}
+.ds-donut-child {
+  padding-inline-start: var(--space-8);
+}
+.ds-donut-layout[data-compact="false"] .ds-donut-figure {
+  max-width: var(--donut-detail-max-width);
+}
+.ds-donut-layout[data-compact="false"] .ds-donut-center strong {
+  font-size: min(
+    var(--font-heading),
+    calc(80cqw / var(--donut-amount-length, 10))
+  );
+}
+@media (min-width: 651px) {
+  .ds-donut-layout[data-compact="false"]:not(.ds-no-donut) {
+    grid-template-columns: minmax(0, min(42%, var(--donut-detail-max-width))) minmax(
+        0,
+        1fr
+      );
+    align-items: start;
+  }
+}
+@media (max-width: 480px) {
+  .ds-period-presets .ds-segment {
+    padding-inline: var(--space-4);
+  }
+}
+.ds-flow-band.is-preview-dimmed {
+  opacity: 0.82;
+}
+.ds-flow-band.is-pin-dimmed {
+  opacity: 0.25;
+}
+.ds-flow-band.is-pin-dimmed.is-preview {
+  opacity: 0.72;
+}
+.ds-flow-band.is-pinned {
+  filter: drop-shadow(0 0 1px var(--text-primary));
+}
+.ds-flow-node.is-pin-dimmed > text {
+  opacity: 0.55;
+}
+.ds-flow-node.is-preview > rect {
+  fill: var(--surface-hover);
+}
+.ds-flow-node.is-pinned > rect {
+  stroke: var(--accent);
+  stroke-width: var(--chart-flow-hover-outline);
+}
+.ds-balance-bar.is-inspected {
+  box-shadow: inset 0 0 0 var(--focus-width) var(--text-on-accent);
+}
+.ds-balance-bar:first-child {
+  border-start-start-radius: var(--radius-sm);
+  border-start-end-radius: var(--radius-sm);
+}
+.ds-balance-bar:last-child {
+  border-end-start-radius: var(--radius-sm);
+  border-end-end-radius: var(--radius-sm);
+}
+.ds-panel .ds-button[data-appearance="more"] {
+  background: transparent;
+}
+.ds-panel .ds-button[data-appearance="more"]:hover {
+  background: var(--hover-overlay);
+}
+.ds-panel .ds-button[data-appearance="more"]:active {
+  background: var(--pressed-overlay);
+}
+
+.ds-donut-layout {
+  grid-template-columns: minmax(0, var(--donut-max-width)) minmax(0, 1fr);
+}
+.ds-donut-layout.ds-no-donut {
+  grid-template-columns: 1fr;
+}
+@media (max-width: 650px) {
+  .ds-donut-layout,
+  .ds-bs-grid .ds-donut-layout {
+    grid-template-columns: 1fr;
+  }
+}
