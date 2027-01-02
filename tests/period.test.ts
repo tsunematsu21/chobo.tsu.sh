@@ -7,8 +7,11 @@ import { demoLedger } from "../app/utils/demo";
 import { parseLedger } from "../app/utils/ledger";
 import {
   defaults,
+  initialPickerYear,
   monthlyReport,
   pieSlices,
+  selectableMonth,
+  selectableYears,
   singleMonth,
   validRange,
   within,
@@ -54,6 +57,32 @@ it("defaults to latest year and independent latest recorded month, carrying open
   expect(
     report.groups[0]?.entries.find((a) => a.name === "assets:bank:demo")?.ids,
   ).toContain(0);
+});
+it("bounds the custom picker by the full ledger, including unrecorded months inside the range", () => {
+  const seed = rows[0];
+  if (!seed) throw new Error("fixture");
+  const bounds = defaults([
+    { ...seed, date: "2024-11-10" },
+    { ...seed, date: "2026-03-12" },
+  ]).all;
+  expect(selectableYears(bounds)).toEqual([2024, 2025, 2026]);
+  expect(selectableMonth("2024-10", bounds)).toBe(false);
+  expect(selectableMonth("2024-11", bounds)).toBe(true);
+  expect(selectableMonth("2025-07", bounds)).toBe(true);
+  expect(selectableMonth("2026-03", bounds)).toBe(true);
+  expect(selectableMonth("2026-04", bounds)).toBe(false);
+  expect(selectableMonth("2027-01", bounds)).toBe(false);
+  const future = singleMonth("2027-12");
+  expect(initialPickerYear(future, bounds)).toBe(2026);
+  expect(future).toEqual(singleMonth("2027-12"));
+  expect(initialPickerYear(singleMonth("2023-12"), bounds)).toBe(2024);
+  expect(initialPickerYear(singleMonth("2025-03"), bounds)).toBe(2025);
+  const single = singleMonth("2026-02");
+  expect(selectableYears(single)).toEqual([2026]);
+  expect(selectableMonth("2026-02", single)).toBe(true);
+  expect(selectableMonth("2026-03", single)).toBe(false);
+  expect(selectableYears(defaults([]).all)).toEqual([]);
+  expect(selectableMonth("2026-01", defaults([]).all)).toBe(false);
 });
 it("nets refunds in monthly category totals and shares", () => {
   const data = parseLedger(fixture);

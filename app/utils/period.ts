@@ -29,6 +29,32 @@ export function validRange({ start, end }: Range) {
   const month = /^\d{4}-(0[1-9]|1[0-2])$/;
   return month.test(start) && month.test(end) && start <= end;
 }
+/** The custom picker is bounded by the ledger, not by presets or report selections. */
+export function selectableYears(bounds: Range) {
+  if (!validRange(bounds)) return [];
+  const start = Number(bounds.start.slice(0, 4));
+  const end = Number(bounds.end.slice(0, 4));
+  return Array.from({ length: end - start + 1 }, (_, index) => start + index);
+}
+export function selectableMonth(month: string, bounds: Range) {
+  return (
+    validRange(bounds) &&
+    validRange(singleMonth(month)) &&
+    bounds.start <= month &&
+    month <= bounds.end
+  );
+}
+export function initialPickerYear(range: Range, bounds: Range) {
+  if (!validRange(bounds)) return 0;
+  const preferred = validRange(range) ? range.end : bounds.end;
+  const month =
+    preferred < bounds.start
+      ? bounds.start
+      : preferred > bounds.end
+        ? bounds.end
+        : preferred;
+  return Number(month.slice(0, 4));
+}
 export function rangeLabel(range: Range) {
   if (range.all) return "全期間";
   return range.start === range.end
