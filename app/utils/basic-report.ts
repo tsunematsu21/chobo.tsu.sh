@@ -48,6 +48,9 @@ export type ReportSelection = {
   period?: Range;
   filters?: Filter[];
   delta?: boolean;
+  graph?: string;
+  balanceMode?: "balance" | "change";
+  breakdownMonth?: string;
 };
 export type Contribution = {
   row: Transaction;

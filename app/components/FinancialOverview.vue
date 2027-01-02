@@ -7,7 +7,7 @@ import type {
 } from "../utils/basic-report";
 import { financialOverview } from "../utils/financial-overview";
 import type { Transaction } from "../utils/ledger";
-import { defaults, type Range, rangeLabel, singleMonth } from "../utils/period";
+import { defaults, type Range, rangeLabel } from "../utils/period";
 
 const props = defineProps<{
   rows: Transaction[];
@@ -92,6 +92,7 @@ function inspect(
   axis?: Filter["axis"],
   label?: string,
   month?: string,
+  graph?: string,
 ) {
   const filters: Filter[] = [];
   if (key !== undefined && axis)
@@ -105,7 +106,10 @@ function inspect(
   emit("inspect", {
     kind,
     metric,
-    period: month && kind === "bs" ? singleMonth(month) : { ...range.value },
+    period: { ...range.value },
+    graph,
+    breakdownMonth: kind === "bs" ? month : undefined,
+    balanceMode: balanceMode.value,
     filters,
     delta: kind === "bs" && !!month && balanceMode.value === "change",
   });
@@ -158,9 +162,21 @@ defineExpose({ captureState, restoreState });
           :assets="overview.balance.assets"
           :liabilities="overview.balance.liabilities"
           :net="overview.balance.net"
-          @inspect="(key) => inspect('bs', key)"
+          @inspect="
+            (key) =>
+              inspect(
+                'bs',
+                key,
+                undefined,
+                undefined,
+                undefined,
+                undefined,
+                'balance',
+              )
+          "
         />
         <OverviewComposition
+          compact
           label="資産の内訳"
           :entries="overview.assets"
           @inspect="
@@ -171,10 +187,13 @@ defineExpose({ captureState, restoreState });
                 key,
                 'account',
                 overview.assets.find((row) => row.key === key)?.label,
+                undefined,
+                'assets',
               )
           "
         />
         <OverviewComposition
+          compact
           label="負債の内訳"
           :entries="overview.liabilities"
           @inspect="
@@ -185,13 +204,14 @@ defineExpose({ captureState, restoreState });
                 key,
                 'account',
                 overview.liabilities.find((row) => row.key === key)?.label,
+                undefined,
+                'debt',
               )
           "
         />
       </div>
       <section class="ds-panel">
         <div class="ds-report-heading">
-          <h3 class="ds-panel-title">資産・負債・純資産の推移</h3>
           <DesignSegments
             v-model="balanceMode"
             class="ds-trend-mode"
@@ -210,7 +230,15 @@ defineExpose({ captureState, restoreState });
           label="資産・負債・純資産の推移"
           @select="
             (month, key) =>
-              inspect('bs', key, undefined, undefined, undefined, month)
+              inspect(
+                'bs',
+                key,
+                undefined,
+                undefined,
+                undefined,
+                month,
+                'trend',
+              )
           "
         />
       </section>
@@ -238,7 +266,6 @@ defineExpose({ captureState, restoreState });
         />
       </div>
       <section class="ds-panel">
-        <h3 class="ds-panel-title">収入・支出の推移</h3>
         <OverviewTrend
           :points="overview.profitTrend"
           mode="flow"
@@ -246,7 +273,15 @@ defineExpose({ captureState, restoreState });
           label="収入・支出の推移"
           @select="
             (month, key) =>
-              inspect('pl', key, undefined, undefined, undefined, month)
+              inspect(
+                'pl',
+                key,
+                undefined,
+                undefined,
+                undefined,
+                month,
+                'trend',
+              )
           "
         />
       </section>
@@ -263,6 +298,8 @@ defineExpose({ captureState, restoreState });
                 'category',
                 overview.expenseCategories.find((row) => row.key === key)
                   ?.label,
+                undefined,
+                'account',
               )
           "
         />
@@ -277,6 +314,8 @@ defineExpose({ captureState, restoreState });
                 key,
                 'merchant',
                 overview.expenseMerchants.find((row) => row.key === key)?.label,
+                undefined,
+                'merchant',
               )
           "
         />
@@ -314,11 +353,11 @@ defineExpose({ captureState, restoreState });
         :mixed="overview.cash.mixedChange"
         :mixed-count="overview.cash.mixed.ids.length"
         @inspect="
-          (metric, key, label) => inspect('cf', metric, key, 'account', label)
+          (metric, key, label) =>
+            inspect('cf', metric, key, 'account', label, undefined, 'sankey')
         "
       />
       <section class="ds-panel">
-        <h3 class="ds-panel-title">入金・出金の推移</h3>
         <OverviewTrend
           :points="overview.cashTrend"
           mode="flow"
@@ -326,7 +365,15 @@ defineExpose({ captureState, restoreState });
           label="入金・出金の推移"
           @select="
             (month, key) =>
-              inspect('cf', key, undefined, undefined, undefined, month)
+              inspect(
+                'cf',
+                key,
+                undefined,
+                undefined,
+                undefined,
+                month,
+                'trend',
+              )
           "
         />
       </section>

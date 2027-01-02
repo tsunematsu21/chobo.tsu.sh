@@ -7,6 +7,7 @@ export type ReportViewState = {
   metric: Metric;
   filters: Filter[];
   delta: boolean;
+  breakdownMonth?: string;
   axis: Axis;
   graph: string;
   overviewMetric: "positive" | "negative";

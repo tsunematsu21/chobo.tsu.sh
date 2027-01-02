@@ -78,6 +78,7 @@ const hasPriorMonths = computed(
         v-if="mode === 'donut'"
         label="構成比"
         :entries="groups"
+        apply
         @inspect="
           (key) => {
             if (key !== undefined) emit('select', key);
@@ -87,12 +88,17 @@ const hasPriorMonths = computed(
       <OverviewTrend
         v-else-if="mode === 'column' || mode === 'line'"
         :points="timePoints"
+        apply
         :mode="mode === 'line' ? 'single-line' : 'single-bar'"
         :labels="['', '', '金額']"
         label="月別の金額"
-        @select="(month) => emit('select', month)"
+        @select="
+          (month) => {
+            if (month) emit('select', month);
+          }
+        "
       />
-      <div class="ds-group">
+      <div v-if="mode !== 'donut'" class="ds-group">
         <DesignRow
           v-for="row in groups"
           :key="row.key"

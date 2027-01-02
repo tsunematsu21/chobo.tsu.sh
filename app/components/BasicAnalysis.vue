@@ -37,9 +37,19 @@ const period = ref({ ...(props.selection.period ?? props.range) });
 const metric = ref<Metric>(props.selection.metric);
 const filters = ref<Filter[]>([...(props.selection.filters ?? [])]);
 const delta = ref(props.selection.delta ?? false);
-watch(period, (value) => {
-  if (value.start !== value.end) delta.value = false;
-});
+const breakdownMonth = ref(props.selection.breakdownMonth);
+const breakdownPeriod = computed(() =>
+  breakdownMonth.value ? singleMonth(breakdownMonth.value) : period.value,
+);
+const breakdown = ref<HTMLElement>();
+watch(
+  period,
+  (value) => {
+    if (value.start !== value.end) delta.value = false;
+    breakdownMonth.value = undefined;
+  },
+  { flush: "sync" },
+);
 const axes: { value: Axis; label: string }[] = [
   { value: "account", label: "科目別" },
   { value: "merchant", label: "取引先別" },
@@ -67,7 +77,12 @@ watch(
 const limits = computed(() => defaults(props.rows));
 const overview = computed(() => financialOverview(props.rows, period.value));
 const values = computed(() =>
-  reportContributions(props.rows, report.value.kind, period.value, delta.value),
+  reportContributions(
+    props.rows,
+    report.value.kind,
+    breakdownPeriod.value,
+    delta.value,
+  ),
 );
 const filtered = computed(() =>
   filterContributions(values.value, metric.value, filters.value),
@@ -112,9 +127,15 @@ const overviewOptions = computed(() =>
           { value: "trend", label: "推移" },
         ],
 );
-const graph = ref(overviewOptions.value[0]?.value ?? "trend");
-const overviewMetric = ref<"positive" | "negative">("negative");
-const balanceMode = ref<"balance" | "change">("balance");
+const graph = ref(
+  props.selection.graph ?? overviewOptions.value[0]?.value ?? "trend",
+);
+const overviewMetric = ref<"positive" | "negative">(
+  props.selection.metric === "positive" ? "positive" : "negative",
+);
+const balanceMode = ref<"balance" | "change">(
+  props.selection.balanceMode ?? "balance",
+);
 const balanceOptions = [
   { value: "balance" as const, label: "残高" },
   { value: "change" as const, label: "月別増減" },
@@ -134,6 +155,7 @@ const overviewMerchants = computed(() =>
     : overview.value.expenseMerchants,
 );
 function chooseMetric(value: Metric) {
+  breakdownMonth.value = undefined;
   metric.value = value;
   filters.value = [];
   delta.value = false;
@@ -155,7 +177,7 @@ function selectOverview(
   chooseMetric(value);
   if (month) {
     if (report.value.kind === "bs") {
-      period.value = singleMonth(month);
+      breakdownMonth.value = month;
       delta.value = balanceMode.value === "change";
     } else
       filters.value = [
@@ -163,8 +185,10 @@ function selectOverview(
       ];
   } else if (key !== undefined && filterAxis)
     filters.value = [{ axis: filterAxis, key, label: label ?? key }];
+  nextTick(() => breakdown.value?.scrollIntoView({ block: "start" }));
 }
 function clear() {
+  breakdownMonth.value = undefined;
   filters.value = [];
   delta.value = false;
   axis.value = "account";
@@ -175,7 +199,7 @@ function removeFilter(index: number) {
 function showTransactions() {
   emit(
     "transactions",
-    period.value,
+    breakdownPeriod.value,
     report.value[metric.value],
     filters.value.map((f) => f.label).join(" · "),
     reportEvidence(filtered.value),
@@ -187,6 +211,7 @@ function captureState(): ReportViewState {
     metric: metric.value,
     filters: filters.value.map((filter) => ({ ...filter })),
     delta: delta.value,
+    breakdownMonth: breakdownMonth.value,
     axis: axis.value,
     graph: graph.value,
     overviewMetric: overviewMetric.value,
@@ -198,6 +223,7 @@ function restoreState(state: ReportViewState) {
   metric.value = state.metric;
   filters.value = state.filters.map((filter) => ({ ...filter }));
   delta.value = state.delta;
+  breakdownMonth.value = state.breakdownMonth;
   axis.value = state.axis;
   graph.value = state.graph;
   overviewMetric.value = state.overviewMetric;
@@ -320,6 +346,7 @@ defineExpose({ captureState, restoreState });
             v-else
             :label="'取引先別' + report[overviewMetric]"
             :entries="overviewMerchants"
+            all
             @inspect="
               (key) =>
                 selectOverview(
@@ -361,13 +388,21 @@ defineExpose({ captureState, restoreState });
         />
       </template>
     </section>
-    <section class="ds-breakdown" aria-label="内訳を調べる">
+    <section ref="breakdown" class="ds-breakdown" aria-label="内訳を調べる">
       <h3 class="ds-section-title">内訳を調べる</h3>
       <div class="ds-card ds-report-heading">
         <span>{{ report[metric] }}{{ delta ? "の前月比増減" : "" }}</span
         ><strong class="ds-report-total">{{ formatYen(total) }}</strong>
       </div>
-      <div v-if="filters.length" class="ds-chips">
+      <div v-if="filters.length || breakdownMonth" class="ds-chips">
+        <DesignChip
+          v-if="breakdownMonth"
+          :label="breakdownMonth"
+          @remove="
+            breakdownMonth = undefined;
+            delta = false;
+          "
+        />
         <DesignChip
           v-for="(filter, i) in filters"
           :key="filter.axis"
@@ -385,7 +420,7 @@ defineExpose({ captureState, restoreState });
         <ReportBreakdown
           :groups="groups"
           :axis="axis"
-          :range="period"
+          :range="breakdownPeriod"
           :allow-donut="metric !== 'net'"
           @select="pickGroup"
         />

@@ -2,27 +2,43 @@
 import type { OverviewEntry } from "../utils/financial-overview";
 import { formatYen } from "../utils/ledger";
 
-defineProps<{ label: string; entries: OverviewEntry[] }>();
+const props = defineProps<{
+  label: string;
+  entries: OverviewEntry[];
+  all?: boolean;
+}>();
+const inspection = useChartInspection();
+const { selected } = inspection;
+watch(() => props.entries, inspection.clear);
+const visible = computed(() =>
+  props.all ? props.entries : props.entries.slice(0, 5),
+);
+const max = computed(() =>
+  Math.max(1, ...visible.value.map((r) => Math.abs(r.amount))),
+);
 const emit = defineEmits<{ inspect: [key?: string] }>();
 </script>
 
 <template>
   <section class="ds-panel">
     <div class="ds-report-heading">
-      <h4 class="ds-panel-title">{{ label }} 上位5件</h4>
+      <h4 class="ds-panel-title">{{ label }}{{ all ? "" : " 上位5件" }}</h4>
       <DesignButton
         appearance="more"
         trailing-icon="i-lucide-chevron-right"
-        @click="emit('inspect')"
-        >すべて見る</DesignButton
+        @click="emit('inspect', selected)"
+        >{{
+          selected ? "内訳を見る" : "すべて見る"
+        }}</DesignButton
       >
     </div>
     <ul v-if="entries.length" class="ds-ranking">
-      <li v-for="(entry, index) in entries.slice(0, 5)" :key="entry.key">
+      <li v-for="(entry, index) in visible" :key="entry.key">
         <button
           type="button"
           class="ds-rank-row"
-          @click="emit('inspect', entry.key)"
+          @click="inspection.toggle(entry.key)"
+          :aria-pressed="selected === entry.key"
         >
           <span class="ds-rank-number">{{ index + 1 }}</span>
           <span class="ds-rank-label">
@@ -33,7 +49,7 @@ const emit = defineEmits<{ inspect: [key?: string] }>();
               <span
                 class="ds-rank-fill"
                 :style="{
-                  width: `${(Math.abs(entry.amount) / Math.max(1, ...entries.slice(0, 5).map((row) => Math.abs(row.amount)))) * 100}%`,
+                  width: `${(Math.abs(entry.amount) / max) * 100}%`,
                   backgroundColor:
                     entry.amount < 0 ? 'var(--chart-negative)' : undefined,
                 }"
@@ -43,11 +59,6 @@ const emit = defineEmits<{ inspect: [key?: string] }>();
           <strong class="shrink-0 ds-text-sm tabular-nums">{{
             formatYen(entry.amount)
           }}</strong>
-          <UIcon
-            name="i-lucide-chevron-right"
-            class="ds-icon ds-filter-chevron ds-muted"
-            aria-hidden="true"
-          />
         </button>
       </li>
     </ul>
