@@ -1075,7 +1075,7 @@ body {
 .ds-month-heading > :last-child {
   justify-self: end;
 }
-.ds-panel-header .ds-apply {
+.ds-button.ds-apply {
   background-color: var(--accent);
   color: var(--text-on-accent);
 }
@@ -1265,6 +1265,8 @@ body {
     position: fixed;
     inset: auto 0 0;
     transform: none;
+    translate: none;
+    margin: 0;
     width: 100%;
     max-width: none;
     border-radius: var(--radius) var(--radius) 0 0;
@@ -1795,6 +1797,11 @@ body {
 .ds-modal-overlay {
   background: var(--overlay);
 }
+/* The modal owns the whole viewport, including the former scrollbar gutter. */
+html:has(.ds-modal-overlay[data-state="open"]) {
+  scrollbar-gutter: auto;
+  overflow-y: hidden;
+}
 .ds-modal-heading {
   padding: var(--panel-padding-block) var(--panel-padding-inline);
 }
@@ -1867,6 +1874,10 @@ body {
   :is(button, summary, input, select, a, [role="button"]):focus-visible {
   outline: var(--focus-width) solid var(--accent);
   outline-offset: calc(-1 * var(--focus-width));
+}
+/* The composite search field owns its input's focus ring. */
+.ds-search-field .ds-input:focus-visible {
+  outline: none;
 }
 /* Filled actions must preserve contrast and meaning throughout interaction. */
 .ds-button:not(:disabled):active {
