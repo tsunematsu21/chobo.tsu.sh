@@ -5,17 +5,9 @@ import type {
   ReportKind,
   ReportSelection,
 } from "../utils/basic-report";
-import { sameRange } from "../utils/edit-state";
 import { financialOverview } from "../utils/financial-overview";
 import type { Transaction } from "../utils/ledger";
-import {
-  defaults,
-  type Range,
-  rangeLabel,
-  shift,
-  singleMonth,
-  yearRange,
-} from "../utils/period";
+import { defaults, type Range, rangeLabel, singleMonth } from "../utils/period";
 
 const props = defineProps<{
   rows: Transaction[];
@@ -33,26 +25,6 @@ const balanceOptions = [
   { value: "balance" as const, label: "残高" },
   { value: "change" as const, label: "月別増減" },
 ];
-const now = new Date();
-const current = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-const choices = computed(() => [
-  { value: "current", label: "今月", range: singleMonth(current) },
-  { value: "previous", label: "先月", range: singleMonth(shift(current, -1)) },
-  { value: "year", label: "今年", range: yearRange(current.slice(0, 4)) },
-  { value: "all", label: "全期間", range: limits.value.all },
-]);
-const periodMode = computed({
-  get: () =>
-    range.value.all
-      ? "all"
-      : (choices.value.find(
-          (choice) => !choice.range.all && sameRange(choice.range, range.value),
-        )?.value ?? "custom"),
-  set: (value: string) => {
-    const choice = choices.value.find((item) => item.value === value);
-    if (choice) range.value = { ...choice.range };
-  },
-});
 const snapshot = computed(() => {
   const basis = range.value.all
     ? "最新の記録時点"
@@ -158,22 +130,7 @@ defineExpose({ captureState, restoreState });
     <div class="ds-report-heading ds-journal-banner">
       <span class="ds-basis">{{ dataLabel }}</span>
     </div>
-    <div class="ds-home-period">
-      <DesignSegments
-        v-model="periodMode"
-        label="表示期間"
-        :options="choices"
-      />
-      <PeriodFilter
-        v-model:range="range"
-        :limits="limits"
-        :show-label="false"
-        icon-only
-      />
-      <p v-if="periodMode === 'custom'" class="ds-selected-period">
-        {{ rangeLabel(range) }}
-      </p>
-    </div>
+    <PeriodFilter v-model:range="range" :limits="limits" presets />
     <section class="ds-report-section" aria-labelledby="overview-bs">
       <div class="ds-report-heading">
         <div>

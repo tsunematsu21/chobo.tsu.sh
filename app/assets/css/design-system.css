@@ -191,7 +191,7 @@ body {
   display: grid;
   gap: var(--section-gap);
 }
-.ds-home-period {
+.ds-period-presets {
   max-width: var(--period-max-width);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -551,11 +551,6 @@ body {
   display: grid;
   gap: var(--layout-gap);
   min-width: 0;
-}
-.ds-analysis-period {
-  max-width: var(--breakdown-width);
-  display: grid;
-  gap: var(--space-6);
 }
 .ds-overview-tabs {
   width: min(100%, var(--breakdown-trend-width));
@@ -1057,8 +1052,7 @@ body {
   gap: var(--control-gap);
   padding: var(--panel-padding-block) var(--panel-padding-inline);
 }
-.ds-panel-header,
-.ds-month-heading {
+.ds-panel-header {
   display: grid;
   grid-template-columns: var(--control-compact) minmax(0, 1fr) var(
       --control-compact
@@ -1067,12 +1061,10 @@ body {
   gap: var(--control-gap);
   text-align: center;
 }
-.ds-panel-header > :first-child,
-.ds-month-heading > :first-child {
+.ds-panel-header > :first-child {
   justify-self: start;
 }
-.ds-panel-header > :last-child,
-.ds-month-heading > :last-child {
+.ds-panel-header > :last-child {
   justify-self: end;
 }
 .ds-button.ds-apply {
@@ -1091,6 +1083,11 @@ body {
   border-radius: var(--radius);
   text-align: center;
 }
+.ds-month-cell:disabled {
+  color: var(--text-secondary);
+  opacity: 0.45;
+  cursor: default;
+}
 .ds-month-edge {
   background: var(--accent);
   color: var(--text-on-accent);
@@ -1108,7 +1105,7 @@ body {
   border-bottom-right-radius: 0;
 }
 @media (hover: hover) and (pointer: fine) {
-  .ds-month-cell:hover:not(.ds-month-edge):not(.ds-month-range) {
+  .ds-month-cell:hover:not(:disabled):not(.ds-month-edge):not(.ds-month-range) {
     background: var(--surface-hover);
   }
 }
@@ -1589,7 +1586,7 @@ body {
 .ds-home > .ds-report-section + .ds-report-section {
   margin-top: calc(var(--section-gap) - var(--layout-gap));
 }
-.ds-home-period {
+.ds-period-presets {
   margin-bottom: var(--space-8);
 }
 .ds-chart-root {

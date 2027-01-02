@@ -216,13 +216,7 @@ defineExpose({ captureState, restoreState });
       @back="emit('back')"
     />
     <p class="ds-basis">{{ report.description }}</p>
-    <div class="ds-analysis-period">
-      <span class="ds-panel-title">期間</span><PeriodFilter
-        v-model:range="period"
-        :limits="limits"
-        :show-label="false"
-      />
-    </div>
+    <PeriodFilter v-model:range="period" :limits="limits" presets />
     <div class="ds-metrics">
       <OverviewMetric
         v-for="kind in kinds"
