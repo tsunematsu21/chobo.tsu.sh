@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { editableName, setAlias, standardName } from "../utils/account-label";
 import { aliases, persistAliases, resetAliases } from "../utils/aliases";
-import { uiCopy } from "../utils/ui-copy";
 
 const props = defineProps<{ paths: Set<string> }>();
 const query = ref("");
@@ -122,18 +121,27 @@ function reset() {
           @input="drafts.set(path, ($event.target as HTMLInputElement).value)"
         >
         <DesignButton
+          v-if="drafts.has(path)"
+          appearance="round"
+          type="reset"
+          icon="i-lucide-x"
+          :aria-label="`${path} の表示名の編集をキャンセル`"
+        />
+        <DesignButton
+          v-if="drafts.has(path)"
+          appearance="round"
+          type="submit"
+          class="ds-apply"
+          icon="i-lucide-check"
+          :aria-label="`${path} の表示名を適用`"
+        />
+        <DesignButton
           v-if="aliases.names.has(path) && !drafts.has(path)"
           appearance="round"
           icon="i-lucide-rotate-ccw"
           :aria-label="`${path} の表示名をリセット`"
           @click="finish(path, $event, '')"
         />
-      </div>
-      <div v-if="drafts.has(path)" class="ds-example-row">
-        <DesignButton type="reset">{{ uiCopy.cancel }}</DesignButton
-        ><DesignButton type="submit" appearance="primary">{{
-          uiCopy.apply
-        }}</DesignButton>
       </div>
     </form>
   </div>
