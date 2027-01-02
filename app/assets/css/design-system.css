@@ -943,16 +943,35 @@ body {
   min-height: var(--dock-target);
   padding: var(--space-8) var(--space-24);
 }
-.ds-start-step {
+.ds-start-command {
   display: grid;
   min-width: 0;
   gap: var(--control-gap);
 }
-.ds-start-step code {
-  display: block;
-  padding: var(--space-12);
+.ds-start-code {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--control-gap);
+  padding-inline: var(--space-12) var(--space-4);
   border-radius: var(--radius-sm);
   background: var(--surface-subtle);
+}
+.ds-start-code .ds-start-copy {
+  flex: none;
+  width: var(--dock-target);
+  min-height: var(--dock-target);
+  padding: 0;
+  border-radius: var(--radius-circle);
+}
+.ds-start-command [role="status"]:empty {
+  display: none;
+}
+.ds-start-command code {
+  user-select: all;
+  flex: 1;
+  min-width: 0;
+  padding-block: var(--space-12);
   color: var(--text-primary);
   overflow-wrap: anywhere;
   font-size: var(--font-xs);
